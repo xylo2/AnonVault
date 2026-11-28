@@ -10,7 +10,7 @@ numpy>=1.26.0
 scipy>=1.11.0
 
 # Documents bureautiques (Word, OpenDocument, RTF, Excel, PowerPoint)
-python-docx>=1.1.0
+python-docx>=1.2.0
 odfpy>=1.4.1
 striprtf>=0.0.26
 openpyxl>=3.1.2
