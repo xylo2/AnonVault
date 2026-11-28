@@ -84,7 +84,7 @@ class TestRunnerAndUrlsGuard(unittest.TestCase):
     def test_python_sources_contain_no_literal_triple_backticks(self) -> None:
         """Garantit l'absence de triples backticks littéraux qui cassent les blocs IA."""
         triple_bt: str = chr(96) * 3
-        for folder in ("common", "doc_anonymizer", "google_contacts_parser", "tools", "tests"):
+        for folder in ("common", "doc_anonymizer", "contact_normalizer", "tools", "tests"):
             base_p: str = os.path.join(ROOT_DIR, folder)
             if not os.path.isdir(base_p):
                 continue

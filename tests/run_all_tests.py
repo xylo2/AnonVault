@@ -1,4 +1,5 @@
-# Commandes pip à exécuter : pip install coverage
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -39,6 +40,7 @@ class TimedTextTestResult(unittest.TextTestResult):
 
 
 def _build_coverage_obj(data_file: Optional[str] = None) -> Optional[Any]:
+    """Instancie l'objet coverage.Coverage pour les dossiers locaux."""
     try:
         import coverage  # type: ignore[import-not-found]
     except ImportError:
@@ -47,7 +49,6 @@ def _build_coverage_obj(data_file: Optional[str] = None) -> Optional[Any]:
         "source": [
             os.path.join(ROOT_DIR, "common"),
             os.path.join(ROOT_DIR, "doc_anonymizer"),
-            os.path.join(ROOT_DIR, "google_contacts_parser"),
             os.path.join(ROOT_DIR, "tools"),
         ],
         "omit": ["*/__init__.py", "*/tests/*", "*/.venv/*", "*/venv/*"],
@@ -55,8 +56,6 @@ def _build_coverage_obj(data_file: Optional[str] = None) -> Optional[Any]:
     if data_file:
         kw["data_file"] = data_file
     return coverage.Coverage(**kw)
-
-
 def _run_single_test_module(
     mod_name: str, cov_dir: Optional[str]
 ) -> Tuple[str, bool, int, str, List[Tuple[float, str]], Optional[str]]:
@@ -89,6 +88,7 @@ def _run_single_test_module(
 
 
 def _format_coverage_summary(cov: Any, show_missing: bool = True) -> None:
+    """Affiche le tableau synthétique de couverture par module."""
     buf = io.StringIO()
     total_pct: float = cov.report(file=buf, show_missing=True, skip_empty=True)
     rows: List[Tuple[float, str, int, int, str]] = []
@@ -123,9 +123,8 @@ def _format_coverage_summary(cov: Any, show_missing: bool = True) -> None:
         print("\nLignes non couvertes :", flush=True)
         for item in missing_details:
             print(item, flush=True)
-
-
 def _print_timing_summary(timings: List[Tuple[float, str]], unit_s: float, mbox_s: float, total_s: float) -> None:
+    """Affiche le top 5 des tests les plus lents et les durées globales."""
     print("\n=== CHRONOMÉTRAGE DES TESTS ===", flush=True)
     sorted_t = sorted(timings, key=lambda pair: -next(iter(pair)))
     for rank, (dur, test_id) in enumerate(sorted_t[:5], start=1):
@@ -134,6 +133,7 @@ def _print_timing_summary(timings: List[Tuple[float, str]], unit_s: float, mbox_
 
 
 def _load_mbox_tester() -> Any:
+    """Charge dynamiquement la classe MboxPipelineTester."""
     mbox_test_path = os.path.join(TESTS_DIR, "test_mbox_pipeline.py")
     spec = importlib.util.spec_from_file_location("local_test_mbox_pipeline", mbox_test_path)
     if spec is None or spec.loader is None:
@@ -144,13 +144,14 @@ def _load_mbox_tester() -> Any:
 
 
 def main() -> None:
+    """Point d'entrée CLI pour l'exécution parallèle de toute la suite de tests."""
     t_global = time.perf_counter()
     warnings.simplefilter("default")
     parser = argparse.ArgumentParser(description="Lance les tests en parallèle.")
-    parser.add_argument("--no-missing", action="store_true", help="Masque le détail des lignes non couvertes.")
-    parser.add_argument("--show-missing", action="store_true", help="Affiche le détail des lignes non couvertes (actif par défaut).")
-    parser.add_argument("--fast", action="store_true", help="Ignore les tests GUI Tkinter lents.")
-    parser.add_argument("--max-errors", type=int, default=5, help="Arrête dès N modules en échec (-1 ou 0 = illimité).")
+    parser.add_argument("--no-missing", action="store_true")
+    parser.add_argument("--show-missing", action="store_true")
+    parser.add_argument("--fast", action="store_true")
+    parser.add_argument("--max-errors", type=int, default=5)
     parser.add_argument("-j", "--workers", type=int, default=min(6, os.cpu_count() or 2))
     args = parser.parse_args()
 

@@ -8,8 +8,8 @@ import unittest
 from doc_anonymizer.anonymization_runner import DocumentAnonymizationRunner
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.extraction_runner import DocumentExtractionRunner
-from google_contacts_parser.config_manager import ContactsConfig
-from google_contacts_parser.first_name_suggester import MissingFirstNamesSuggester
+from contact_normalizer.config_manager import ContactsConfig
+from contact_normalizer.first_name_suggester import MissingFirstNamesSuggester
 
 
 class TestEdgeCasesAndAudio(unittest.TestCase):
@@ -111,7 +111,7 @@ class TestEdgeCasesAndAudio(unittest.TestCase):
         self.assertTrue(os.path.isdir(lot1_dir))
         self.assertTrue(os.path.isdir(lot2_dir))
 
-        from google_contacts_parser.pipeline_runner import ContactsPipelineRunner
+        from contact_normalizer.pipeline_runner import ContactsPipelineRunner
         c_cfg = ContactsConfig(self.ini_path)
         os.makedirs(c_cfg.csv_directory, exist_ok=True)
         with open(os.path.join(c_cfg.csv_directory, "contacts_test.csv"), "w", encoding="utf-8", newline="") as f_csv:

@@ -21,6 +21,9 @@ python-pptx>=0.6.23
 extract-msg>=0.48.0
 libpff-python>=20231205
 
+# Normalisation et anonymisation de carnets de contacts (.csv / .vcf)
+git+https://github.com/xylo2/ContactsNormalizer.git
+
 # Transcription audio/vidéo locale et diarisation multi-interlocuteurs
 git+https://github.com/xylo2/AudioTranscriber.git
 faster-whisper>=1.0.3

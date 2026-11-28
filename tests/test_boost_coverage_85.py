@@ -20,8 +20,9 @@ from doc_anonymizer.contact_rules_loader import ContactRulesLoader
 from doc_anonymizer.manual_contacts_importer import AuditManualContactsImporter
 from doc_anonymizer.office_extractors import OfficeAndDocumentExtractor
 from doc_anonymizer.teams_chat_extractor import TeamsChatExtractor
-from google_contacts_parser.config_manager import ContactsConfig
-from google_contacts_parser.vcard_reader import VCardContactsReader
+sys.path.insert(0, os.path.join(os.path.dirname(ROOT_DIR), "ContactsNormalizer", "src"))
+from contact_normalizer.config_manager import ContactsConfig
+from contact_normalizer.vcard_reader import VCardContactsReader
 from tools.copy_unmasked_transcriptions import UnmaskedTranscriptionCopier
 
 

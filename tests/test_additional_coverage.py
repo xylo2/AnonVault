@@ -16,8 +16,9 @@ from doc_anonymizer.comm_extractors import CommunicationExtractor
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.extractors.pdf_extractor import PdfDocumentExtractor
 from doc_anonymizer.office_extractors import OfficeAndDocumentExtractor
-from google_contacts_parser.config_manager import ContactsConfig
-from google_contacts_parser.inverter import ContactsInverter
+sys.path.insert(0, os.path.join(os.path.dirname(ROOT_DIR), "ContactsNormalizer", "src"))
+from contact_normalizer.config_manager import ContactsConfig
+from contact_normalizer.inverter import ContactsInverter
 from tools.copy_unmasked_transcriptions import UnmaskedTranscriptionCopier
 from tools.sync_contacts import ContactsSynchronizer
 

@@ -11,7 +11,7 @@ from common.core_utils import SharedCoreUtils
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.office_extractors import OfficeAndDocumentExtractor
 from doc_anonymizer.power_manager import SystemSleepInhibitor
-from google_contacts_parser.geo_data import FrenchGeoCatalog
+from contact_normalizer.geo_data import FrenchGeoCatalog
 from tools.complete_manual_contacts import ManualContactsAutoCompleter
 from tools.generate_pdf_guide import MarkdownPdfConverter
 

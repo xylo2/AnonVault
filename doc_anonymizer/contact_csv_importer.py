@@ -1,18 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+
 import csv
 import json
 import os
 import re
 import shutil
+import sys
 from typing import Any, Dict, List, Set
 
 _NAME_PARTICLES: Set[str] = {
-    "de", "du", "des", "d", "le", "la", "les", "van", "von", "ben", "el", "al", "dos", "da", "di"
+    "de", "du", "des", "d", "le", "la", "les", "van", "von",
+    "ben", "el", "al", "dos", "da", "di",
 }
 
 
+def _import_vcard_classes() -> tuple[Any, Any]:
+    """Importe ContactsConfig et VCardContactsReader depuis contact_normalizer."""
+    try:
+        from contact_normalizer.config_manager import ContactsConfig
+        from contact_normalizer.vcard_reader import VCardContactsReader
+        return ContactsConfig, VCardContactsReader
+    except ImportError:
+        root_d: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        sib_src: str = os.path.join(
+            os.path.dirname(root_d), "ContactsNormalizer", "src"
+        )
+        if os.path.isdir(sib_src) and sib_src not in sys.path:
+            sys.path.insert(0, sib_src)
+        from contact_normalizer.config_manager import ContactsConfig
+        from contact_normalizer.vcard_reader import VCardContactsReader
+        return ContactsConfig, VCardContactsReader
+
+
 def normalize_phone_identifier(raw_phone: str) -> str:
-    """Normalise un numéro de téléphone (supprime '* ', espaces, tirets et +33 -> 0)."""
-    cleaned: str = re.sub(r"[\s\u00a0\u202f.\-()]+", "", raw_phone.lstrip("* ").strip())
+    """Normalise un numéro de téléphone (espaces, tirets et +33 -> 0)."""
+    cleaned: str = re.sub(
+        r"[\s\u00a0\u202f.\-()]+", "", raw_phone.lstrip("* ").strip()
+    )
     if cleaned.startswith("00") and len(cleaned) > 4:
         cleaned = "+" + cleaned[2:]
     if cleaned.startswith("+33") and len(cleaned) == 12 and cleaned[1:].isdigit():
@@ -28,29 +53,43 @@ def _format_surname_initials(last_name: str) -> str:
     parts: List[str] = [p for p in re.split(r"[\s\-]+", clean_ln) if p]
     initials: List[str] = []
     for part in parts:
-        m_apos = re.match(r"^([A-Za-zÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ])(['\u2019])([A-Za-zÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ])", part)
+        m_apos = re.match(
+            r"^([A-Za-zÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ])(['\u2019])([A-Za-zÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ])",
+            part,
+        )
         if m_apos:
-            initials.append(f"{m_apos.group(1).upper()}{m_apos.group(2)}{m_apos.group(3).upper()}.")
+            initials.append(
+                f"{m_apos.group(1).upper()}{m_apos.group(2)}{m_apos.group(3).upper()}."
+            )
         else:
             initials.append(f"{part[:1].upper()}.")
     return " ".join(initials)
-
-
-def build_person_initial_alias(first_name: str, last_name: str, fallback: str = "") -> str:
-    """Construit un alias anonymisé 'Prénom N.' en gérant particules et noms composés."""
+def build_person_initial_alias(
+    first_name: str, last_name: str, fallback: str = ""
+) -> str:
+    """Construit un alias anonymisé 'Prénom N.' avec gestion des particules."""
     fn: str = re.sub(r"[\s\u00a0\u202f]+", " ", first_name).strip()
     ln: str = re.sub(r"[\s\u00a0\u202f]+", " ", last_name).strip()
     if fn and ln:
         return f"{fn} {_format_surname_initials(ln)}"
-    tokens: List[str] = [t for t in re.split(r"[\s\u00a0\u202f]+", fallback.strip()) if t]
+    tokens: List[str] = [
+        t for t in re.split(r"[\s\u00a0\u202f]+", fallback.strip()) if t
+    ]
     if len(tokens) >= 2:
         split_idx: int = len(tokens) - 1
-        while split_idx > 1 and tokens[split_idx - 1].lower().rstrip("'\u2019") in _NAME_PARTICLES:
+        while (
+            split_idx > 1
+            and tokens[split_idx - 1].lower().rstrip("'\u2019") in _NAME_PARTICLES
+        ):
             split_idx -= 1
-        return f"{' '.join(tokens[:split_idx])} {_format_surname_initials(' '.join(tokens[split_idx:]))}"
+        left_p: str = " ".join(tokens[:split_idx])
+        right_p: str = _format_surname_initials(" ".join(tokens[split_idx:]))
+        return f"{left_p} {right_p}"
     return fallback.strip()
+
+
 class ContactCatalogImporter:
-    """Gère l'importation et l'indexation des carnets (.csv / .vcf) et la liste blanche contacts."""
+    """Gère l'importation des carnets (.csv / .vcf) et la liste blanche contacts."""
 
     CONTACT_HEADER_HINTS: Set[str] = {
         "first name", "given name", "prénom", "prenom",
@@ -84,16 +123,21 @@ class ContactCatalogImporter:
             return bool(headers & cls.CONTACT_HEADER_HINTS)
         except OSError:
             return False
-
     @staticmethod
     def _is_phone_or_email_col(col_name: str) -> bool:
+        """Vérifie si une colonne CSV contient un téléphone ou un e-mail."""
         low: str = (col_name or "").strip().lower()
-        if not low or any(ex in low for ex in ("type", "label", "étiquette", "etiquette", "note", "address", "adresse")):
+        if not low or any(
+            ex in low for ex in ("type", "label", "étiquette", "etiquette", "note", "address", "adresse")
+        ):
             return False
-        return any(tag in low for tag in ("phone", "tél", "telephone", "mail", "e-mail", "courriel"))
+        return any(
+            tag in low for tag in ("phone", "tél", "telephone", "mail", "e-mail", "courriel")
+        )
 
     @staticmethod
     def _unique_dest_path(dest_dir: str, filename: str) -> str:
+        """Retourne un chemin de destination sans collision."""
         candidate: str = os.path.join(dest_dir, filename)
         if not os.path.exists(candidate):
             return candidate
@@ -102,7 +146,9 @@ class ContactCatalogImporter:
         while os.path.exists(os.path.join(dest_dir, f"{stem}_{idx}{ext}")):
             idx += 1
         return os.path.join(dest_dir, f"{stem}_{idx}{ext}")
+
     def parse_file_to_mapping(self, source_file: str, mapping_data: Dict[str, Any]) -> None:
+        """Extrait les identités et coordonnées d'un fichier CSV ou vCard dans mapping_data."""
         if source_file.lower().endswith(".csv"):
             with open(source_file, "r", encoding="utf-8-sig", newline="") as f_csv:
                 sample: str = f_csv.read(4096)
@@ -127,9 +173,7 @@ class ContactCatalogImporter:
                                     if norm_v:
                                         mapping_data[norm_v] = {"alias": alias, "real_name": full_name}
         elif source_file.lower().endswith(".vcf"):
-            from google_contacts_parser.config_manager import ContactsConfig
-            from google_contacts_parser.vcard_reader import VCardContactsReader
-
+            ContactsConfig, VCardContactsReader = _import_vcard_classes()
             for ident, full_name in VCardContactsReader(ContactsConfig(self.ini_path)).parse_file(source_file):
                 alias = build_person_initial_alias("", "", fallback=full_name)
                 mapping_data[full_name] = {"alias": alias, "real_name": full_name}
@@ -137,10 +181,11 @@ class ContactCatalogImporter:
                 norm_v = normalize_phone_identifier(clean_id) if "@" not in clean_id else clean_id.lower()
                 if norm_v:
                     mapping_data[norm_v] = {"alias": alias, "real_name": full_name}
-
     def _compute_contact_activity_counts(self) -> Dict[str, int]:
         """Agrège les volumes d'échanges SMS et Chats depuis les caches du dossier."""
-        ws_root: str = self.paths.get("workspace_root") or os.path.dirname(self.paths["contacts_dir"])
+        ws_root: str = self.paths.get("workspace_root") or os.path.dirname(
+            self.paths["contacts_dir"]
+        )
         audits_dir: str = os.path.join(ws_root, "audits")
         counts: Dict[str, int] = {}
         sms_cache: str = os.path.join(audits_dir, ".sms_numbers_cache.json")
@@ -171,15 +216,31 @@ class ContactCatalogImporter:
             except (OSError, json.JSONDecodeError):
                 pass
         return counts
+
+    def list_contact_files(self) -> List[str]:
+        """Retourne les fichiers carnets (.csv / .vcf) présents dans input_contacts."""
+        in_dir: str = self.paths.get("input_contacts_dir", "")
+        if not in_dir or not os.path.isdir(in_dir):
+            return []
+        return [
+            os.path.join(in_dir, fn)
+            for fn in sorted(os.listdir(in_dir))
+            if not fn.startswith(".") and fn.lower().endswith((".csv", ".vcf"))
+        ]
     def import_contact_file(self, source_file: str, move_source: bool = False) -> str:
+        """Importe un carnet CSV/vCard dans input_contacts et met à jour contacts.txt."""
         os.makedirs(self.paths["input_contacts_dir"], exist_ok=True)
         os.makedirs(self.paths["contacts_dir"], exist_ok=True)
         dest_dir: str = self.paths["input_contacts_dir"]
-        dest_path: str = source_file if os.path.abspath(os.path.dirname(source_file)) == os.path.abspath(dest_dir) else self._unique_dest_path(dest_dir, os.path.basename(source_file))
+        same_dir: bool = os.path.abspath(os.path.dirname(source_file)) == os.path.abspath(dest_dir)
+        dest_path: str = source_file if same_dir else self._unique_dest_path(dest_dir, os.path.basename(source_file))
         if dest_path != source_file:
             (shutil.move if move_source else shutil.copy2)(source_file, dest_path)
 
-        prev_states: Dict[str, bool] = {str(it["display_name"]).lower(): bool(it["selected"]) for it in self.load_filter_items()}
+        prev_states: Dict[str, bool] = {
+            str(it["display_name"]).lower(): bool(it["selected"])
+            for it in self.load_filter_items()
+        }
         mapping_data: Dict[str, Any] = {}
         if os.path.isfile(self.paths["mapping_file"]):
             try:
@@ -218,10 +279,11 @@ class ContactCatalogImporter:
         self.save_filter_selection(updated_items)
         return dest_path
     def load_filter_items(self) -> List[Dict[str, Any]]:
+        """Charge la liste des contacts et leur état de sélection (whitelist_contacts.json)."""
         mapping_path, contacts_txt = self.paths["mapping_file"], self.paths["contacts_file"]
         wl_path: str = os.path.join(self.paths["contacts_dir"], "whitelist_contacts.json")
         if not os.path.isfile(mapping_path) and os.path.isdir(self.paths["input_contacts_dir"]):
-            c_files = sorted(os.path.join(self.paths["input_contacts_dir"], fn) for fn in os.listdir(self.paths["input_contacts_dir"]) if fn.lower().endswith((".csv", ".vcf")))
+            c_files = self.list_contact_files()
             if c_files:
                 rebuilt: Dict[str, Any] = {}
                 for cf in c_files:
@@ -284,6 +346,7 @@ class ContactCatalogImporter:
         return items
 
     def sync_selected_extraction_file(self, kept_identifiers: List[str]) -> None:
+        """Synchronise selected_extraction_contacts.txt avec les contacts conservés."""
         alias_lookup: Dict[str, str] = {}
         if os.path.isfile(self.paths["mapping_file"]):
             try:
@@ -304,6 +367,7 @@ class ContactCatalogImporter:
             f_sel.writelines(lines)
 
     def save_filter_selection(self, items: List[Dict[str, Any]]) -> int:
+        """Enregistre whitelist_contacts.json et retourne le nombre de contacts gardés."""
         os.makedirs(self.paths["contacts_dir"], exist_ok=True)
         wl_path: str = os.path.join(self.paths["contacts_dir"], "whitelist_contacts.json")
         kept_entries: List[str] = []

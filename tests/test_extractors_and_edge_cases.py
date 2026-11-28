@@ -10,8 +10,8 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from doc_anonymizer.office_extractors import OfficeAndDocumentExtractor
-from google_contacts_parser.config_manager import ContactsConfig
-from google_contacts_parser.csv_reader import GoogleContactsReader
+from contact_normalizer.config_manager import ContactsConfig
+from contact_normalizer.csv_reader import GoogleContactsReader
 
 
 class TestExtractorsAndEdgeCases(unittest.TestCase):
