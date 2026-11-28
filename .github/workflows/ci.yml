@@ -16,35 +16,43 @@ jobs:
 
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurer Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-          cache: "pip"
 
-      - name: Installer Tkinter et Xvfb (Linux)
+      - name: Installer Tkinter et Xvfb (Linux si utilisé)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y python3-tk xvfb
+          if grep -rnq "tkinter" . --include="*.py"; then
+            sudo apt-get update
+            sudo apt-get install -y python3-tk xvfb
+          fi
 
       - name: Installer les dépendances Python
         shell: python
         run: |
           import pathlib, subprocess, sys
-          lines = [
-              l for l in pathlib.Path("requirements.txt").read_text().splitlines()
-              if not l.lstrip().startswith(("faster-whisper", "rapidocr"))
-          ]
-          pathlib.Path("req_ci.txt").write_text("\n".join(lines) + "\n")
           subprocess.check_call([sys.executable, "-m", "pip", "install", "--upgrade", "pip"])
-          subprocess.check_call([sys.executable, "-m", "pip", "install", "-r", "req_ci.txt"])
+          req = pathlib.Path("requirements.txt")
+          if req.exists():
+              lines = [
+                  l for l in req.read_text(encoding="utf-8").splitlines()
+                  if not l.lstrip().startswith(("faster-whisper", "rapidocr"))
+              ]
+              pathlib.Path("req_ci.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+              subprocess.check_call([sys.executable, "-m", "pip", "install", "-r", "req_ci.txt"])
 
       - name: Lancer les tests (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a python tools/run_tests_clip.py --report-file ci_report.txt
+        run: |
+          if command -v xvfb-run >/dev/null 2>&1; then
+            xvfb-run -a python tools/run_tests_clip.py --report-file ci_report.txt
+          else
+            python tools/run_tests_clip.py --report-file ci_report.txt
+          fi
 
       - name: Lancer les tests (Windows)
         if: runner.os == 'Windows'

@@ -1,4 +1,4 @@
-name: Publication Release AnonVault
+name: Publication Release
 
 on:
   push:
@@ -13,17 +13,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Construire l'archive utilisateur propre
         run: |
-          mkdir -p dist/AnonVault
-          cp -r common doc_anonymizer docs data assets tools *.py *.bat *.sh *.md requirements.txt config.example.ini dist/AnonVault/
-          rm -rf dist/AnonVault/dossiers dist/AnonVault/audits dist/AnonVault/.venv
-          cd dist && zip -r AnonVault-${{ github.ref_name }}.zip AnonVault
+          REPO_NAME="${{ github.event.repository.name }}"
+          ZIP_NAME="${REPO_NAME}-${{ github.ref_name }}.zip"
+          mkdir -p dist
+          git archive --format=zip --prefix="${REPO_NAME}/" -o "dist/${ZIP_NAME}" HEAD
 
       - name: Publier la Release GitHub
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
-          files: dist/AnonVault-${{ github.ref_name }}.zip
+          files: dist/${{ github.event.repository.name }}-${{ github.ref_name }}.zip
           generate_release_notes: true
