@@ -1,0 +1,51 @@
+name: Tests Ubuntu & Windows
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Configurer Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Installer Tkinter et Xvfb (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk xvfb
+
+      - name: Installer les dépendances Python
+        shell: python
+        run: |
+          import pathlib, subprocess, sys
+          lines = [
+              l for l in pathlib.Path("requirements.txt").read_text().splitlines()
+              if not l.lstrip().startswith(("faster-whisper", "rapidocr"))
+          ]
+          pathlib.Path("req_ci.txt").write_text("\n".join(lines) + "\n")
+          subprocess.check_call([sys.executable, "-m", "pip", "install", "--upgrade", "pip"])
+          subprocess.check_call([sys.executable, "-m", "pip", "install", "-r", "req_ci.txt"])
+
+      - name: Lancer les tests (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python tools/run_tests_clip.py --report-file ci_report.txt
+
+      - name: Lancer les tests (Windows)
+        if: runner.os == 'Windows'
+        run: python tools/run_tests_clip.py --report-file ci_report.txt
