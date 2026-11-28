@@ -1,4 +1,5 @@
-# Commandes pip à exécuter : Aucune dépendance externe requise
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 
 import json
 import os
@@ -11,28 +12,41 @@ import zipfile
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
+sys.path.insert(
+    0, os.path.join(os.path.dirname(ROOT_DIR), "ContactsNormalizer", "src")
+)
 
-from doc_anonymizer.gui_controller import AnonymizerGuiController
 from contact_normalizer.config_manager import ContactsConfig
+from doc_anonymizer.gui_controller import AnonymizerGuiController
 
 
 class TestAnonymizerGuiController(unittest.TestCase):
-    """Vérifie le contrôleur métier : dossiers isolés, CSV arbitraires, ZIP, stats, Avant/Après et passerelle IA."""
+    """Vérifie le contrôleur métier : dossiers isolés, CSV, ZIP et passerelle IA."""
 
     def setUp(self) -> None:
+        """Prépare un répertoire temporaire avec les dictionnaires de base."""
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_gui_ctrl_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        with open(os.path.join(self.tmp_root, "data", "mots_exclus.txt"), "w", encoding="utf-8") as f_ex:
+        with open(
+            os.path.join(self.tmp_root, "data", "mots_exclus.txt"),
+            "w",
+            encoding="utf-8",
+        ) as f_ex:
             f_ex.write("# Mots exclus\n")
-        with open(os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8") as f_pr:
+        with open(
+            os.path.join(self.tmp_root, "data", "prenoms.txt"),
+            "w",
+            encoding="utf-8",
+        ) as f_pr:
             f_pr.write("camille\njean\nmarc\n")
         self.ctrl: AnonymizerGuiController = AnonymizerGuiController(self.tmp_root)
 
     def tearDown(self) -> None:
+        """Supprime le répertoire temporaire."""
         shutil.rmtree(self.tmp_root, ignore_errors=True)
 
     def test_workspace_listing_zip_and_ai_bridge(self) -> None:
-        """Vérifie la liste vide initiale, l'import de n'importe quel CSV, les ZIP et la résolution IA."""
+        """Vérifie l'import de CSV arbitraire, les ZIP et la résolution IA."""
         self.assertEqual(self.ctrl.list_workspaces(), [])
 
         ini_path: str = self.ctrl.create_workspace("Dossier_Prudhommes")
@@ -41,7 +55,10 @@ class TestAnonymizerGuiController(unittest.TestCase):
 
         arbitrary_csv: str = os.path.join(self.tmp_root, "export_gmail_2026.csv")
         with open(arbitrary_csv, "w", encoding="utf-8") as f_csv:
-            f_csv.write("First Name,Last Name,E-mail 1 - Value\nCamille,Dupont,camille@exemple.fr\n")
+            f_csv.write(
+                "First Name,Last Name,E-mail 1 - Value\n"
+                "Camille,Dupont,camille@exemple.fr\n"
+            )
         imported_csv: str = self.ctrl.import_contacts_csv(ini_path, arbitrary_csv)
         c_cfg = ContactsConfig(ini_path)
         self.assertEqual(c_cfg.get_csv_files(), [imported_csv])
@@ -52,7 +69,9 @@ class TestAnonymizerGuiController(unittest.TestCase):
 
         self.assertEqual(len(self.ctrl.detect_zip_files(ini_path)), 1)
 
-        raw_txt: str = os.path.join(paths["transcriptions_dir"], "2024-06", "Documents", "mail_harcelement.txt")
+        raw_txt: str = os.path.join(
+            paths["transcriptions_dir"], "2024-06", "Documents", "mail_harcelement.txt"
+        )
         os.makedirs(os.path.dirname(raw_txt), exist_ok=True)
         with open(raw_txt, "w", encoding="utf-8") as f_t:
             f_t.write("Courriel envoyé par Marc Lefevre à Camille Dupont.\n")
@@ -71,7 +90,10 @@ class TestAnonymizerGuiController(unittest.TestCase):
                 f_m,
             )
 
-        ai_reply: str = "# SOURCE TRANSCRIPTION : extracted_texts/2024-06/Documents/mail_harcelement.txt\n"
+        ai_reply: str = (
+            "# SOURCE TRANSCRIPTION : "
+            "extracted_texts/2024-06/Documents/mail_harcelement.txt\n"
+        )
         resolved = self.ctrl.resolve_ai_selected_extracted_files(ini_path, ai_reply)
         self.assertEqual(resolved, {os.path.normpath(raw_txt)})
 

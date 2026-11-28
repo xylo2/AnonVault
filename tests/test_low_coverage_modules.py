@@ -1,4 +1,5 @@
-# Commandes pip à exécuter : Aucune dépendance externe requise (bibliothèque standard uniquement)
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 
 import os
 import shutil
@@ -7,19 +8,28 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 import pymupdf
+
+ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+sys.path.insert(
+    0, os.path.join(os.path.dirname(ROOT_DIR), "ContactsNormalizer", "src")
+)
+
 from common.core_utils import SharedCoreUtils
+from contact_normalizer.geo_data import FrenchGeoCatalog
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.office_extractors import OfficeAndDocumentExtractor
 from doc_anonymizer.power_manager import SystemSleepInhibitor
-from contact_normalizer.geo_data import FrenchGeoCatalog
 from tools.complete_manual_contacts import ManualContactsAutoCompleter
 from tools.generate_pdf_guide import MarkdownPdfConverter
 
 
 class TestLowCoverageModules(unittest.TestCase):
-    """Couvre power_manager, office_extractors, complete_manual_contacts, core_utils, geo_data et generate_pdf_guide."""
+    """Couvre power_manager, office_extractors, completer, core_utils et PDF."""
 
     def setUp(self) -> None:
+        """Prépare un répertoire temporaire isolé avec configuration minimale."""
         self.test_dir: str = tempfile.mkdtemp(prefix="test_low_cov_")
         self.ini_path: str = os.path.join(self.test_dir, "config.ini")
         with open(self.ini_path, "w", encoding="utf-8") as f:
@@ -32,17 +42,22 @@ class TestLowCoverageModules(unittest.TestCase):
                 "[extraction]\n"
                 "enable_ocr = false\n"
             )
-        with open(os.path.join(self.test_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.test_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("jean\nmarie\naurelien\n")
         self.config: PipelineConfig = PipelineConfig(self.ini_path)
 
     def tearDown(self) -> None:
+        """Supprime le répertoire temporaire après chaque test."""
         shutil.rmtree(self.test_dir, ignore_errors=True)
-
     def test_power_manager_and_core_utils_branches(self) -> None:
+        """Vérifie SystemSleepInhibitor, SharedCoreUtils et FrenchGeoCatalog."""
         fake_kernel32 = MagicMock()
         fake_kernel32.SetThreadExecutionState.side_effect = list((0, 1))
-        with patch.object(os, "name", "nt"), patch("ctypes.windll", create=True) as mock_windll:
+        with patch.object(os, "name", "nt"), patch(
+            "ctypes.windll", create=True
+        ) as mock_windll:
             mock_windll.kernel32 = fake_kernel32
             inh = SystemSleepInhibitor(enabled=True, refresh_interval=10.0)
             res: int = inh._apply_windows_state()
@@ -78,6 +93,7 @@ class TestLowCoverageModules(unittest.TestCase):
         self.assertIn("normandie", geo_set)
 
     def test_office_extractors_ocr_mock_and_error_cases(self) -> None:
+        """Vérifie l'OCR simulé sur image/PDF et la gestion des fichiers vides."""
         ext = OfficeAndDocumentExtractor(enable_ocr=True)
         ext._ocr_engine = lambda img_bytes: (  # type: ignore[assignment]
             ["Texte reconnu par OCR", "Ligne 2 OCR"],
@@ -90,7 +106,6 @@ class TestLowCoverageModules(unittest.TestCase):
         self.assertIsNone(err_img)
         assert txt_img is not None
         self.assertIn("Texte reconnu par OCR", txt_img)
-
         scanned_pdf: str = os.path.join(self.test_dir, "scan.pdf")
         doc = pymupdf.open()
         doc.new_page()
@@ -117,6 +132,7 @@ class TestLowCoverageModules(unittest.TestCase):
         self.assertIsNotNone(err_missing)
 
     def test_manual_completer_edge_cases_and_pdf_guide_markdown(self) -> None:
+        """Vérifie la complétion automatique des contacts et la génération PDF."""
         with open(self.config.manual_contacts_file, "w", encoding="utf-8") as f_m:
             f_m.write(
                 "# En-tête\n"

@@ -3,11 +3,13 @@
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 import os
 import re
 import sys
+import tempfile
 import time
 import unittest
 import warnings
@@ -46,21 +48,58 @@ def _parse_failed(raw_cli: str) -> List[str]:
     return [_extract_test_id(p) for p in raw.split("|") if p.strip()]
 
 
-def _run_target_worker(tgt: str) -> Tuple[str, bool, int, float, str]:
-    """Exécute une cible unittest dans un processus isolé."""
+def _build_cov(data_file: Optional[str] = None) -> Optional[Any]:
+    """Construit l'instance coverage.Coverage pour les dossiers locaux."""
+    try:
+        import coverage  # type: ignore[import-not-found]
+    except ImportError:
+        return None
+    kw: dict[str, Any] = {
+        "source": [
+            os.path.join(ROOT_DIR, d)
+            for d in ("common", "doc_anonymizer", "tools")
+        ],
+        "omit": ["*/__init__.py", "*/tests/*", "*/.venv/*", "*/venv/*"],
+    }
+    if data_file:
+        kw["data_file"] = data_file
+    return coverage.Coverage(**kw)
+def _run_target_worker(
+    tgt: str, cov_dir: Optional[str]
+) -> Tuple[str, bool, int, float, str, Optional[str]]:
+    """Exécute une cible unittest en silence avec accélération UI native."""
     tm: float = time.perf_counter()
+    if "test_app_icon" not in tgt:
+        os.environ["ANONYMIZER_SCREEN_READER"] = "1"
+    safe_name: str = re.sub(r"[^A-Za-z0-9_]+", "_", tgt)
+    cov_file: Optional[str] = (
+        os.path.join(cov_dir, f".cov_{safe_name}_{os.getpid()}")
+        if cov_dir
+        else None
+    )
+    cov = _build_cov(data_file=cov_file)
+    if cov is not None:
+        cov.start()
     stream = io.StringIO()
-    with warnings.catch_warnings(record=True) as cw:
+    noise = io.StringIO()
+    with redirect_stdout(noise), redirect_stderr(noise), warnings.catch_warnings(
+        record=True
+    ) as cw:
         warnings.simplefilter("default")
         res = unittest.TextTestRunner(stream=stream, verbosity=2).run(
             unittest.TestLoader().loadTestsFromName(tgt)
         )
+    if cov is not None:
+        cov.stop()
+        cov.save()
     out_s: str = stream.getvalue() + "".join(
         f"\n{w.filename}:{w.lineno}: {w.category.__name__}: {w.message}"
         for w in cw
     )
     ok: bool = res.wasSuccessful() and not cw
-    return tgt, ok, res.testsRun, time.perf_counter() - tm, out_s
+    return tgt, ok, res.testsRun, time.perf_counter() - tm, out_s, cov_file
+
+
 def compact_error_report(raw_output: str) -> str:
     """Compacte une sortie unittest en conservant erreurs et warnings."""
     out: List[str] = []
@@ -110,8 +149,6 @@ def compact_error_report(raw_output: str) -> str:
     if ran_ln:
         out.append(f"{ran_ln} | {st_ln}" if st_ln else ran_ln)
     return "\n".join(out)
-
-
 def extract_coverage_section(raw_output: str) -> str:
     """Extrait le bilan de couverture et les modules incomplets (< 100 %)."""
     lines: List[str] = []
@@ -127,7 +164,7 @@ def extract_coverage_section(raw_output: str) -> str:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    """Exécute les tests en parallèle et écrit le bilan compact."""
+    """Exécute les tests en parallèle avec priorité aux modules GUI lents."""
     warnings.simplefilter("default")
     p = argparse.ArgumentParser()
     p.add_argument("--pattern", default="test_*.py")
@@ -140,39 +177,71 @@ def main(argv: Optional[List[str]] = None) -> int:
     failed: List[str] = _parse_failed(args.failed_tests)
     tdir: str = os.path.join(ROOT_DIR, "tests")
     mods: List[str] = sorted(
-        f"tests.{f[:-3]}"
-        for f in os.listdir(tdir)
-        if f.startswith("test_") and f.endswith(".py")
+        (
+            f"tests.{f[:-3]}"
+            for f in os.listdir(tdir)
+            if f.startswith("test_") and f.endswith(".py")
+        ),
+        key=lambda m: (0 if ("gui" in m or "tree" in m or "prewarm" in m or "links" in m) else 1, m),
     )
     targets: List[str] = failed or ([args.module] if args.module else mods)
-    workers: int = min(6, max(1, os.cpu_count() or 2), len(targets))
-    print(f"=== Démarrage parallèle ({len(targets)} cible(s), {workers} workers) ===", flush=True)
+    nb_targets: int = len(targets)
+    workers: int = min(6, max(1, os.cpu_count() or 2), nb_targets)
+    print(f"=== Tests parallèles ({nb_targets} cible(s), {workers} workers) ===", flush=True)
     total: int = 0
     chunks: List[str] = []
-    with ProcessPoolExecutor(max_workers=workers) as pool:
-        futs = [pool.submit(_run_target_worker, tgt) for tgt in targets]
-        for fut in as_completed(futs):
-            tgt, ok, cnt, dur, out_s = fut.result()
-            total += cnt
-            chunks.append(out_s)
-            print(f"  [{'OK' if ok else 'FAIL'}] {tgt} ({cnt} test(s), {dur:.2f}s)", flush=True)
-    comp: str = compact_error_report("\n".join(chunks))
-    err: bool = any(
-        ln.startswith(("FAIL:", "ERROR:", "WARNINGS DÉTECTÉS"))
-        for ln in comp.splitlines()
-    )
-    clean: List[str] = [
-        ln
-        for ln in comp.splitlines()
-        if not re.match(r"^(Ran \d+ tests? in .+|OK.*|FAILED.*)$", ln)
-    ]
-    clean.append(f"Ran {total} tests in {time.perf_counter() - t0:.3f}s | {'FAILED' if err else 'OK'}")
-    rep: str = "\n".join(clean)
-    print(f"\n=== Bilan ===\n{rep}", flush=True)
-    if args.report_file:
-        os.makedirs(os.path.dirname(os.path.abspath(args.report_file)), exist_ok=True)
-        with open(args.report_file, "w", encoding="utf-8") as f_rep:
-            f_rep.write(rep + "\n")
+    cov_files: List[str] = []
+    with tempfile.TemporaryDirectory(prefix="cov_clip_") as cov_dir:
+        use_cov: Optional[str] = cov_dir if (args.coverage_file and not failed) else None
+        pool = ProcessPoolExecutor(max_workers=workers)
+        try:
+            futs = [pool.submit(_run_target_worker, tgt, use_cov) for tgt in targets]
+            for done_i, fut in enumerate(as_completed(futs), start=1):
+                tgt, ok, cnt, dur, out_s, cf = fut.result()
+                total += cnt
+                chunks.append(out_s)
+                if cf and os.path.isfile(cf):
+                    cov_files.append(cf)
+                pct_done: int = int(round((done_i / max(1, nb_targets)) * 100))
+                print(
+                    f"  [{done_i:>2}/{nb_targets} - {pct_done:>3}%] "
+                    f"[{'OK' if ok else 'FAIL'}] {tgt} ({cnt} test(s), {dur:.2f}s)",
+                    flush=True,
+                )
+        finally:
+            for proc in getattr(pool, "_processes", {}).values():
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
+            pool.shutdown(wait=False, cancel_futures=True)
+
+        comp: str = compact_error_report("\n".join(chunks))
+        err: bool = any(
+            ln.startswith(("FAIL:", "ERROR:", "WARNINGS DÉTECTÉS"))
+            for ln in comp.splitlines()
+        )
+        clean: List[str] = [
+            ln
+            for ln in comp.splitlines()
+            if not re.match(r"^(Ran \d+ tests? in .+|OK.*|FAILED.*)$", ln)
+        ]
+        clean.append(f"Ran {total} tests in {time.perf_counter() - t0:.3f}s | {'FAILED' if err else 'OK'}")
+        rep: str = "\n".join(clean)
+        print(f"\n=== Bilan ===\n{rep}", flush=True)
+        if args.report_file:
+            os.makedirs(os.path.dirname(os.path.abspath(args.report_file)), exist_ok=True)
+            with open(args.report_file, "w", encoding="utf-8") as f_rep:
+                f_rep.write(rep + "\n")
+        if args.coverage_file and not err and cov_files:
+            final_cov = _build_cov(data_file=os.path.join(cov_dir, ".cov_final"))
+            if final_cov is not None:
+                final_cov.combine(data_paths=cov_files)
+                buf = io.StringIO()
+                pct: float = final_cov.report(file=buf, skip_empty=True)
+                os.makedirs(os.path.dirname(os.path.abspath(args.coverage_file)), exist_ok=True)
+                with open(args.coverage_file, "w", encoding="utf-8") as f_cov:
+                    f_cov.write(f"COUVERTURE GLOBALE : {pct:.1f}% ({total} tests unitaires)\n")
     sys.stdout.flush()
     sys.stderr.flush()
     if argv is None:
