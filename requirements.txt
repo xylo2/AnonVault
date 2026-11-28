@@ -19,7 +19,7 @@ python-pptx>=0.6.23
 
 # Messageries Outlook (.msg, .pst, .ost)
 extract-msg>=0.48.0
-libpff-python>=20231205
+libpff-python>=20261030
 
 # Normalisation et anonymisation de carnets de contacts (.csv / .vcf)
 git+https://github.com/xylo2/ContactsNormalizer.git
