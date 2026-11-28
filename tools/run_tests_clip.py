@@ -188,9 +188,27 @@ def _module_priority(mod_name: str) -> Tuple[int, str]:
     return (len(HEAVY_MODULES), mod_name)
 
 
+def _auto_fix_urls_and_svg() -> None:
+    """Répare automatiquement les URLs, namespaces SVG et nettoie les temporaires."""
+    from tools.fix_docs_and_svg_urls import (
+        cleanup_temp_files,
+        fix_chat_domain_in_python,
+        fix_markdown_docs,
+        fix_svg_namespace,
+    )
+
+    fixed: List[str] = (
+        fix_svg_namespace(ROOT_DIR)
+        + fix_chat_domain_in_python(ROOT_DIR)
+        + fix_markdown_docs(ROOT_DIR)
+    )
+    cleanup_temp_files(ROOT_DIR)
+    if fixed:
+        print(f"[AUTO-FIX URLs] Réparé : {', '.join(fixed)}", flush=True)
 def main(argv: Optional[List[str]] = None) -> int:
     """Exécute les tests en parallèle avec 4 workers sans saturation GDI."""
     warnings.simplefilter("default")
+    _auto_fix_urls_and_svg()
     p = argparse.ArgumentParser()
     p.add_argument("--pattern", default="test_*.py")
     p.add_argument("--module", default="")

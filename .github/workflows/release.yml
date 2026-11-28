@@ -1,0 +1,29 @@
+name: Publication Release AnonVault
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Construire l'archive utilisateur propre
+        run: |
+          mkdir -p dist/AnonVault
+          cp -r common doc_anonymizer docs data assets tools *.py *.bat *.sh *.md requirements.txt config.example.ini dist/AnonVault/
+          rm -rf dist/AnonVault/dossiers dist/AnonVault/audits dist/AnonVault/.venv
+          cd dist && zip -r AnonVault-${{ github.ref_name }}.zip AnonVault
+
+      - name: Publier la Release GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/AnonVault-${{ github.ref_name }}.zip
+          generate_release_notes: true

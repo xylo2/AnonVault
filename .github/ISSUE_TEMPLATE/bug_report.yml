@@ -1,0 +1,54 @@
+name: Signaler un bug
+description: Signaler un dysfonctionnement sur AnonVault (sans aucune donnée personnelle)
+title: "[Bug] : "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **CONFIDENTIALITÉ OBLIGATOIRE :**
+        Ne joignez **jamais** de vrais documents, captures d'écran nominatives, carnets de contacts ou extraits contenant de vrais noms, numéros ou e-mails.
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Système d'exploitation
+      options:
+        - Windows 10 / 11
+        - Linux (Ubuntu / Debian / Mint / Fedora)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: step
+    attributes:
+      label: Étape concernée dans l'interface
+      options:
+        - Étape 0 — Accueil & Dossier
+        - Étape 1 / 1 bis — Dépôt des pièces & Doublons
+        - Étape 2 — Carnets & Contacts (.csv / .vcf)
+        - Étape 3 — Exports SMS (.xml)
+        - Étape 4 — Messageries & Chats
+        - Étape 5 / 6 — Extraction, OCR, Audio ou Anonymisation
+        - Étape 7 — Audit Avant / Après
+        - Étape 8 / 9 — Pack Avocat ou Désanonymisation
+        - Ligne de commande (CLI)
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description du problème et message d'erreur
+      description: Décrivez les étapes pour reproduire le bug avec des données fictives.
+      placeholder: Ex. Erreur lors du chargement d'un export WhatsApp .txt...
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: Engagement de confidentialité
+      options:
+        - label: Je confirme que ce ticket ne contient aucune donnée personnelle réelle.
+          required: true

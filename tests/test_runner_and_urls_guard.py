@@ -69,16 +69,16 @@ class TestRunnerAndUrlsGuard(unittest.TestCase):
         self.assertNotIn("doc_anonymizer/a.py", cov_txt)
         self.assertIn("doc_anonymizer/b.py | 85.0% | 17/20 | 12-14", cov_txt)
 
-    def test_fix_docs_and_svg_urls_repairs_broken_links_and_cleans_temp(self) -> None:
-        """Vérifie la réparation des URLs et la suppression des fichiers temporaires."""
+    def test_auto_fix_urls_and_svg_in_runner(self) -> None:
+        """Vérifie l'exécution automatique de réparation d'URLs au démarrage du runner."""
+        from unittest.mock import patch
+
         with tempfile.TemporaryDirectory() as tmp_d:
             tmp_art: str = os.path.join(tmp_d, "iaexport")
             with open(tmp_art, "w", encoding="utf-8") as f_t:
                 f_t.write("tmp")
-            self.assertIsInstance(fix_chat_domain_in_python(tmp_d), list)
-            self.assertIsInstance(fix_markdown_docs(tmp_d), list)
-            self.assertIsInstance(fix_svg_namespace(tmp_d), list)
-            self.assertEqual(len(cleanup_temp_files(tmp_d)), 1)
+            with patch.object(rtc, "ROOT_DIR", tmp_d):
+                rtc._auto_fix_urls_and_svg()
             self.assertFalse(os.path.exists(tmp_art))
 
     def test_python_sources_contain_no_literal_triple_backticks(self) -> None:

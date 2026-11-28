@@ -1,0 +1,39 @@
+name: Proposer une amélioration
+description: Suggérer une fonctionnalité ou la prise en charge d'un nouveau format de fichier
+title: "[Amélioration] : "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **CONFIDENTIALITÉ :** Utilisez uniquement des exemples fictifs (ex. `Utilisateur_A`, `06 00 00 00 01`), jamais de pièces ou données personnelles réelles.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Domaine concerné
+      options:
+        - Nouveau format de document ou messagerie
+        - Détection et masquage des données sensibles
+        - Interface graphique et accessibilité
+        - Pack Avocat ou désanonymisation
+        - Autre amélioration
+    validations:
+      required: true
+
+  - type: textarea
+    id: need
+    attributes:
+      label: Besoin et comportement attendu
+      description: Décrivez concrètement ce que l'outil devrait faire et dans quel cas d'usage.
+      placeholder: Ex. Pouvoir importer les exports de messagerie au format...
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: offline_check
+    attributes:
+      label: Rappel d'architecture
+      options:
+        - label: Je comprends qu'AnonVault fonctionne 100 % hors-ligne (sans appel réseau ni service cloud).
+          required: true

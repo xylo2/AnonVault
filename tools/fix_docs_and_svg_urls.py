@@ -1,5 +1,3 @@
-# Commandes pip à exécuter : Aucune dépendance externe requise
-
 import os
 from typing import List, Tuple
 
@@ -53,57 +51,81 @@ def fix_chat_domain_in_python(base_dir: str) -> List[str]:
             updated.append(rel)
     return updated
 def _build_md_replacements() -> List[Tuple[str, str]]:
-    play_sms: str = _u("play", "google.com", "/store/apps/details?id=com.riteshsahu.SMSBackupRestore")
-    at_repo: str = _u("", "github.com", "/xylo2/AudioTranscriber")
+    gh: str = _u("", "github.com")
+    gg: str = _u("", "google.com")
+    ms: str = _u("", "microsoft.com")
+    fb: str = _u("", "facebook.com")
+    ic: str = _u("", "icloud.com")
+    lv: str = _u("", "live.com")
+    of: str = _u("", "office.com")
+    sf: str = _u("", "sfr.fr")
+    ik: str = _u("", "infomaniak.com")
+    ci_b: str = _u("", "github.com", "/xylo2/AnonVault/actions/workflows/ci.yml/badge.svg")
+    ci_u: str = _u("", "github.com", "/xylo2/AnonVault/actions/workflows/ci.yml")
+    gd_u: str = _u("", "github.com", "/xylo2/AnonVault/blob/main/GUIDE_UTILISATION.md")
+    pl_u: str = _u("play", "google.com", "/store/apps/details?id=com.riteshsahu.SMSBackupRestore")
     return [
-        (f"[AudioTranscriber]({_u('', 'github.com')})", f"[AudioTranscriber]({at_repo})"),
-        (f"[Google Contacts]({_u('', 'google.com')})", f"[Google Contacts]({_u('contacts', 'google.com')})"),
-        (f"[Google Agenda]({_u('', 'google.com')})", f"[Google Agenda]({_u('calendar', 'google.com')})"),
-        (f"[Google Takeout]({_u('', 'google.com')})", f"[Google Takeout]({_u('takeout', 'google.com')})"),
+        (f"[![Tests Ubuntu & Windows]({gh})]({gh})", f"[![Tests Ubuntu & Windows]({ci_b})]({ci_u})"),
+        (f"url: {gh}\n", f"url: {gd_u}\n"),
+        (f"[AudioTranscriber]({gh})", f"[AudioTranscriber]({_u('', 'github.com', '/xylo2/AudioTranscriber')})"),
+        (f"[Google Contacts]({gg})", f"[Google Contacts]({_u('contacts', 'google.com')})"),
+        (f"[Google Agenda]({gg})", f"[Google Agenda]({_u('calendar', 'google.com')})"),
+        (f"[Google Takeout]({gg})", f"[Google Takeout]({_u('takeout', 'google.com')})"),
         ("`://google.com` > **Exporter**", f"[Google Contacts]({_u('contacts', 'google.com')}) > **Exporter**"),
         ("`://google.com` > cocher uniquement **Messagerie**", f"[Google Takeout]({_u('takeout', 'google.com')}) > cocher uniquement **Messagerie**"),
         ("`://google.com` > **Google Chat**", f"[Google Takeout]({_u('takeout', 'google.com')}) > **Google Chat**"),
-        (f"[Outlook Web]({_u('', 'live.com')})", f"[Outlook Web]({_u('outlook', 'live.com')})"),
-        (f"[Microsoft 365]({_u('', 'office.com')})", f"[Microsoft 365]({_u('outlook', 'office.com')})"),
-        (f"[iCloud Contacts]({_u('', 'icloud.com')})", f"[iCloud Contacts]({_u('www', 'icloud.com', '/contacts')})"),
+        (f"[Outlook Web]({lv})", f"[Outlook Web]({_u('outlook', 'live.com')})"),
+        (f"[Microsoft 365]({of})", f"[Microsoft 365]({_u('outlook', 'office.com')})"),
+        (f"[iCloud Contacts]({ic})", f"[iCloud Contacts]({_u('www', 'icloud.com', '/contacts')})"),
         (f"[Mozilla Thunderbird]({_u('', 'thunderbird.net')})", f"[Mozilla Thunderbird]({_u('www', 'thunderbird.net')})"),
-        (f"[Outlook.com]({_u('', 'live.com')})", f"[Outlook.com]({_u('outlook', 'live.com')})"),
-        (f"[Microsoft 365 Web]({_u('', 'office.com')})", f"[Microsoft 365 Web]({_u('outlook', 'office.com')})"),
+        (f"[Outlook.com]({lv})", f"[Outlook.com]({_u('outlook', 'live.com')})"),
+        (f"[Microsoft 365 Web]({of})", f"[Microsoft 365 Web]({_u('outlook', 'office.com')})"),
+    ]
+def _build_md_replacements_part2() -> List[Tuple[str, str]]:
+    gh: str = _u("", "github.com")
+    gg: str = _u("", "google.com")
+    ms: str = _u("", "microsoft.com")
+    fb: str = _u("", "facebook.com")
+    ic: str = _u("", "icloud.com")
+    sf: str = _u("", "sfr.fr")
+    ik: str = _u("", "infomaniak.com")
+    pl_u: str = _u("play", "google.com", "/store/apps/details?id=com.riteshsahu.SMSBackupRestore")
+    return [
         (f"[Yahoo Mail]({_u('', 'yahoo.com')})", f"[Yahoo Mail]({_u('mail', 'yahoo.com')})"),
         (f"[Orange]({_u('', 'orange.fr')})", f"[Orange]({_u('messagerie', 'orange.fr')})"),
         (f"[Free Zimbra]({_u('', 'free.fr')})", f"[Free Zimbra]({_u('zimbra', 'free.fr')})"),
-        (f"[SFR Mail]({_u('', 'sfr.fr')})", f"[SFR Mail]({_u('webmail', 'sfr.fr')})"),
-        (f"[SFR]({_u('', 'sfr.fr')})", f"[SFR]({_u('webmail', 'sfr.fr')})"),
+        (f"[SFR Mail]({sf})", f"[SFR Mail]({_u('webmail', 'sfr.fr')})"),
+        (f"[SFR]({sf})", f"[SFR]({_u('webmail', 'sfr.fr')})"),
         (f"[La Poste]({_u('', 'laposte.net')})", f"[La Poste]({_u('www', 'laposte.net')})"),
-        (f"[iCloud Mail]({_u('', 'icloud.com')})", f"[iCloud Mail]({_u('www', 'icloud.com', '/mail')})"),
-        (f"[Infomaniak]({_u('', 'infomaniak.com')})", f"[Infomaniak]({_u('mail', 'infomaniak.com')})"),
-        (f"[Infomaniak Mail]({_u('', 'infomaniak.com')})", f"[Infomaniak Mail]({_u('mail', 'infomaniak.com')})"),
+        (f"[iCloud Mail]({ic})", f"[iCloud Mail]({_u('www', 'icloud.com', '/mail')})"),
+        (f"[Infomaniak]({ik})", f"[Infomaniak]({_u('mail', 'infomaniak.com')})"),
+        (f"[Infomaniak Mail]({ik})", f"[Infomaniak Mail]({_u('mail', 'infomaniak.com')})"),
         (f"[Proton Mail]({_u('', 'proton.me')})", f"[Proton Mail]({_u('mail', 'proton.me')})"),
-        (f"[SMS Backup & Restore]({_u('', 'google.com')})", f"[SMS Backup & Restore]({play_sms})"),
+        (f"[SMS Backup & Restore]({gg})", f"[SMS Backup & Restore]({pl_u})"),
         (f"[iMazing]({_u('', 'imazing.com')})", f"[iMazing]({_u('imazing', 'com')})"),
         (f"[CopyTrans Contacts]({_u('', 'copytrans.fr')})", f"[CopyTrans Contacts]({_u('www', 'copytrans.fr', '/copytranscontacts/')})"),
         (f"[WhatsApp]({_u('', 'whatsapp.com')})", f"[WhatsApp]({_u('www', 'whatsapp.com')})"),
-        (f"[Facebook Messenger]({_u('', 'facebook.com')})", f"[Facebook Messenger]({_u('www', 'facebook.com')})"),
-        (f"[Facebook]({_u('', 'facebook.com')})", f"[Facebook]({_u('www', 'facebook.com')})"),
-        (f"[Centre de comptes Meta]({_u('', 'facebook.com')})", f"[Centre de comptes Meta]({_u('accountscenter', 'facebook.com', '/info_and_permissions')})"),
+        (f"[Facebook Messenger]({fb})", f"[Facebook Messenger]({_u('www', 'facebook.com')})"),
+        (f"[Facebook]({fb})", f"[Facebook]({_u('www', 'facebook.com')})"),
+        (f"[Centre de comptes Meta]({fb})", f"[Centre de comptes Meta]({_u('accountscenter', 'facebook.com', '/info_and_permissions')})"),
         (f"[Signal Desktop]({_u('', 'signal.org')})", f"[Signal Desktop]({_u('signal', 'org', '/download/')})"),
-        (f"[sigtop]({_u('', 'github.com')})", f"[sigtop]({_u('github', 'com', '/tbvdm/sigtop')})"),
-        (f"[signal-back]({_u('', 'github.com')})", f"[signal-back]({_u('github', 'com', '/xeals/signal-back')})"),
-        (f"[Portail de confidentialité Microsoft]({_u('', 'microsoft.com')})", f"[Portail de confidentialité Microsoft]({_u('account', 'microsoft.com', '/privacy')})"),
-        (f"[Mon Compte Microsoft 365]({_u('', 'microsoft.com')})", f"[Mon Compte Microsoft 365]({_u('myaccount', 'microsoft.com')})"),
-        (f"[Microsoft Teams]({_u('', 'microsoft.com')})", f"[Microsoft Teams]({_u('teams', 'microsoft.com')})"),
+        (f"[sigtop]({gh})", f"[sigtop]({_u('github', 'com', '/tbvdm/sigtop')})"),
+        (f"[signal-back]({gh})", f"[signal-back]({_u('github', 'com', '/xeals/signal-back')})"),
+        (f"[Portail de confidentialité Microsoft]({ms})", f"[Portail de confidentialité Microsoft]({_u('account', 'microsoft.com', '/privacy')})"),
+        (f"[Mon Compte Microsoft 365]({ms})", f"[Mon Compte Microsoft 365]({_u('myaccount', 'microsoft.com')})"),
+        (f"[Microsoft Teams]({ms})", f"[Microsoft Teams]({_u('teams', 'microsoft.com')})"),
     ]
-
-
 def fix_markdown_docs(base_dir: str) -> List[str]:
-    """Restaure tous les sous-domaines/chemins et sections CLI dans docs/."""
-    replacements = _build_md_replacements()
+    """Restaure tous les sous-domaines/chemins et sections CLI dans docs/ et .github/."""
+    replacements = _build_md_replacements() + _build_md_replacements_part2()
     md_files = (
+        "README.md",
         "GUIDE_UTILISATION.md",
         "docs/GUIDE_UTILISATION.md",
         "docs/exports/CONTACTS_ET_EMAILS.md",
         "docs/exports/MESSAGERIES_PRO.md",
         "docs/exports/MESSAGERIES_PERSO.md",
+        ".github/ISSUE_TEMPLATE/config.yml",
     )
     updated: List[str] = []
     fence: str = chr(96) * 3

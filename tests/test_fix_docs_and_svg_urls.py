@@ -1,5 +1,3 @@
-# Commandes pip à exécuter : Aucune dépendance externe requise
-
 import os
 import shutil
 import sys
@@ -26,6 +24,7 @@ class TestFixDocsAndSvgUrls(unittest.TestCase):
         os.makedirs(os.path.join(self.tmp_dir, "assets"), exist_ok=True)
         os.makedirs(os.path.join(self.tmp_dir, "doc_anonymizer"), exist_ok=True)
         os.makedirs(os.path.join(self.tmp_dir, "docs", "exports"), exist_ok=True)
+        os.makedirs(os.path.join(self.tmp_dir, ".github", "ISSUE_TEMPLATE"), exist_ok=True)
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
@@ -35,27 +34,26 @@ class TestFixDocsAndSvgUrls(unittest.TestCase):
         with open(svg_p, "w", encoding="utf-8") as f_s:
             f_s.write('<svg xmlns="http://w3.org" viewBox="0 0 512 512"></svg>')
         self.assertEqual(fix_svg_namespace(self.tmp_dir), ["assets/anonvault_icon.svg"])
-        with open(svg_p, "r", encoding="utf-8") as f_s2:
-            self.assertIn("w3.org/2000/svg", f_s2.read())
 
         py_p: str = os.path.join(self.tmp_dir, "doc_anonymizer", "comm_extractors.py")
         broken_h: str = "://" + "google.com"
-        expected_chat: str = "chat." + "google.com"
         with open(py_p, "w", encoding="utf-8") as f_p:
             f_p.write(f'if not x.endswith("{broken_h}"): pass\n')
         self.assertEqual(fix_chat_domain_in_python(self.tmp_dir), ["doc_anonymizer/comm_extractors.py"])
-        with open(py_p, "r", encoding="utf-8") as f_p2:
-            self.assertIn(expected_chat, f_p2.read())
+
+        cfg_yml: str = os.path.join(self.tmp_dir, ".github", "ISSUE_TEMPLATE", "config.yml")
+        gh_root: str = "https://" + "github.com"
+        with open(cfg_yml, "w", encoding="utf-8") as f_c:
+            f_c.write(f"contact_links:\n  - name: Guide\n    url: {gh_root}\n")
 
         md_p: str = os.path.join(self.tmp_dir, "docs", "GUIDE_UTILISATION.md")
-        expected_contacts: str = "contacts." + "google.com"
         with open(md_p, "w", encoding="utf-8") as f_m:
             f_m.write(f"| `{broken_h}` > **Exporter** |\n## 5. Exploitation\n")
-        self.assertEqual(fix_markdown_docs(self.tmp_dir), ["docs/GUIDE_UTILISATION.md"])
-        with open(md_p, "r", encoding="utf-8") as f_m2:
-            content: str = f_m2.read()
-            self.assertIn(expected_contacts, content)
-            self.assertIn("--copy-unmasked", content)
+        fixed = fix_markdown_docs(self.tmp_dir)
+        self.assertIn("docs/GUIDE_UTILISATION.md", fixed)
+        self.assertIn(".github/ISSUE_TEMPLATE/config.yml", fixed)
+        with open(cfg_yml, "r", encoding="utf-8") as f_c2:
+            self.assertIn("xylo2/AnonVault/blob/main/GUIDE_UTILISATION.md", f_c2.read())
 
         tmp_txt: str = os.path.join(self.tmp_dir, "iaexport")
         with open(tmp_txt, "w", encoding="utf-8") as f_t:

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Guides d'utilisation & d'exportation (100 % hors-ligne)
+    url: https://github.com/xylo2/AnonVault/blob/main/GUIDE_UTILISATION.md
+    about: Consultez d'abord le guide pas-à-pas pour exporter vos contacts, SMS, e-mails et messageries.
