@@ -7,7 +7,7 @@ pymupdf>=1.24.0
 rapidocr-onnxruntime>=1.3.0
 pytesseract>=0.3.10
 numpy>=1.26.0
-scipy>=1.11.0
+scipy>=1.18.1
 
 # Documents bureautiques (Word, OpenDocument, RTF, Excel, PowerPoint)
 python-docx>=1.1.0
