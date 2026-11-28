@@ -95,7 +95,7 @@ def _run_target_worker(
         if cov_dir
         else None
     )
-    cov = _build_cov(data_file=cov_file)
+    cov = _build_cov(data_file=cov_file) if cov_file else None
     if cov is not None:
         cov.start()
     stream = io.StringIO()
@@ -116,8 +116,6 @@ def _run_target_worker(
     )
     ok: bool = res.wasSuccessful() and not cw
     return tgt, ok, res.testsRun, time.perf_counter() - tm, out_s, cov_file
-
-
 def compact_error_report(raw_output: str) -> str:
     """Compacte une sortie unittest en conservant erreurs et warnings."""
     out: List[str] = []
@@ -205,6 +203,8 @@ def _auto_fix_urls_and_svg() -> None:
     cleanup_temp_files(ROOT_DIR)
     if fixed:
         print(f"[AUTO-FIX URLs] Réparé : {', '.join(fixed)}", flush=True)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Exécute les tests en parallèle avec 4 workers sans saturation GDI."""
     warnings.simplefilter("default")
