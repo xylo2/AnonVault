@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
@@ -19,6 +19,24 @@ ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 sys.modules.setdefault("tools.run_tests_clip", sys.modules[__name__])
+
+HEAVY_MODULES: Tuple[str, ...] = (
+    "tests.test_gui_app",
+    "tests.test_end_to_end_workflows",
+    "tests.test_prewarm_step1_cache",
+    "tests.test_detected_bugs_fixes",
+    "tests.test_tree_column_customization",
+    "tests.test_gui_ergonomics",
+    "tests.test_new_gui_and_masker_coverage",
+    "tests.test_links_tree_display",
+    "tests.test_duplicate_files",
+    "tests.test_additional_coverage",
+    "tests.test_chat_table_and_manual_editor",
+    "tests.test_settings_button_visibility",
+    "tests.test_min_messages_filter",
+    "tests.test_workflow_navigation",
+    "tests.test_app_icon_generator",
+)
 
 
 def _extract_test_id(label: str) -> str:
@@ -46,8 +64,6 @@ def _parse_failed(raw_cli: str) -> List[str]:
         except json.JSONDecodeError:
             pass
     return [_extract_test_id(p) for p in raw.split("|") if p.strip()]
-
-
 def _build_cov(data_file: Optional[str] = None) -> Optional[Any]:
     """Construit l'instance coverage.Coverage pour les dossiers locaux."""
     try:
@@ -64,6 +80,8 @@ def _build_cov(data_file: Optional[str] = None) -> Optional[Any]:
     if data_file:
         kw["data_file"] = data_file
     return coverage.Coverage(**kw)
+
+
 def _run_target_worker(
     tgt: str, cov_dir: Optional[str]
 ) -> Tuple[str, bool, int, float, str, Optional[str]]:
@@ -163,8 +181,15 @@ def extract_coverage_section(raw_output: str) -> str:
     return "\n".join(lines)
 
 
+def _module_priority(mod_name: str) -> Tuple[int, str]:
+    """Place les modules les plus longs en premier pour saturer les workers."""
+    if mod_name in HEAVY_MODULES:
+        return (HEAVY_MODULES.index(mod_name), mod_name)
+    return (len(HEAVY_MODULES), mod_name)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
-    """Exécute les tests en parallèle avec priorité aux modules GUI lents."""
+    """Exécute les tests en parallèle avec 4 workers sans saturation GDI."""
     warnings.simplefilter("default")
     p = argparse.ArgumentParser()
     p.add_argument("--pattern", default="test_*.py")
@@ -177,37 +202,48 @@ def main(argv: Optional[List[str]] = None) -> int:
     failed: List[str] = _parse_failed(args.failed_tests)
     tdir: str = os.path.join(ROOT_DIR, "tests")
     mods: List[str] = sorted(
-        (
-            f"tests.{f[:-3]}"
-            for f in os.listdir(tdir)
-            if f.startswith("test_") and f.endswith(".py")
-        ),
-        key=lambda m: (0 if ("gui" in m or "tree" in m or "prewarm" in m or "links" in m) else 1, m),
+        (f"tests.{f[:-3]}" for f in os.listdir(tdir) if f.startswith("test_") and f.endswith(".py")),
+        key=_module_priority,
     )
     targets: List[str] = failed or ([args.module] if args.module else mods)
     nb_targets: int = len(targets)
-    workers: int = min(6, max(1, os.cpu_count() or 2), nb_targets)
+    workers: int = min(4, max(2, os.cpu_count() or 2), nb_targets)
     print(f"=== Tests parallèles ({nb_targets} cible(s), {workers} workers) ===", flush=True)
     total: int = 0
     chunks: List[str] = []
     cov_files: List[str] = []
+    done_i: int = 0
     with tempfile.TemporaryDirectory(prefix="cov_clip_") as cov_dir:
         use_cov: Optional[str] = cov_dir if (args.coverage_file and not failed) else None
         pool = ProcessPoolExecutor(max_workers=workers)
         try:
-            futs = [pool.submit(_run_target_worker, tgt, use_cov) for tgt in targets]
-            for done_i, fut in enumerate(as_completed(futs), start=1):
-                tgt, ok, cnt, dur, out_s, cf = fut.result()
-                total += cnt
-                chunks.append(out_s)
-                if cf and os.path.isfile(cf):
-                    cov_files.append(cf)
-                pct_done: int = int(round((done_i / max(1, nb_targets)) * 100))
-                print(
-                    f"  [{done_i:>2}/{nb_targets} - {pct_done:>3}%] "
-                    f"[{'OK' if ok else 'FAIL'}] {tgt} ({cnt} test(s), {dur:.2f}s)",
-                    flush=True,
-                )
+            fut_to_tgt = {pool.submit(_run_target_worker, tgt, use_cov): tgt for tgt in targets}
+            pending = set(fut_to_tgt.keys())
+            last_progress: float = time.perf_counter()
+            while pending:
+                finished, pending = wait(pending, timeout=2.0, return_when=FIRST_COMPLETED)
+                now: float = time.perf_counter()
+                if not finished:
+                    active = [fut_to_tgt[f] for f in list(pending)[:2]]
+                    if now - last_progress > 35.0:
+                        for f_stuck in pending:
+                            done_i += 1
+                            st_tgt = fut_to_tgt[f_stuck]
+                            chunks.append(f"ERROR: {st_tgt} (timeout > 35s)\nTimeoutError: Blocage GUI")
+                            print(f"  [{done_i:>2}/{nb_targets}] [TIMEOUT] {st_tgt} (> 35s)", flush=True)
+                        break
+                    print(f"  ... En cours ({done_i}/{nb_targets}) : {', '.join(active)} ({now - t0:.1f}s)", flush=True)
+                    continue
+                last_progress = now
+                for fut in finished:
+                    done_i += 1
+                    tgt, ok, cnt, dur, out_s, cf = fut.result()
+                    total += cnt
+                    chunks.append(out_s)
+                    if cf and os.path.isfile(cf):
+                        cov_files.append(cf)
+                    pct_done: int = int(round((done_i / max(1, nb_targets)) * 100))
+                    print(f"  [{done_i:>2}/{nb_targets} - {pct_done:>3}%] [{'OK' if ok else 'FAIL'}] {tgt} ({cnt} test(s), {dur:.2f}s)", flush=True)
         finally:
             for proc in getattr(pool, "_processes", {}).values():
                 try:
@@ -217,15 +253,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             pool.shutdown(wait=False, cancel_futures=True)
 
         comp: str = compact_error_report("\n".join(chunks))
-        err: bool = any(
-            ln.startswith(("FAIL:", "ERROR:", "WARNINGS DÉTECTÉS"))
-            for ln in comp.splitlines()
-        )
-        clean: List[str] = [
-            ln
-            for ln in comp.splitlines()
-            if not re.match(r"^(Ran \d+ tests? in .+|OK.*|FAILED.*)$", ln)
-        ]
+        err: bool = any(ln.startswith(("FAIL:", "ERROR:", "WARNINGS DÉTECTÉS")) for ln in comp.splitlines())
+        clean: List[str] = [ln for ln in comp.splitlines() if not re.match(r"^(Ran \d+ tests? in .+|OK.*|FAILED.*)$", ln)]
         clean.append(f"Ran {total} tests in {time.perf_counter() - t0:.3f}s | {'FAILED' if err else 'OK'}")
         rep: str = "\n".join(clean)
         print(f"\n=== Bilan ===\n{rep}", flush=True)

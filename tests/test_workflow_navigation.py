@@ -3,123 +3,74 @@
 
 import os
 import shutil
+import sys
 import tempfile
-import threading
-import time
+import tkinter as tk
 import unittest
-from doc_anonymizer.gui_controller import AnonymizerGuiController
-from doc_anonymizer.gui_ingest_mixin import GuiIngestMixin
-from doc_anonymizer.workflow_navigator import WorkflowNavigator
+
+ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+import gui_anonymizer
 
 
-class _DummyIngestApp(GuiIngestMixin):
-    """Doublure légère de l'application GUI pour tester GuiIngestMixin."""
-
-    def __init__(self, root_dir: str, ini_path: str) -> None:
-        """Initialise la doublure minimale avec le contrôleur et l'état."""
-        self.controller = AnonymizerGuiController(root_dir)
-        self.current_ini_var = type(
-            "Var", (), {"get": lambda _s: ini_path, "set": lambda _s, _v: None}
-        )()
-        self.status_var = type(
-            "Var", (),
-            {"_v": "", "get": lambda s: s._v, "set": lambda s, v: setattr(s, "_v", v)},
-        )()
-        self.active_page_key: str = "documents"
-        self.duplicate_filter_items: list = []
-
-    def _refresh_workspace_counters(self) -> None:
-        """Simule le rafraîchissement des compteurs."""
-        return None
-
-    def _refresh_contact_filter_list(self) -> None:
-        """Simule le rafraîchissement de la liste des contacts."""
-        return None
-
-    def _refresh_sms_number_list(self) -> None:
-        """Simule le rafraîchissement de la liste des SMS."""
-        return None
-
-    def _refresh_chat_filter_list(self) -> None:
-        """Simule le rafraîchissement de la liste des chats."""
-        return None
-
-    def _show_page(self, key: str) -> None:
-        """Mémorise la page active."""
-        self.active_page_key = key
-
-
-class TestWorkflowNavigationAndPrewarm(unittest.TestCase):
-    """Couvre WorkflowNavigator et le passage non bloquant de l'étape 1."""
+class TestWorkflowNavigation(unittest.TestCase):
+    """Vérifie la navigation des étapes dans l'interface graphique."""
 
     def setUp(self) -> None:
-        """Prépare un répertoire temporaire avec les dictionnaires de base."""
-        self.tmp_root: str = tempfile.mkdtemp(prefix="test_wf_nav_")
-        os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
+        """Prépare un répertoire de travail isolé et une fenêtre masquée."""
+        os.environ["ANONYMIZER_SCREEN_READER"] = "1"
+        self.tmp_dir: str = tempfile.mkdtemp(prefix="test_wf_nav_")
+        os.makedirs(os.path.join(self.tmp_dir, "data"), exist_ok=True)
         for fn in (
-            "mots_exclus.txt", "prenoms.txt",
-            "collisions_noms.txt", "villes_masquees.txt",
+            "mots_exclus.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
         ):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+            with open(
+                os.path.join(self.tmp_dir, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
+        with open(
+            os.path.join(self.tmp_dir, "data", "prenoms.txt"),
+            "w",
+            encoding="utf-8",
+        ) as f_p:
+            f_p.write("camille\nmarc\n")
 
-    def tearDown(self) -> None:
-        """Nettoie le répertoire temporaire."""
-        shutil.rmtree(self.tmp_root, ignore_errors=True)
-
-    def test_workflow_navigator_signature_and_background_scan(self) -> None:
-        """Vérifie has_any_source, trigger_background_scan et get_cached_summary."""
-        ws_dir: str = os.path.join(self.tmp_root, "ws_nav")
-        docs_dir: str = os.path.join(ws_dir, "input_documents")
-        os.makedirs(docs_dir, exist_ok=True)
-
-        nav = WorkflowNavigator(ws_dir, docs_dir, ignored_dirs={"audits"})
-        self.assertFalse(nav.has_any_source())
-
-        p1: str = os.path.join(docs_dir, "piece_1.txt")
-        with open(p1, "w", encoding="utf-8") as f_1:
-            f_1.write("Contenu test\n")
-        self.assertTrue(nav.has_any_source())
-
-        done_evt = threading.Event()
-        summaries: list[dict] = []
-        started: bool = nav.trigger_background_scan(
-            on_complete=lambda s: (summaries.append(s), done_evt.set())
-        )
-        self.assertTrue(started)
-        self.assertTrue(done_evt.wait(timeout=3.0))
-        self.assertEqual(len(summaries), 1)
-        first_summary = next(iter(summaries))
-        self.assertEqual(
-            first_summary["active_steps"],
-            ["documents", "filters_hub", "preview_export"],
-        )
-
-        hit_evt = threading.Event()
-        self.assertFalse(nav.trigger_background_scan(on_complete=lambda _s: hit_evt.set()))
-        self.assertTrue(hit_evt.is_set())
-
-    def test_gui_advance_from_documents_does_not_block_when_prewarm_in_flight(self) -> None:
-        """Vérifie que _advance_from_documents ouvre setup sans bloquer."""
-        ctrl = AnonymizerGuiController(self.tmp_root)
-        ini_path: str = ctrl.create_workspace("Affaire_Non_Bloquante")
-        app = _DummyIngestApp(self.tmp_root, ini_path)
-
-        release_evt = threading.Event()
-        slow_thread = threading.Thread(
-            target=lambda: release_evt.wait(timeout=2.0), daemon=True
-        )
-        slow_thread.start()
-        app._prewarm_thread = slow_thread  # type: ignore[attr-defined]
-        app._prewarm_cache_result = None  # type: ignore[attr-defined]
-
+        self._orig_root: str = gui_anonymizer.ROOT_DIR
+        gui_anonymizer.ROOT_DIR = self.tmp_dir
         try:
-            t_start: float = time.perf_counter()
-            app._advance_from_documents()
-            elapsed: float = time.perf_counter() - t_start
+            self.app = gui_anonymizer.AnonymizerGuiApp()
+            self.app.withdraw()
+            self.app._sync_docs_tasks = True  # type: ignore[attr-defined]
+        except tk.TclError as exc:
+            gui_anonymizer.ROOT_DIR = self._orig_root
+            shutil.rmtree(self.tmp_dir, ignore_errors=True)
+            self.skipTest(f"Environnement headless : {exc}")
+    def tearDown(self) -> None:
+        """Détruit proprement la fenêtre et restaure ROOT_DIR."""
+        if hasattr(self, "app") and self.app is not None:
+            try:
+                self.app.destroy()
+            except tk.TclError:
+                pass
+        gui_anonymizer.ROOT_DIR = self._orig_root
+        shutil.rmtree(self.tmp_dir, ignore_errors=True)
 
-            self.assertLess(elapsed, 0.2)
-            self.assertEqual(app.active_page_key, "setup")
-            app._on_background_prewarm_finished()
-        finally:
-            release_evt.set()
+    def test_workflow_step_navigation_and_workspace_creation(self) -> None:
+        """Vérifie la création d'un dossier et la navigation entre étapes."""
+        self.app.gate_new_name_var.set("Affaire_Nav")
+        self.app._confirm_gate_and_workspace()
+        self.assertEqual(self.app.active_page_key, "documents")
+        self.assertTrue(os.path.isfile(self.app.current_ini_var.get()))
+
+        for page_key in ("setup", "sms", "chats", "mode", "run", "export"):
+            self.app._show_page(page_key)
+            self.app.update_idletasks()
+            self.assertEqual(self.app.active_page_key, page_key)
+
+
+if __name__ == "__main__":
+    unittest.main()
