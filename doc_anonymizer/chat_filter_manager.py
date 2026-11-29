@@ -17,7 +17,7 @@ class ChatFilterManager:
     """Détecte les exports de messageries, gère un cache et filtre les conversations."""
 
     def __init__(self, paths: Dict[str, str], importer: ContactCatalogImporter) -> None:
-        """Fonction __init__."""
+        """Initialise le gestionnaire de filtres de messageries."""
         self.paths: Dict[str, str] = paths
         self.importer: ContactCatalogImporter = importer
         self.sources_dir: str = paths["sources_dir"]
@@ -27,12 +27,12 @@ class ChatFilterManager:
         self.cache_file: str = os.path.join(self.audits_dir, ".chats_filter_cache.json")
 
     def _get_cache_file_path(self) -> str:
-        """Fonction _get_cache_file_path."""
+        """Retourne le chemin vers le cache disque des conversations."""
         return self.cache_file
 
     @staticmethod
     def is_chat_export_file(file_path: str) -> bool:
-        """Fonction is_chat_export_file."""
+        """Vérifie si un fichier est un export de messagerie pris en charge."""
         if not os.path.isfile(file_path):
             return False
         fname: str = os.path.basename(file_path)
@@ -68,9 +68,8 @@ class ChatFilterManager:
             or MultiPlatformChatExtractor.is_telegram_json_file(file_path, data)
             or MultiPlatformChatExtractor.is_signal_json_file(file_path, data)
         )
-
     def find_all_chat_files(self) -> List[str]:
-        """Fonction find_all_chat_files."""
+        """Liste tous les exports de messageries (internes et référencés)."""
         found: List[str] = []
         seen: Set[str] = set()
         for base in (self.sources_dir, self.chat_exports_dir):
@@ -96,10 +95,11 @@ class ChatFilterManager:
         return sorted(found)
 
     def list_export_files(self) -> List[str]:
-        """Fonction list_export_files."""
+        """Alias vers find_all_chat_files."""
         return self.find_all_chat_files()
+
     def organize_chat_exports(self, move: bool = True) -> int:
-        """Fonction organize_chat_exports."""
+        """Classe les exports de messagerie déposés dans chat_exports/."""
         if not os.path.isdir(self.sources_dir):
             return 0
         moved: int = 0
@@ -124,10 +124,9 @@ class ChatFilterManager:
                 except OSError:
                     continue
         return moved
-
     @staticmethod
     def _inspect_chat_metadata(file_path: str) -> Dict[str, Any]:
-        """Fonction _inspect_chat_metadata."""
+        """Extrait plateforme, titre, participants et volume d'un export chat."""
         fname: str = os.path.basename(file_path)
         parent_name: str = os.path.basename(os.path.dirname(file_path))
         stem, ext_raw = os.path.splitext(fname)
@@ -143,7 +142,7 @@ class ChatFilterManager:
         msg_count: int = 0
 
         def _add_p(raw_val: Any) -> None:
-            """Fonction _add_p."""
+            """Ajoute un participant unique à la liste."""
             s: str = str(raw_val or "").strip()
             if s and s not in participants:
                 participants.append(s)
@@ -192,7 +191,6 @@ class ChatFilterManager:
                 data = json.load(f_j)
         except (OSError, ValueError, json.JSONDecodeError):
             return {"platform": platform, "title": title, "participants": participants, "count": 0}
-
         if MultiPlatformChatExtractor.is_google_chat_file(file_path, data):
             platform = "Google Chat"
         elif MultiPlatformChatExtractor.is_instagram_json_file(file_path, data):
@@ -234,24 +232,65 @@ class ChatFilterManager:
                     _add_p(raw_c)
         return {"platform": platform, "title": title, "participants": participants, "count": max(1, msg_count)}
 
-    def load_conversation_filter_items(self) -> List[Dict[str, Any]]:
-        """Fonction load_conversation_filter_items."""
-        wl_chat_file: str = os.path.join(self.paths["contacts_dir"], "whitelist_chats.json")
-        existing_titles: Optional[Set[str]] = None
-        if os.path.isfile(wl_chat_file):
+    def _compute_chat_files_signature(self, chat_files: List[str]) -> List[List[Any]]:
+        """Calcule la signature [chemin, taille, mtime_ns] des fichiers de messagerie."""
+        sig: List[List[Any]] = []
+        for fp in sorted(chat_files):
             try:
-                with open(wl_chat_file, "r", encoding="utf-8") as f_wc:
-                    data = json.load(f_wc)
-                if isinstance(data, list):
-                    existing_titles = {DocumentTextUtils.normalize_word(str(x)) for x in data if str(x).strip()}
+                st = os.stat(fp)
+                sig.append([os.path.abspath(fp), int(st.st_size), int(st.st_mtime_ns)])
+            except OSError:
+                continue
+        return sig
+
+    def _load_whitelist_titles(self) -> Optional[Set[str]]:
+        """Charge les titres autorisés depuis whitelist_chats.json s'il existe."""
+        wl_chat_file: str = os.path.join(self.paths["contacts_dir"], "whitelist_chats.json")
+        if not os.path.isfile(wl_chat_file):
+            return None
+        try:
+            with open(wl_chat_file, "r", encoding="utf-8") as f_wc:
+                data = json.load(f_wc)
+            if isinstance(data, list):
+                return {DocumentTextUtils.normalize_word(str(x)) for x in data if str(x).strip()}
+        except (OSError, json.JSONDecodeError):
+            pass
+        return None
+
+    def load_conversation_filter_items(self) -> List[Dict[str, Any]]:
+        """Charge les conversations depuis le cache disque ou inspecte les fichiers."""
+        existing_titles: Optional[Set[str]] = self._load_whitelist_titles()
+        chat_files: List[str] = self.find_all_chat_files()
+        sig: List[List[Any]] = self._compute_chat_files_signature(chat_files)
+
+        if sig and os.path.isfile(self.cache_file):
+            try:
+                with open(self.cache_file, "r", encoding="utf-8") as f_c:
+                    cached = json.load(f_c)
+                if (
+                    isinstance(cached, dict)
+                    and cached.get("signature") == sig
+                    and isinstance(cached.get("metas"), list)
+                ):
+                    restored: List[Dict[str, Any]] = []
+                    for entry in cached["metas"]:
+                        if not isinstance(entry, dict):
+                            continue
+                        norm_t: str = DocumentTextUtils.normalize_word(
+                            str(entry.get("conversation") or entry.get("title") or "")
+                        )
+                        is_kept: bool = (norm_t in existing_titles) if existing_titles is not None else True
+                        restored.append({**entry, "selected": is_kept})
+                    return restored
             except (OSError, json.JSONDecodeError):
                 pass
+
         items: List[Dict[str, Any]] = []
-        for fp in self.find_all_chat_files():
+        for fp in chat_files:
             meta = self._inspect_chat_metadata(fp)
             norm_k: str = os.path.normpath(fp)
-            norm_t: str = DocumentTextUtils.normalize_word(str(meta["title"]))
-            is_kept: bool = (norm_t in existing_titles) if existing_titles is not None else True
+            norm_t = DocumentTextUtils.normalize_word(str(meta["title"]))
+            is_kept = (norm_t in existing_titles) if existing_titles is not None else True
             items.append({
                 "file_path": norm_k,
                 "path": norm_k,
@@ -267,17 +306,20 @@ class ChatFilterManager:
         items.sort(key=lambda it: (-int(it["count"]), str(it["conversation"]).lower()))
         try:
             os.makedirs(self.audits_dir, exist_ok=True)
-            DocumentTextUtils.atomic_write_text(self.cache_file, json.dumps(items, ensure_ascii=False, indent=2))
+            DocumentTextUtils.atomic_write_text(
+                self.cache_file,
+                json.dumps({"signature": sig, "metas": items}, ensure_ascii=False, indent=2),
+            )
         except OSError:
             pass
         return items
 
     def build_chat_filter_items(self) -> List[Dict[str, Any]]:
-        """Fonction build_chat_filter_items."""
+        """Alias vers load_conversation_filter_items."""
         return self.load_conversation_filter_items()
 
     def save_conversation_filter_selection(self, items: List[Dict[str, Any]]) -> int:
-        """Fonction save_conversation_filter_selection."""
+        """Sauvegarde les titres sélectionnés dans whitelist_chats.json."""
         selected_titles: List[str] = []
         seen: Set[str] = set()
         for it in items:
@@ -293,5 +335,5 @@ class ChatFilterManager:
         return len(selected_titles)
 
     def save_conversation_selection(self, items: List[Dict[str, Any]]) -> int:
-        """Fonction save_conversation_selection."""
+        """Alias vers save_conversation_filter_selection."""
         return self.save_conversation_filter_selection(items)

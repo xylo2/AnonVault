@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 import os
 import shutil
@@ -8,7 +7,6 @@ import sys
 import tempfile
 from typing import List
 import unittest
-from unittest.mock import patch
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.text_utils import DocumentTextUtils
 import run_contacts
@@ -67,7 +65,6 @@ class TestWorkflowsAndSecurity(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
-
     def test_xml_xxe_security_and_sms_parsing(self) -> None:
         """Vérifie le blocage des déclarations DOCTYPE/ENTITY et le tri des SMS."""
         malicious_xml = '<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><smses/>'
@@ -98,6 +95,7 @@ class TestWorkflowsAndSecurity(unittest.TestCase):
             txt = f.read()
         self.assertIn("Dr L.", txt)
         self.assertIn("Jean D.", txt)
+
     def test_cli_entrypoints_indexed_pairs_and_residual_audit(self) -> None:
         """
         Vérifie l'exécution réelle des points d'entrée CLI run_contacts.py
@@ -110,20 +108,15 @@ class TestWorkflowsAndSecurity(unittest.TestCase):
             f_csv.write("Dupont,Jean,jean.dupont@exemple.fr,+33 6 12 34 56 78\n")
             f_csv.write("Zéphyrin,Valmont,zephyrin@exemple.fr,\n")
 
-        old_cwd: str = os.getcwd()
-        os.chdir(self.tmp_dir)
-        try:
-            with patch.object(sys, "argv", ["run_contacts.py", "-c", self.ini_path]):
-                run_contacts.main()
-        finally:
-            os.chdir(old_cwd)
+        ret_contacts: int = run_contacts.main(["-c", self.ini_path])
+        self.assertEqual(ret_contacts, 0)
 
         contacts_out = os.path.join(self.tmp_dir, "contacts.txt")
         self.assertTrue(os.path.exists(contacts_out))
         with open(contacts_out, "r", encoding="utf-8") as f_c:
             contacts_txt = f_c.read()
         self.assertIn("Jean D.", contacts_txt)
-        self.assertIn("+33 6 12 34 56 78", contacts_txt)
+        self.assertIn("0612345678", contacts_txt)
 
         sug_out = os.path.join(
             self.tmp_dir, "output_contacts", ".intermediates", "suggested_first_names.txt"
@@ -131,7 +124,6 @@ class TestWorkflowsAndSecurity(unittest.TestCase):
         self.assertTrue(os.path.exists(sug_out))
         with open(sug_out, "r", encoding="utf-8") as f_s:
             self.assertIn("zéphyrin", f_s.read())
-
         src_doc = os.path.join(
             self.tmp_dir, "fichiers sources", "compte_rendu_2024-07.txt"
         )

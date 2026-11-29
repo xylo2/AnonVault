@@ -11,7 +11,9 @@ from doc_anonymizer.text_utils import DocumentTextUtils
 
 
 class LinkedSourcesManager:
-    """Gère les fichiers et dossiers référencés (linked_sources.json)."""
+    """Gère les fichiers et dossiers référencés (linked_sources.json) avec cache."""
+
+    _MEMORY_CACHE: Dict[str, Tuple[Tuple[Any, ...], List[str], List[str]]] = {}
 
     def __init__(self, workspace_root: str) -> None:
         """Initialise le gestionnaire avec le dossier du workspace."""
@@ -19,7 +21,23 @@ class LinkedSourcesManager:
         self.links_file: str = os.path.join(
             self.workspace_root, "linked_sources.json"
         )
+        self.cache_file: str = os.path.join(
+            self.workspace_root, "audits", ".linked_files_cache.json"
+        )
 
+    def _invalidate_expand_cache(self) -> None:
+        """Invalide le cache mémoire et disque des fichiers référencés."""
+        prefix: str = os.path.normcase(self.workspace_root) + "|"
+        stale_keys: List[str] = [
+            k for k in self._MEMORY_CACHE if k.startswith(prefix)
+        ]
+        for k in stale_keys:
+            self._MEMORY_CACHE.pop(k, None)
+        if os.path.isfile(self.cache_file):
+            try:
+                os.remove(self.cache_file)
+            except OSError:
+                pass
     def load_links(self) -> List[Dict[str, str]]:
         """Charge les chemins référencés depuis linked_sources.json."""
         if not os.path.isfile(self.links_file):
@@ -47,7 +65,7 @@ class LinkedSourcesManager:
             return []
 
     def save_links(self, links: List[Dict[str, str]]) -> None:
-        """Sauvegarde atomiquement linked_sources.json."""
+        """Sauvegarde atomiquement linked_sources.json et invalide le cache."""
         os.makedirs(self.workspace_root, exist_ok=True)
         payload: Dict[str, Any] = {
             "total_links": len(links),
@@ -57,6 +75,7 @@ class LinkedSourcesManager:
             self.links_file,
             json.dumps(payload, ensure_ascii=False, indent=2),
         )
+        self._invalidate_expand_cache()
 
     @staticmethod
     def _is_same_or_child(candidate_norm: str, parent_dir_norm: str) -> bool:
@@ -65,6 +84,7 @@ class LinkedSourcesManager:
             return True
         prefix: str = parent_dir_norm.rstrip(chr(92) + "/") + os.sep
         return candidate_norm.startswith(prefix)
+
     def add_links(self, paths_to_add: List[str], storage_label: str = "Local") -> int:
         """Ajoute des références en fusionnant enfants et dossiers parents."""
         existing: List[Dict[str, str]] = self.load_links()
@@ -120,15 +140,70 @@ class LinkedSourcesManager:
             return False
         self.save_links(kept)
         return True
+    def _compute_links_signature(
+        self, links: List[Dict[str, str]], ignored_dirs: Set[str]
+    ) -> Tuple[Any, ...]:
+        """Calcule une empreinte rapide de linked_sources.json et des racines liées."""
+        links_mtime: int = 0
+        if os.path.isfile(self.links_file):
+            try:
+                links_mtime = int(os.stat(self.links_file).st_mtime_ns)
+            except OSError:
+                links_mtime = 0
+        roots_sig: List[Tuple[str, int]] = []
+        for item in links:
+            p_val: str = item.get("path", "")
+            if not p_val:
+                continue
+            try:
+                st = os.stat(p_val)
+                roots_sig.append((p_val, int(st.st_mtime_ns)))
+            except OSError:
+                roots_sig.append((p_val, -1))
+        return (links_mtime, tuple(sorted(ignored_dirs)), tuple(roots_sig))
 
     def expand_linked_files(
         self, ignored_dirs: Set[str]
     ) -> Tuple[List[str], List[str]]:
-        """Résout tous les fichiers valides et liste les emplacements absents."""
+        """Résout les fichiers valides avec cache mémoire et disque."""
+        links: List[Dict[str, str]] = self.load_links()
+        if not links:
+            return [], []
+        sig: Tuple[Any, ...] = self._compute_links_signature(links, ignored_dirs)
+        links_mt, ign_tup, roots_tup = sig
+        mem_key: str = f"{os.path.normcase(self.workspace_root)}|{hash(sig)}"
+        cached_mem = self._MEMORY_CACHE.get(mem_key)
+        if cached_mem is not None:
+            c_sig, c_files, c_missing = cached_mem
+            if c_sig == sig:
+                return list(c_files), list(c_missing)
+
+        sig_list: List[Any] = [
+            links_mt,
+            list(ign_tup),
+            [[p, mt] for p, mt in roots_tup],
+        ]
+        if os.path.isfile(self.cache_file):
+            try:
+                with open(self.cache_file, "r", encoding="utf-8") as f_c:
+                    disk_data = json.load(f_c)
+                if (
+                    isinstance(disk_data, dict)
+                    and disk_data.get("sig") == sig_list
+                    and isinstance(disk_data.get("files"), list)
+                    and isinstance(disk_data.get("missing"), list)
+                ):
+                    f_list: List[str] = [str(x) for x in disk_data["files"]]
+                    m_list: List[str] = [str(x) for x in disk_data["missing"]]
+                    self._MEMORY_CACHE[mem_key] = (sig, f_list, m_list)
+                    return list(f_list), list(m_list)
+            except (OSError, json.JSONDecodeError):
+                pass
+
         files: List[str] = []
         missing: List[str] = []
         seen: Set[str] = set()
-        for item in self.load_links():
+        for item in links:
             path_val: str = item.get("path", "")
             if not path_val:
                 continue
@@ -156,7 +231,21 @@ class LinkedSourcesManager:
                         if norm_f not in seen:
                             seen.add(norm_f)
                             files.append(full_f)
-        return sorted(files), missing
+        sorted_files: List[str] = sorted(files)
+        self._MEMORY_CACHE[mem_key] = (sig, sorted_files, missing)
+        try:
+            os.makedirs(os.path.dirname(self.cache_file), exist_ok=True)
+            DocumentTextUtils.atomic_write_text(
+                self.cache_file,
+                json.dumps(
+                    {"sig": sig_list, "files": sorted_files, "missing": missing},
+                    ensure_ascii=False,
+                ),
+            )
+        except OSError:
+            pass
+        return list(sorted_files), list(missing)
+
     @staticmethod
     def classify_storage_location(
         target_path: str, workspace_root: str = ""

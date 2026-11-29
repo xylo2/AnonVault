@@ -29,17 +29,12 @@ HEAVY_MODULES: Tuple[str, ...] = (
     "tests.test_tree_column_customization",
     "tests.test_gui_ergonomics",
     "tests.test_new_gui_and_masker_coverage",
-    "tests.test_links_tree_display",
     "tests.test_duplicate_files",
     "tests.test_additional_coverage",
     "tests.test_chat_table_and_manual_editor",
-    "tests.test_settings_button_visibility",
     "tests.test_min_messages_filter",
-    "tests.test_workflow_navigation",
     "tests.test_app_icon_generator",
 )
-
-
 def _extract_test_id(label: str) -> str:
     """Extrait 'pkg.mod.Class.method' depuis 'method (pkg.mod.Class)'."""
     clean: str = label.strip()
@@ -69,6 +64,8 @@ def _parse_failed(raw_cli: str) -> List[str]:
         except json.JSONDecodeError:
             pass
     return [t for p in raw.split("|") if (t := _extract_test_id(p))]
+
+
 def _build_cov(data_file: Optional[str] = None) -> Optional[Any]:
     """Construit l'instance coverage.Coverage en lisant pyproject.toml."""
     try:
@@ -87,8 +84,6 @@ def _build_cov(data_file: Optional[str] = None) -> Optional[Any]:
     if data_file:
         kw["data_file"] = data_file
     return coverage.Coverage(**kw)
-
-
 def _run_target_worker(
     tgt: str, cov_dir: Optional[str]
 ) -> Tuple[str, bool, int, float, str, Optional[str]]:
@@ -174,6 +169,31 @@ def compact_error_report(raw_output: str) -> str:
     return "\n".join(out)
 
 
+def format_coverage_details(cov: Any, total_tests: int) -> Tuple[float, List[str]]:
+    """Calcule la couverture globale et liste les modules en dessous de 85 %."""
+    buf = io.StringIO()
+    pct: float = float(cov.report(file=buf, skip_empty=True, show_missing=True))
+    low_modules: List[str] = []
+    for raw_ln in buf.getvalue().splitlines():
+        parts = raw_ln.split()
+        first_col: str = next(iter(parts), "")
+        if len(parts) < 4 or first_col in {"Name", "TOTAL"} or raw_ln.startswith("-"):
+            continue
+        pct_idx: int = next((idx for idx, tok in enumerate(parts) if tok.endswith("%")), -1)
+        if pct_idx < 3:
+            continue
+        try:
+            mod_pct: float = float(parts[pct_idx].rstrip("%"))
+        except ValueError:
+            continue
+        if mod_pct < 85.0:
+            mod_path: str = os.path.relpath(" ".join(parts[: pct_idx - 2]), ROOT_DIR).replace("\\", "/")
+            low_modules.append(f"  - {mod_path} : {mod_pct:.1f}%")
+    summary: List[str] = [f"COUVERTURE GLOBALE : {pct:.1f}% ({total_tests} tests unitaires)"]
+    if low_modules:
+        summary.append("Modules < 85.0% :")
+        summary.extend(low_modules)
+    return pct, summary
 def extract_coverage_section(raw_output: str) -> str:
     """Extrait le bilan de couverture et les modules incomplets (< 100 %)."""
     lines: List[str] = []
@@ -254,7 +274,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     done_i: int = 0
     with tempfile.TemporaryDirectory(prefix="cov_clip_") as cov_dir:
         full_run: bool = not failed and not args.module
-        need_cov: bool = bool(args.coverage_file or (full_run and args.min_coverage > 0.0))
+        need_cov: bool = not failed
         use_cov: Optional[str] = cov_dir if need_cov else None
         pool = ProcessPoolExecutor(max_workers=workers)
         try:
@@ -297,26 +317,26 @@ def main(argv: Optional[List[str]] = None) -> int:
         err: bool = any(ln.startswith(("FAIL:", "ERROR:", "WARNINGS DÉTECTÉS")) for ln in comp.splitlines())
         clean: List[str] = [ln for ln in comp.splitlines() if not re.match(r"^(Ran \d+ tests? in .+|OK.*|FAILED.*)$", ln)]
         clean.append(f"Ran {total} tests in {time.perf_counter() - t0:.3f}s | {'FAILED' if err else 'OK'}")
+        cov_lines: List[str] = []
+        if need_cov and cov_files:
+            final_cov = _build_cov(data_file=os.path.join(cov_dir, ".cov_final"))
+            if final_cov is not None:
+                final_cov.combine(data_paths=cov_files)
+                pct, cov_lines = format_coverage_details(final_cov, total)
+                clean.extend(cov_lines)
+                if args.coverage_file:
+                    os.makedirs(os.path.dirname(os.path.abspath(args.coverage_file)), exist_ok=True)
+                    with open(args.coverage_file, "w", encoding="utf-8") as f_cov:
+                        f_cov.write("\n".join(cov_lines) + "\n")
+                if full_run and args.min_coverage > 0.0 and pct < args.min_coverage:
+                    print(f"[ERREUR COUVERTURE] {pct:.1f}% < {args.min_coverage:.1f}% requis.", flush=True)
+                    err = True
         rep: str = "\n".join(clean)
         print(f"\n=== Bilan ===\n{rep}", flush=True)
         if args.report_file:
             os.makedirs(os.path.dirname(os.path.abspath(args.report_file)), exist_ok=True)
             with open(args.report_file, "w", encoding="utf-8") as f_rep:
                 f_rep.write(rep + "\n")
-        if need_cov and not err and cov_files:
-            final_cov = _build_cov(data_file=os.path.join(cov_dir, ".cov_final"))
-            if final_cov is not None:
-                final_cov.combine(data_paths=cov_files)
-                buf = io.StringIO()
-                pct: float = final_cov.report(file=buf, skip_empty=True)
-                print(f"COUVERTURE GLOBALE : {pct:.1f}% (seuil : {args.min_coverage:.1f}%)", flush=True)
-                if args.coverage_file:
-                    os.makedirs(os.path.dirname(os.path.abspath(args.coverage_file)), exist_ok=True)
-                    with open(args.coverage_file, "w", encoding="utf-8") as f_cov:
-                        f_cov.write(f"COUVERTURE GLOBALE : {pct:.1f}% ({total} tests unitaires)\n")
-                if full_run and args.min_coverage > 0.0 and pct < args.min_coverage:
-                    print(f"[ERREUR COUVERTURE] {pct:.1f}% < {args.min_coverage:.1f}% requis.", flush=True)
-                    err = True
     sys.stdout.flush()
     sys.stderr.flush()
     if argv is None:

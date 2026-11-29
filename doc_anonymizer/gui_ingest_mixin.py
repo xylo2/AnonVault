@@ -55,7 +55,7 @@ class GuiIngestMixin:
             old_proc = set_win_long(ctypes.c_void_p(hwnd), -4, None)
             set_win_long(ctypes.c_void_p(hwnd), -4, old_proc)
             def _wnd_proc(h: Any, msg: int, w_param: Any, l_param: Any) -> int:
-                """Fonction _wnd_proc."""
+                """Traite l'événement Win32 WM_DROPFILES."""
                 if msg == 0x0233 and w_param:
                     count: int = shell32.DragQueryFileW(
                         w_param, 0xFFFFFFFF, None, 0
@@ -79,8 +79,9 @@ class GuiIngestMixin:
             set_win_long(ctypes.c_void_p(hwnd), -4, self._win_dnd_proc_ref)
         except Exception:
             pass
+
     def _on_tkdnd_drop(self, event: Any) -> None:
-        """Fonction _on_tkdnd_drop."""
+        """Gère le dépôt via TkDnD."""
         raw: str = str(getattr(event, "data", "") or "").strip()
         if raw:
             paths = list(self.tk.splitlist(raw))  # type: ignore[attr-defined]
@@ -88,22 +89,21 @@ class GuiIngestMixin:
                 self._ingest_selected_paths(paths)
 
     def _handle_dropped_paths(self, dropped: List[str]) -> None:
-        """Fonction _handle_dropped_paths."""
+        """Transmet les chemins déposés au gestionnaire d'ingestion."""
         if dropped:
             self._ingest_selected_paths(dropped)
 
     @staticmethod
     def _open_path_in_os(target_path: str) -> None:
-        """Fonction _open_path_in_os."""
+        """Ouvre un fichier ou dossier dans l'explorateur système."""
         if not target_path or not os.path.exists(target_path):
             return
         if os.name == "nt":
             os.startfile(target_path)  # type: ignore[attr-defined]
         else:
             subprocess.Popen(["xdg-open", target_path])
-
     def _open_workspace_folder(self, key: str) -> None:
-        """Fonction _open_workspace_folder."""
+        """Ouvre le sous-dossier demandé de l'affaire active."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path or not os.path.isfile(ini_path):
             messagebox.showwarning(
@@ -115,7 +115,7 @@ class GuiIngestMixin:
         self._open_path_in_os(folder)
 
     def _get_selected_linked_index(self) -> Optional[int]:
-        """Fonction _get_selected_linked_index."""
+        """Retourne l'index de la ligne sélectionnée dans links_tree."""
         if not hasattr(self, "links_tree"):
             return None
         sel = self.links_tree.selection()  # type: ignore[attr-defined]
@@ -125,7 +125,7 @@ class GuiIngestMixin:
         return int(iid) if iid.isdigit() else None
 
     def _open_selected_linked_source(self) -> None:
-        """Fonction _open_selected_linked_source."""
+        """Ouvre l'emplacement correspondant à la référence sélectionnée."""
         ini_path: str = self.current_ini_var.get()
         idx: Optional[int] = self._get_selected_linked_index()
         if not ini_path or idx is None:
@@ -141,7 +141,7 @@ class GuiIngestMixin:
             self._open_path_in_os(folder_to_open)
 
     def _set_docs_busy(self, active: bool, message: str = "") -> None:
-        """Fonction _set_docs_busy."""
+        """Affiche ou masque la barre d'activité de l'étape 1."""
         if not hasattr(self, "docs_busy_frame"):
             return
         if active:
@@ -152,11 +152,10 @@ class GuiIngestMixin:
         else:
             self.docs_busy_bar.stop()  # type: ignore[attr-defined]
             self.docs_busy_frame.pack_forget()  # type: ignore[attr-defined]
-
     def _run_docs_task(
         self, message: str, worker_fn: Any, on_done_fn: Any
     ) -> None:
-        """Fonction _run_docs_task."""
+        """Exécute une tâche d'ingestion en arrière-plan ou synchrone en test."""
         if getattr(self, "_sync_docs_tasks", False):
             res = worker_fn()
             on_done_fn(res)
@@ -164,11 +163,11 @@ class GuiIngestMixin:
         self._set_docs_busy(True, message)
 
         def _bg() -> None:
-            """Fonction _bg."""
+            """Exécute worker_fn dans un thread secondaire."""
             res = worker_fn()
             if not getattr(self, "_closing", False) and hasattr(self, "after"):
                 def _ui() -> None:
-                    """Fonction _ui."""
+                    """Met à jour l'interface après la tâche arrière-plan."""
                     self._set_docs_busy(False)
                     on_done_fn(res)
 
@@ -178,42 +177,49 @@ class GuiIngestMixin:
                     pass
 
         threading.Thread(target=_bg, daemon=True).start()
+
     def _current_workspace_sig(self, ini_path: str) -> str:
         """Calcule la signature courante des sources d'un espace de travail."""
         paths = self.controller.resolve_workspace_paths(ini_path)
         return self.controller.ws_manager.compute_sources_signature(paths)
 
     def _run_step1_scan_worker(self, ini_path: str) -> Tuple[int, int, List[Any]]:
-        """Exécute le tri étape 1 et mémorise le résultat avec sa signature."""
+        """Exécute le tri étape 1 sous verrou unique et mémorise son résultat."""
         lock = getattr(self, "_prewarm_lock", None)
         if lock is None:
             lock = threading.Lock()
             self._prewarm_lock = lock
         with lock:
+            cur_sig: str = self._current_workspace_sig(ini_path)
+            cached = getattr(self, "_prewarm_cache_result", None)
+            if isinstance(cached, tuple) and len(cached) == 5:
+                c_ini, c_sig, c_mc, c_ms, c_dups = cached
+                if c_ini == ini_path and c_sig == cur_sig:
+                    return c_mc, c_ms, c_dups
             moved_c, moved_s, dups = self.controller.ws_manager.scan_workspace_step1(
                 ini_path
             )
             post_sig: str = self._current_workspace_sig(ini_path)
             self._prewarm_cache_result = (ini_path, post_sig, moved_c, moved_s, dups)
             return moved_c, moved_s, dups
-
     def _on_background_prewarm_finished(self) -> None:
         """Met à jour les compteurs et l'écran courant à la fin du scan arrière-plan."""
         if getattr(self, "_closing", False):
             return
         self._refresh_workspace_counters()  # type: ignore[attr-defined]
         cached = getattr(self, "_prewarm_cache_result", None)
-        if isinstance(cached, tuple) and len(cached) == 5 and cached[0] == self.current_ini_var.get():
-            _, _, moved_c, moved_s, dups = cached
-            if dups:
-                self.duplicate_filter_items = dups  # type: ignore[attr-defined]
-                self.status_var.set(
-                    f"Vérification terminée : {len(dups)} doublon(s) détecté(s)."
-                )
-            elif moved_c or moved_s:
-                self.status_var.set(
-                    f"Classement terminé : {moved_c} carnet(s), {moved_s} SMS."
-                )
+        if isinstance(cached, tuple) and len(cached) == 5:
+            c_ini, _, moved_c, moved_s, dups = cached
+            if c_ini == self.current_ini_var.get():
+                if dups:
+                    self.duplicate_filter_items = dups  # type: ignore[attr-defined]
+                    self.status_var.set(
+                        f"Vérification terminée : {len(dups)} doublon(s) détecté(s)."
+                    )
+                elif moved_c or moved_s:
+                    self.status_var.set(
+                        f"Classement terminé : {moved_c} carnet(s), {moved_s} SMS."
+                    )
         active_key: str = getattr(self, "active_page_key", "")
         if active_key == "setup":
             self._refresh_contact_filter_list()  # type: ignore[attr-defined]
@@ -240,7 +246,7 @@ class GuiIngestMixin:
         self._prewarm_dirty = False
 
         def _bg_prewarm() -> None:
-            """Fonction _bg_prewarm."""
+            """Boucle arrière-plan exécutant le pré-scan sans bloquer l'UI."""
             while not getattr(self, "_closing", False):
                 self._prewarm_dirty = False
                 cur_ini: str = getattr(self, "_prewarm_target_ini", "")
@@ -258,7 +264,6 @@ class GuiIngestMixin:
         t = threading.Thread(target=_bg_prewarm, daemon=True)
         self._prewarm_thread = t
         t.start()
-
     def _ingest_selected_paths(self, chosen: List[str]) -> None:
         """Référence ou copie les fichiers/dossiers choisis puis relance le pré-scan."""
         ini_path: str = self.current_ini_var.get()
@@ -282,13 +287,13 @@ class GuiIngestMixin:
             )
 
         def _work() -> Any:
-            """Fonction _work."""
+            """Enregistre ou copie les sources choisies."""
             return self.controller.register_or_copy_sources(
                 ini_path, chosen, copy_external=copy_ext
             )
 
         def _done(res: Any) -> None:
-            """Fonction _done."""
+            """Actualise les compteurs et lance le pré-scan silencieux."""
             added_links, copied_local = res
             self._prewarm_cache_result = None
             self._refresh_workspace_counters()  # type: ignore[attr-defined]
@@ -337,32 +342,28 @@ class GuiIngestMixin:
             self._trigger_silent_prewarm()
 
     def _advance_from_documents(self) -> None:
-        """Passe immédiatement à l'étape suivante sans bloquer sur le scan lourd."""
+        """Passe à l'étape suivante en réutilisant le cache ou le scan en cours."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
 
         cur_sig: str = self._current_workspace_sig(ini_path)
         cached = getattr(self, "_prewarm_cache_result", None)
-        if (
-            isinstance(cached, tuple)
-            and len(cached) == 5
-            and cached[0] == ini_path
-            and cached[1] == cur_sig
-        ):
-            _, _, moved_contacts, moved_sms, dups = cached
-            self._refresh_workspace_counters()  # type: ignore[attr-defined]
-            if moved_contacts or moved_sms:
-                self.status_var.set(
-                    f"Classement automatique : {moved_contacts} carnet(s), "
-                    f"{moved_sms} export(s) SMS."
-                )
-            if dups:
-                self.duplicate_filter_items = dups  # type: ignore[attr-defined]
-                self._show_page("duplicates")  # type: ignore[attr-defined]
-            else:
-                self._show_page("setup")  # type: ignore[attr-defined]
-            return
+        if isinstance(cached, tuple) and len(cached) == 5:
+            c_ini, c_sig, moved_contacts, moved_sms, dups = cached
+            if c_ini == ini_path and c_sig == cur_sig:
+                self._refresh_workspace_counters()  # type: ignore[attr-defined]
+                if moved_contacts or moved_sms:
+                    self.status_var.set(
+                        f"Classement automatique : {moved_contacts} carnet(s), "
+                        f"{moved_sms} export(s) SMS."
+                    )
+                if dups:
+                    self.duplicate_filter_items = dups  # type: ignore[attr-defined]
+                    self._show_page("duplicates")  # type: ignore[attr-defined]
+                else:
+                    self._show_page("setup")  # type: ignore[attr-defined]
+                return
 
         in_flight: Optional[threading.Thread] = getattr(
             self, "_prewarm_thread", None

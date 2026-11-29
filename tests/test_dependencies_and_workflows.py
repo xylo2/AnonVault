@@ -10,8 +10,8 @@ ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 class TestDependenciesAndWorkflows(unittest.TestCase):
     """Vérifie les dépendances, dictionnaires essentiels et workflows CI/Release."""
 
-    def test_required_data_dictionaries_present_and_non_empty(self) -> None:
-        """Garantit la présence des 4 dictionnaires dans data/ à la racine."""
+    def test_required_data_dictionaries_and_clean_structure(self) -> None:
+        """Garantit la présence des dictionnaires data/ et l'absence de fichiers obsolètes."""
         for fname in (
             "prenoms.txt",
             "villes_masquees.txt",
@@ -21,6 +21,9 @@ class TestDependenciesAndWorkflows(unittest.TestCase):
             fpath: str = os.path.join(ROOT_DIR, "data", fname)
             self.assertTrue(os.path.isfile(fpath), f"Fichier manquant : {fpath}")
             self.assertGreater(os.path.getsize(fpath), 20, f"Fichier vide : {fpath}")
+
+        self.assertFalse(os.path.exists(os.path.join(ROOT_DIR, "AnonVault")))
+        self.assertFalse(os.path.exists(os.path.join(ROOT_DIR, "doc_anonymizer", "reversibility_vault.py")))
 
     def test_requirements_minimum_versions(self) -> None:
         """Valide les contraintes minimales mises à jour dans requirements.txt."""

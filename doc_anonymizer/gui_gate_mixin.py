@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
 """Module gui_gate_mixin.py."""
 import os
@@ -26,7 +25,7 @@ class GuiGateMixin:
     combo_gate_ws: Any
 
     def _on_gate_segment_changed(self, value: str) -> None:
-        """Fonction _on_gate_segment_changed."""
+        """Bascule entre l'onglet d'ouverture et de création de dossier."""
         low_v: str = value.lower()
         self.gate_action_var.set(
             "open" if "open" in low_v or "existant" in low_v else "create"
@@ -34,7 +33,7 @@ class GuiGateMixin:
         self._sync_gate_action_panels()
 
     def _sync_gate_action_panels(self) -> None:
-        """Fonction _sync_gate_action_panels."""
+        """Affiche le formulaire correspondant à l'action sélectionnée."""
         self.frame_gate_existing.pack_forget()
         self.frame_gate_create.pack_forget()
         is_open: bool = self.gate_action_var.get() == "open" and bool(self.workspaces)
@@ -66,8 +65,9 @@ class GuiGateMixin:
         (self.frame_gate_existing if is_open else self.frame_gate_create).pack(
             fill="x", pady=(8, 4)
         )
+
     def _refresh_gate_workspace_panel(self) -> None:
-        """Fonction _refresh_gate_workspace_panel."""
+        """Actualise la liste des dossiers isolés disponibles à l'accueil."""
         self.workspaces = self.controller.list_workspaces()
         seg_w = getattr(self, "seg_gate_action", None)
         if seg_w is not None:
@@ -99,7 +99,7 @@ class GuiGateMixin:
         self._sync_gate_action_panels()
 
     def _confirm_gate_and_workspace(self) -> None:
-        """Fonction _confirm_gate_and_workspace."""
+        """Valide le choix du dossier existant ou crée le nouveau dossier."""
         if self.gate_action_var.get() == "open" and self.workspaces:
             selected_lbl: str = self.gate_existing_var.get()
             idx: int = next(
@@ -131,7 +131,7 @@ class GuiGateMixin:
             messagebox.showerror("Erreur", str(exc))
 
     def _refresh_workspaces(self, select_ini: Optional[str] = None) -> None:
-        """Fonction _refresh_workspaces."""
+        """Active le dossier sélectionné et réinitialise les caches d'affichage."""
         sr_suffix: str = " [Lecteur d'écran]" if _gw.SCREEN_READER_MODE else ""
         base_title: str = "AnonVault — Pièces protégées"
         self.workspaces = self.controller.list_workspaces()
@@ -159,6 +159,12 @@ class GuiGateMixin:
         self.controller.save_last_opened_workspace(selected_ini)
         self.active_ws_badge_var.set(f"Dossier actif : {lbl}")
         self.title(f"{base_title} — Dossier : {lbl}{sr_suffix}")  # type: ignore[attr-defined]
-        self._refresh_audit_list()  # type: ignore[attr-defined]
-        self._refresh_workspace_counters()  # type: ignore[attr-defined]
-        self._refresh_dashboard_cards()  # type: ignore[attr-defined]
+        self._prewarm_cache_result = None
+        self.duplicate_filter_items = []
+        self._audit_loaded_for_ini = ""
+        self._dashboard_loaded_for_ini = ""
+        active_key: str = getattr(self, "active_page_key", "")
+        if active_key == "audit":
+            self._refresh_audit_list()  # type: ignore[attr-defined]
+        elif active_key == "run":
+            self._refresh_dashboard_cards()  # type: ignore[attr-defined]
