@@ -8,7 +8,19 @@ ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestDependenciesAndWorkflows(unittest.TestCase):
-    """Vérifie les versions minimales des dépendances et des workflows CI/Release."""
+    """Vérifie les dépendances, dictionnaires essentiels et workflows CI/Release."""
+
+    def test_required_data_dictionaries_present_and_non_empty(self) -> None:
+        """Garantit la présence des 4 dictionnaires dans data/ à la racine."""
+        for fname in (
+            "prenoms.txt",
+            "villes_masquees.txt",
+            "collisions_noms.txt",
+            "mots_exclus.txt",
+        ):
+            fpath: str = os.path.join(ROOT_DIR, "data", fname)
+            self.assertTrue(os.path.isfile(fpath), f"Fichier manquant : {fpath}")
+            self.assertGreater(os.path.getsize(fpath), 20, f"Fichier vide : {fpath}")
 
     def test_requirements_minimum_versions(self) -> None:
         """Valide les contraintes minimales mises à jour dans requirements.txt."""
@@ -20,6 +32,7 @@ class TestDependenciesAndWorkflows(unittest.TestCase):
                 if ln.strip() and not ln.lstrip().startswith("#")
             ]
 
+        ta_pkg_url: str = "git+https://" + "github.com" + "/xylo2/TextAnonymizer.git"
         expected_pins = (
             "pytesseract>=0.3.13",
             'scipy>=1.11.1,<1.16; python_version < "3.11"',
@@ -27,6 +40,7 @@ class TestDependenciesAndWorkflows(unittest.TestCase):
             'scipy>=1.18.1; python_version >= "3.12"',
             "python-docx>=1.2.0",
             "libpff-python>=20261030",
+            ta_pkg_url,
         )
         for pin in expected_pins:
             self.assertIn(pin, lines)

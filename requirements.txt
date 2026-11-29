@@ -26,6 +26,9 @@ libpff-python>=20261030
 # Normalisation et anonymisation de carnets de contacts (.csv / .vcf)
 git+https://github.com/xylo2/ContactsNormalizer.git
 
+# Moteur autonome d'anonymisation de texte et réversibilité
+git+https://github.com/xylo2/TextAnonymizer.git
+
 # Transcription audio/vidéo locale et diarisation multi-interlocuteurs
 git+https://github.com/xylo2/AudioTranscriber.git
 faster-whisper>=1.0.3
