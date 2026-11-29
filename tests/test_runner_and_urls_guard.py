@@ -1,18 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Tests du runner parallèle, des règles de code et des réparations d'URLs."""
+
 import os
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-from tools.fix_docs_and_svg_urls import (
-    cleanup_temp_files,
-    fix_chat_domain_in_python,
-    fix_markdown_docs,
-    fix_svg_namespace,
-)
 import tools.run_tests_clip as rtc
 
 
@@ -49,8 +48,9 @@ class TestRunnerAndUrlsGuard(unittest.TestCase):
         warn_lines = [ln for ln in compacted.splitlines() if ln.startswith("WARNING:")]
         self.assertEqual(len(warn_lines), 1)
         self.assertIn("ResourceWarning", next(iter(warn_lines)))
-    def test_extract_coverage_section_and_main_writes_report_files(self) -> None:
-        """Vérifie l'extraction du tableau des modules incomplets (< 100 %)."""
+
+    def test_extract_coverage_section_and_check_rules_hook(self) -> None:
+        """Vérifie l'extraction du tableau de couverture et le blocage si règle KO."""
         fake_stdout: str = (
             "Ran 10 tests in 0.12s\nOK\n"
             "=== 3. COUVERTURE (10 tests unitaires + .mbox) ===\n"
@@ -58,21 +58,17 @@ class TestRunnerAndUrlsGuard(unittest.TestCase):
             "doc_anonymizer/a.py | 100.0% | 20/20 | -\n"
             "doc_anonymizer/b.py | 85.0% | 17/20 | 12-14\n"
             "COUVERTURE GLOBALE | 92.5%\n"
-            "Lignes non couvertes :\n"
-            "- doc_anonymizer/b.py : 12-14\n"
-            "=== CHRONOMÉTRAGE ===\n"
-            "TEMPS TESTS : Unitaires 0.10s | Intégration .mbox 0.02s | Total 0.12s\n"
         )
         cov_txt: str = rtc.extract_coverage_section(fake_stdout)
         self.assertIn("COUVERTURE GLOBALE : 92.5%", cov_txt)
         self.assertIn("doc_anonymizer/b.py | 85.0%", cov_txt)
         self.assertNotIn("doc_anonymizer/a.py", cov_txt)
-        self.assertIn("doc_anonymizer/b.py | 85.0% | 17/20 | 12-14", cov_txt)
+
+        with patch.object(rtc, "_check_code_rules", return_value=1):
+            self.assertEqual(rtc.main(["--module", "tests.test_cleanup_duplicate_dir"]), 1)
 
     def test_auto_fix_urls_and_svg_in_runner(self) -> None:
         """Vérifie l'exécution automatique de réparation d'URLs au démarrage du runner."""
-        from unittest.mock import patch
-
         with tempfile.TemporaryDirectory() as tmp_d:
             tmp_art: str = os.path.join(tmp_d, "iaexport")
             with open(tmp_art, "w", encoding="utf-8") as f_t:

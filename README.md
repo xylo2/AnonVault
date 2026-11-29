@@ -43,12 +43,15 @@ obligatoire avant tout partage*).
 
 ---
 
-## 2. Fonctionnalités principales & Librairie externe
+## 2. Fonctionnalités principales & Librairies externes
 
 * **Isolation par affaire (`dossiers/<nom>/`)** : chaque dossier possède ses propres
   sources, carnets de contacts, règles d'exclusion et résultats.
 * **Référencement en lecture seule (`LinkedSourcesManager`)** : ajoutez des fichiers ou
   dossiers externes (disque local, clé USB, partage réseau) sans modifier les originaux.
+* **Moteur d'anonymisation & réversibilité (`text_anonymizer`)** : s'appuie sur la
+  librairie externe libre [TextAnonymizer](https://github.com/xylo2/TextAnonymizer)
+  (GNU GPL v3) pour le coffre de réversibilité (`DeanonVaultManager`) et le masquage.
 * **Transcription vocale & diarisation (`audio_transcriber`)** : s'appuie sur la
   librairie externe libre [AudioTranscriber](https://github.com/xylo2/AudioTranscriber)
   (GNU GPL v3) pour transcrire audios/vidéos/projets `.aup3` et distinguer les

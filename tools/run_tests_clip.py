@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
+"""Exécute la réparation d'URLs, les règles de code et les tests parallèles."""
 
 import argparse
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
@@ -165,6 +166,8 @@ def compact_error_report(raw_output: str) -> str:
     if ran_ln:
         out.append(f"{ran_ln} | {st_ln}" if st_ln else ran_ln)
     return "\n".join(out)
+
+
 def extract_coverage_section(raw_output: str) -> str:
     """Extrait le bilan de couverture et les modules incomplets (< 100 %)."""
     lines: List[str] = []
@@ -205,10 +208,21 @@ def _auto_fix_urls_and_svg() -> None:
         print(f"[AUTO-FIX URLs] Réparé : {', '.join(fixed)}", flush=True)
 
 
+def _check_code_rules() -> int:
+    """Vérifie la conformité SPDX et docstrings avant d'exécuter les tests."""
+    from tools.check_code_rules import main as check_rules_main
+
+    return check_rules_main()
+
+
 def main(argv: Optional[List[str]] = None) -> int:
-    """Exécute les tests en parallèle avec 4 workers sans saturation GDI."""
+    """Exécute les vérifications de règles et les tests en parallèle."""
     warnings.simplefilter("default")
     _auto_fix_urls_and_svg()
+    if _check_code_rules() != 0:
+        if argv is None:
+            os._exit(1)
+        return 1
     p = argparse.ArgumentParser()
     p.add_argument("--pattern", default="test_*.py")
     p.add_argument("--module", default="")

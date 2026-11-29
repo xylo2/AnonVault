@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Répare automatiquement les URLs tronquées et namespaces SVG."""
+
 import os
 from typing import List, Tuple
 
@@ -5,6 +9,7 @@ ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _u(sub: str, domain: str, path: str = "") -> str:
+    """Construit une URL complète à partir de ses composants."""
     host: str = f"{sub}.{domain}" if sub else domain
     return f"https://{host}{path}"
 
@@ -51,6 +56,7 @@ def fix_chat_domain_in_python(base_dir: str) -> List[str]:
             updated.append(rel)
     return updated
 def _build_md_replacements() -> List[Tuple[str, str]]:
+    """Construit la table des remplacements de liens Markdown."""
     gh: str = _u("", "github.com")
     gg: str = _u("", "google.com")
     ms: str = _u("", "microsoft.com")
@@ -67,6 +73,8 @@ def _build_md_replacements() -> List[Tuple[str, str]]:
     return [
         (f"[![Tests Ubuntu & Windows]({gh})]({gh})", f"[![Tests Ubuntu & Windows]({ci_b})]({ci_u})"),
         (f"url: {gh}\n", f"url: {gd_u}\n"),
+        (f"[TextAnonymizer]({gh})", f"[TextAnonymizer]({_u('', 'github.com', '/xylo2/TextAnonymizer')})"),
+        (f"[ContactsNormalizer]({gh})", f"[ContactsNormalizer]({_u('', 'github.com', '/xylo2/ContactsNormalizer')})"),
         (f"[AudioTranscriber]({gh})", f"[AudioTranscriber]({_u('', 'github.com', '/xylo2/AudioTranscriber')})"),
         (f"[Google Contacts]({gg})", f"[Google Contacts]({_u('contacts', 'google.com')})"),
         (f"[Google Agenda]({gg})", f"[Google Agenda]({_u('calendar', 'google.com')})"),
@@ -80,17 +88,6 @@ def _build_md_replacements() -> List[Tuple[str, str]]:
         (f"[Mozilla Thunderbird]({_u('', 'thunderbird.net')})", f"[Mozilla Thunderbird]({_u('www', 'thunderbird.net')})"),
         (f"[Outlook.com]({lv})", f"[Outlook.com]({_u('outlook', 'live.com')})"),
         (f"[Microsoft 365 Web]({of})", f"[Microsoft 365 Web]({_u('outlook', 'office.com')})"),
-    ]
-def _build_md_replacements_part2() -> List[Tuple[str, str]]:
-    gh: str = _u("", "github.com")
-    gg: str = _u("", "google.com")
-    ms: str = _u("", "microsoft.com")
-    fb: str = _u("", "facebook.com")
-    ic: str = _u("", "icloud.com")
-    sf: str = _u("", "sfr.fr")
-    ik: str = _u("", "infomaniak.com")
-    pl_u: str = _u("play", "google.com", "/store/apps/details?id=com.riteshsahu.SMSBackupRestore")
-    return [
         (f"[Yahoo Mail]({_u('', 'yahoo.com')})", f"[Yahoo Mail]({_u('mail', 'yahoo.com')})"),
         (f"[Orange]({_u('', 'orange.fr')})", f"[Orange]({_u('messagerie', 'orange.fr')})"),
         (f"[Free Zimbra]({_u('', 'free.fr')})", f"[Free Zimbra]({_u('zimbra', 'free.fr')})"),
@@ -115,12 +112,15 @@ def _build_md_replacements_part2() -> List[Tuple[str, str]]:
         (f"[Mon Compte Microsoft 365]({ms})", f"[Mon Compte Microsoft 365]({_u('myaccount', 'microsoft.com')})"),
         (f"[Microsoft Teams]({ms})", f"[Microsoft Teams]({_u('teams', 'microsoft.com')})"),
     ]
+
+
 def fix_markdown_docs(base_dir: str) -> List[str]:
-    """Restaure tous les sous-domaines/chemins et sections CLI dans docs/ et .github/."""
-    replacements = _build_md_replacements() + _build_md_replacements_part2()
+    """Restaure tous les sous-domaines/chemins dans README.md, docs/ et .github/."""
+    replacements = _build_md_replacements()
     md_files = (
         "README.md",
         "GUIDE_UTILISATION.md",
+        "docs/ARCHITECTURE.md",
         "docs/GUIDE_UTILISATION.md",
         "docs/exports/CONTACTS_ET_EMAILS.md",
         "docs/exports/MESSAGERIES_PRO.md",
@@ -128,7 +128,6 @@ def fix_markdown_docs(base_dir: str) -> List[str]:
         ".github/ISSUE_TEMPLATE/config.yml",
     )
     updated: List[str] = []
-    fence: str = chr(96) * 3
     for rel in md_files:
         fp: str = os.path.join(base_dir, rel)
         if not os.path.isfile(fp):
@@ -138,16 +137,6 @@ def fix_markdown_docs(base_dir: str) -> List[str]:
         new_txt: str = txt
         for old_s, new_s in replacements:
             new_txt = new_txt.replace(old_s, new_s)
-        if rel == "docs/GUIDE_UTILISATION.md" and "--copy-unmasked" not in new_txt:
-            extra_cli: str = (
-                "\n### Commandes d'audit et de complétion manuelle\n\n"
-                f"{fence}bash\n"
-                "python run_documents.py --copy-unmasked liste_fichiers.md --unmasked-dir a_revoir\n"
-                "python run_documents.py --complete-manual\n"
-                "python run_documents.py --manual-only\n"
-                f"{fence}\n"
-            )
-            new_txt = new_txt.replace("## 5. Exploitation", extra_cli + "\n## 5. Exploitation")
         if new_txt != txt:
             with open(fp, "w", encoding="utf-8") as f_out:
                 f_out.write(new_txt)
@@ -167,6 +156,7 @@ def cleanup_temp_files(base_dir: str) -> List[str]:
 
 
 def main() -> int:
+    """Point d'entrée CLI pour la réparation des URLs et SVG."""
     fixed: List[str] = (
         fix_svg_namespace(ROOT_DIR)
         + fix_chat_domain_in_python(ROOT_DIR)

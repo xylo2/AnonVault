@@ -1,4 +1,6 @@
-# Commandes pip à exécuter : Aucune dépendance externe requise
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Synchronise output_contacts/contacts.txt et initialise manual_contacts.txt."""
 
 import argparse
 import os
@@ -21,12 +23,7 @@ class ContactsSynchronizer:
 
     @classmethod
     def ensure_manual_contacts_file(cls, manual_path: str) -> None:
-        """
-        Crée le fichier manual_contacts.txt avec son en-tête de façon atomique
-        s'il n'existe pas encore.
-
-        :param manual_path: Chemin vers le fichier des règles manuelles.
-        """
+        """Crée le fichier manual_contacts.txt avec son en-tête s'il n'existe pas."""
         resolved_manual: str = os.path.abspath(manual_path)
         if os.path.exists(resolved_manual):
             return
@@ -47,15 +44,7 @@ class ContactsSynchronizer:
         preserve_manual_rules: bool = True,
         manual_path: Optional[str] = None,
     ) -> None:
-        """
-        Copie le fichier contacts.txt généré automatiquement vers la destination
-        en vérifiant qu'il n'est pas vide et en gardant les règles manuelles isolées.
-
-        :param source_path: Chemin vers le fichier contacts.txt source.
-        :param dest_path: Chemin de destination de contacts.txt.
-        :param preserve_manual_rules: Préserve le fichier manual_contacts.txt dédié.
-        :param manual_path: Chemin optionnel vers manual_contacts.txt.
-        """
+        """Copie contacts.txt vers la destination en préservant manual_contacts.txt."""
         resolved_src: str = os.path.abspath(source_path)
         resolved_dst: str = os.path.abspath(dest_path)
 
@@ -83,14 +72,8 @@ class ContactsSynchronizer:
         )
         if preserve_manual_rules:
             cls.ensure_manual_contacts_file(target_manual)
-
-
 def parse_args() -> argparse.Namespace:
-    """
-    Analyse les arguments de ligne de commande pour la copie de contacts.txt.
-
-    :return: Espace de noms contenant les chemins source et destination.
-    """
+    """Analyse les arguments CLI pour la copie de contacts.txt."""
     parser: argparse.ArgumentParser = argparse.ArgumentParser(
         description="Synchronise contacts.txt et prépare manual_contacts.txt."
     )
@@ -118,9 +101,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    """
-    Point d'entrée principal du script de synchronisation.
-    """
+    """Point d'entrée principal du script de synchronisation."""
     args: argparse.Namespace = parse_args()
     ContactsSynchronizer.merge_and_sync(
         source_path=args.source,

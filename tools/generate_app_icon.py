@@ -1,4 +1,6 @@
-# Commandes pip à exécuter : pip install Pillow>=10.3.0
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Génère les icônes SVG, PNG et ICO multi-résolutions d'AnonVault."""
 
 import argparse
 import os
@@ -131,6 +133,7 @@ class AppIconGenerator:
 
 
 def main() -> int:
+    """Point d'entrée CLI pour la génération des icônes d'AnonVault."""
     parser = argparse.ArgumentParser(description="Génère l'icône SVG/PNG/ICO d'AnonVault.")
     parser.add_argument("--source", default="", help="Image source optionnelle.")
     parser.add_argument("--out-dir", default="assets", help="Dossier cible.")

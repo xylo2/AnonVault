@@ -1,4 +1,6 @@
-# Commandes pip à exécuter : pip install pymupdf
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Convertit un fichier Markdown en document PDF paginé via PyMuPDF."""
 
 import argparse
 import html
@@ -15,6 +17,7 @@ class MarkdownPdfConverter:
 
     @staticmethod
     def format_inline_markdown(text: str) -> str:
+        """Convertit le gras, l'italique, le code inline et les liens en HTML."""
         escaped: str = html.escape(text)
         escaped = re.sub(
             r"`([^`]+)`",
@@ -33,6 +36,7 @@ class MarkdownPdfConverter:
 
     @classmethod
     def markdown_to_styled_html(cls, md_text: str) -> str:
+        """Transforme un texte Markdown complet en document HTML stylisé."""
         fence: str = chr(96) * 3
         html_parts: List[str] = [
             "<!DOCTYPE html><html><head><meta charset='utf-8'><style>",
@@ -54,19 +58,20 @@ class MarkdownPdfConverter:
         list_mode: str = ""
 
         def _close_list() -> None:
+            """Ferme la balise HTML de liste ouverte (ul ou ol)."""
             nonlocal list_mode
             if list_mode:
                 html_parts.append(f"</{list_mode}>")
                 list_mode = ""
 
         def _flush_code_block() -> None:
+            """Émet le bloc <pre> accumulé et réinitialise le tampon."""
             nonlocal in_code_block, code_lines
             if in_code_block:
                 code_body: str = html.escape("\n".join(code_lines))
                 html_parts.append(f"<pre>{code_body}</pre>")
                 code_lines = []
                 in_code_block = False
-
         for raw_line in md_text.splitlines():
             stripped: str = raw_line.strip()
             if stripped.startswith(fence):
@@ -131,6 +136,7 @@ class MarkdownPdfConverter:
         pdf_path: Optional[str] = None,
         footer_label: Optional[str] = None,
     ) -> None:
+        """Convertit le fichier Markdown source en PDF paginé sur disque."""
         src_path: Path = Path(md_path)
         if not src_path.exists():
             raise FileNotFoundError(f"Le fichier '{md_path}' est introuvable.")
@@ -174,6 +180,7 @@ class MarkdownPdfConverter:
 
 
 def parse_args() -> argparse.Namespace:
+    """Analyse les arguments CLI de conversion Markdown vers PDF."""
     parser: argparse.ArgumentParser = argparse.ArgumentParser(
         description="Convertit un fichier Markdown en PDF mis en page et paginé."
     )
@@ -184,6 +191,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    """Point d'entrée CLI pour la génération du guide PDF."""
     args: argparse.Namespace = parse_args()
     MarkdownPdfConverter.convert(md_path=args.input_md, pdf_path=args.output, footer_label=args.title)
 

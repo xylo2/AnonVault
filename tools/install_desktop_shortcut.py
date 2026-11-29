@@ -1,4 +1,6 @@
-# Commandes pip à exécuter : Aucune dépendance externe requise
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Crée les raccourcis bureau Windows (.lnk) et Linux (.desktop) avec icône."""
 
 import hashlib
 import os
@@ -27,6 +29,7 @@ def _prepare_cache_busted_ico(assets_dir: str, ico_path: str) -> str:
 
 
 def create_windows_shortcut(desktop_dir: str, ico_path: str) -> str:
+    """Crée le raccourci bureau Windows .lnk pointant vers Lancer_Anonymiseur.bat."""
     bat_path: str = os.path.join(ROOT_DIR, "Lancer_Anonymiseur.bat")
     lnk_path: str = os.path.join(desktop_dir, "AnonVault - Pièces protégées.lnk")
     if os.path.isfile(lnk_path):
@@ -48,9 +51,8 @@ def create_windows_shortcut(desktop_dir: str, ico_path: str) -> str:
     subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], check=True)
     subprocess.run(["ie4uinit.exe", "-show"], check=False)
     return lnk_path
-
-
 def create_linux_desktop_entry(desktop_dir: str, png_path: str) -> str:
+    """Crée le lanceur bureau Linux .desktop avec son icône PNG."""
     sh_path: str = os.path.join(ROOT_DIR, "Lancer_Anonymiseur.sh")
     if os.path.isfile(sh_path):
         st = os.stat(sh_path)
@@ -81,6 +83,7 @@ def create_linux_desktop_entry(desktop_dir: str, png_path: str) -> str:
 
 
 def main() -> int:
+    """Point d'entrée CLI pour installer le raccourci bureau d'AnonVault."""
     assets_dir: str = os.path.join(ROOT_DIR, "assets")
     ico_path: str = os.path.join(assets_dir, "anonvault_icon.ico")
     png_path: str = os.path.join(assets_dir, "anonvault_icon.png")

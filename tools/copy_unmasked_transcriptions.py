@@ -1,4 +1,6 @@
-# Commandes pip à exécuter : Aucune dépendance externe requise
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Copie les transcriptions brutes correspondant aux fichiers anonymisés listés."""
 
 import argparse
 import json
@@ -35,6 +37,7 @@ class UnmaskedTranscriptionCopier:
         output_dir: str = "transcriptions_non_anonymisees",
         mapping_file: Optional[str] = None,
     ) -> None:
+        """Initialise le copieur avec les chemins de configuration et de sortie."""
         self.config: PipelineConfig = config
         self.output_dir: str = os.path.abspath(output_dir)
         default_map: str = os.path.join(
@@ -45,6 +48,7 @@ class UnmaskedTranscriptionCopier:
         self._anonymizer: Optional[DocumentAnonymizationRunner] = None
 
     def _load_json_mapping(self) -> Dict[str, str]:
+        """Charge l'index JSON associant les chemins anonymisés aux fichiers bruts."""
         lookup: Dict[str, str] = {}
         if not os.path.exists(self.mapping_file):
             return lookup
@@ -70,6 +74,7 @@ class UnmaskedTranscriptionCopier:
         return lookup
 
     def extract_targets_from_list_file(self, list_file_path: str) -> List[str]:
+        """Extrait les chemins .txt anonymisés depuis un fichier texte ou Markdown."""
         if not os.path.exists(list_file_path):
             raise FileNotFoundError(f"Fichier liste introuvable : '{list_file_path}'")
 
@@ -98,6 +103,7 @@ class UnmaskedTranscriptionCopier:
 
         return list(dict.fromkeys(raw_items))
     def _get_anonymizer(self) -> DocumentAnonymizationRunner:
+        """Initialise paresseusement l'anonymiseur pour la recherche de repli."""
         if self._anonymizer is None:
             runner = DocumentAnonymizationRunner(self.config)
             runner.initialize()
@@ -106,11 +112,13 @@ class UnmaskedTranscriptionCopier:
 
     @staticmethod
     def _canonical_path_key(raw_path: str) -> str:
+        """Normalise un chemin relatif ou anonymisé pour comparaison souple."""
         norm: str = os.path.normpath(raw_path).lower().replace("\\", "/")
         norm = norm.replace("_", " ").replace("..txt", ".txt")
         return re.sub(r"\s+", " ", norm).strip()
 
     def _resolve_via_fallback(self, anon_target: str) -> Optional[str]:
+        """Recherche le fichier brut en ré-anonymisant les noms dans transcriptions/."""
         trans_dir: str = self.config.transcriptions_dir
         if not os.path.isdir(trans_dir):
             return None
@@ -143,6 +151,7 @@ class UnmaskedTranscriptionCopier:
         return next(iter(candidates)) if len(candidates) == 1 else None
 
     def copy_from_targets(self, anon_targets: List[str]) -> Tuple[int, int]:
+        """Copie chaque transcription brute retrouvée vers le dossier de sortie."""
         if not anon_targets:
             print("Aucun fichier anonymisé fourni.", flush=True)
             return 0, 0
@@ -194,6 +203,7 @@ class UnmaskedTranscriptionCopier:
 
 
 def parse_args() -> argparse.Namespace:
+    """Analyse les arguments en ligne de commande."""
     parser = argparse.ArgumentParser(
         description="Copie les transcriptions brutes correspondant à une liste de fichiers anonymisés."
     )
@@ -206,6 +216,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    """Point d'entrée principal du script de copie des transcriptions brutes."""
     args = parse_args()
     cfg_path: str = SharedCoreUtils.resolve_config_path(args.config, ROOT_DIR)
     config = PipelineConfig(cfg_path)

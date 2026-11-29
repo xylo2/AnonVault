@@ -1,4 +1,6 @@
-# Commandes pip à exécuter : Aucune dépendance externe requise
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Complète automatiquement les lignes vides dans manual_contacts.txt."""
 
 import argparse
 import os
@@ -22,23 +24,13 @@ class ManualContactsAutoCompleter:
     """
 
     def __init__(self, config: PipelineConfig, dry_run: bool = False) -> None:
-        """
-        Initialise le compléteur automatique avec la configuration active.
-
-        :param config: Instance de PipelineConfig.
-        :param dry_run: Si True, prévisualise sans modifier le fichier.
-        """
+        """Initialise le compléteur automatique avec la configuration active."""
         self.config: PipelineConfig = config
         self.dry_run: bool = dry_run
         self._auto_id_counter: int = 1
 
     def _is_first_name(self, token: str) -> bool:
-        """
-        Vérifie si un mot appartient au référentiel des prénoms connus.
-
-        :param token: Jeton brut à tester.
-        :return: True si le mot est un prénom connu.
-        """
+        """Vérifie si un mot appartient au référentiel des prénoms connus."""
         norm: str = DocumentTextUtils.normalize_word(token)
         if norm in self.config.known_first_names:
             return True
@@ -49,23 +41,13 @@ class ManualContactsAutoCompleter:
 
     @staticmethod
     def _format_first_name(token: str) -> str:
-        """
-        Capitalise proprement un prénom simple ou composé.
-
-        :param token: Prénom brut.
-        :return: Prénom correctement capitalisé.
-        """
+        """Capitalise proprement un prénom simple ou composé."""
         parts: List[str] = re.split(r"(-)", token.strip())
         return "".join(p.capitalize() if p != "-" else p for p in parts)
 
     @staticmethod
     def _extract_initial(last_name: str) -> str:
-        """
-        Extrait l'initiale en majuscule d'un nom de famille (gère les noms composés).
-
-        :param last_name: Nom de famille brut.
-        :return: Initiale suivie d'un point (ex. 'D.' ou 'L.-M.').
-        """
+        """Extrait l'initiale en majuscule d'un nom de famille."""
         clean: str = last_name.strip()
         if not clean:
             return ""
@@ -77,13 +59,7 @@ class ManualContactsAutoCompleter:
                 return "-".join(sub_initials)
         return f"{clean[:1].upper()}."
     def generate_alias(self, raw_target: str, used_aliases: Set[str]) -> str:
-        """
-        Génère un alias anonymisé à partir de la cible brute.
-
-        :param raw_target: Texte situé à gauche du symbole '='.
-        :param used_aliases: Ensemble des alias déjà présents dans le fichier.
-        :return: Alias généré (ex. 'Aurélien D.').
-        """
+        """Génère un alias anonymisé à partir de la cible brute."""
         target: str = raw_target.strip()
         if DocumentTextUtils.is_contact_identifier(target):
             norm_id: str = DocumentTextUtils.normalize_identifier(target)
@@ -115,11 +91,7 @@ class ManualContactsAutoCompleter:
         return self._extract_initial(single) or "Unknown_Contact"
 
     def process(self) -> Tuple[int, int]:
-        """
-        Parcourt manual_contacts.txt, complète les lignes vides et sauvegarde atomiquement.
-
-        :return: Tuple (nombre_lignes_completees, total_lignes_regles).
-        """
+        """Parcourt manual_contacts.txt, complète les lignes vides et sauvegarde."""
         manual_path: str = self.config.manual_contacts_file
         if not os.path.exists(manual_path):
             print(f"[ERREUR] Fichier introuvable : '{manual_path}'.", flush=True)

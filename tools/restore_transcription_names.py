@@ -1,4 +1,6 @@
-# Commandes pip à exécuter : Aucune dépendance externe requise
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Restaure les noms d'origine des transcriptions et reclasse par période."""
 
 import argparse
 import os
@@ -17,7 +19,7 @@ from doc_anonymizer.text_utils import DocumentTextUtils
 
 
 class TranscriptionNameRestorer:
-    """Restaure les noms d'origine des transcriptions et les reclasse par période AAAA-MM."""
+    """Restaure les noms d'origine des transcriptions et reclasse par période AAAA-MM."""
 
     HEADER_SOURCE_RE = re.compile(
         r"^(?:AUDIO|DOCUMENT PDF|DOCUMENT WORD|DOCUMENT ODT|DOCUMENT RTF|"
@@ -25,7 +27,6 @@ class TranscriptionNameRestorer:
         r"AGENDA ICS|EMAIL)\s*(?:\(([^)]+)\)|:\s*(.+?))\s*(?:\|.*)?$",
         re.MULTILINE,
     )
-
     EXT_TO_CATEGORY: Dict[str, str] = {
         ".pdf": "PDF", ".ics": "Agendas", ".xml": "SMS", ".mbox": "Emails",
         ".eml": "Emails", ".json": "Chats", ".vtt": "Chats", ".png": "Images",
@@ -35,11 +36,13 @@ class TranscriptionNameRestorer:
     }
 
     def __init__(self, config: PipelineConfig, dry_run: bool = True) -> None:
+        """Initialise le restaurateur de noms avec la configuration active."""
         self.config: PipelineConfig = config
         self.dry_run: bool = dry_run
         self.extractor: DocumentExtractionRunner = DocumentExtractionRunner(config=config)
 
     def _build_masked_to_raw_map(self) -> Dict[Tuple[str, str], str]:
+        """Construit la correspondance entre noms de fichiers masqués et bruts."""
         target_phones, _ = self.extractor.load_all_filter_contacts()
         phone_map: Dict[str, str] = target_phones or {}
         mapping: Dict[Tuple[str, str], str] = {}
@@ -55,6 +58,7 @@ class TranscriptionNameRestorer:
         return mapping
 
     def _extract_raw_name_from_header(self, txt_path: str) -> Optional[str]:
+        """Extrait le nom de fichier source d'origine depuis l'en-tête du .txt."""
         try:
             with open(txt_path, "r", encoding="utf-8", errors="ignore") as f:
                 head: str = f.read(1500)
@@ -70,6 +74,7 @@ class TranscriptionNameRestorer:
         return f"{DocumentTextUtils.sanitize_filename_component(stem)}.txt"
 
     def _resolve_target_path(self, current_root: str, category: str, target_name: str) -> str:
+        """Calcule le chemin de destination final selon la période AAAA-MM détectée."""
         if category in {"SMS", "Emails"}:
             return os.path.join(current_root, target_name)
         detected_period: Optional[str] = DocumentTextUtils.detect_period_in_text(target_name)
@@ -78,6 +83,7 @@ class TranscriptionNameRestorer:
         return os.path.join(current_root, target_name)
 
     def run(self) -> int:
+        """Parcourt transcriptions/ et renomme/déplace les fichiers concernés."""
         trans_dir: str = self.config.transcriptions_dir
         if not os.path.isdir(trans_dir):
             return 0
@@ -103,6 +109,7 @@ class TranscriptionNameRestorer:
 
 
 def main() -> None:
+    """Point d'entrée CLI pour la restauration des noms de transcriptions."""
     parser = argparse.ArgumentParser(description="Restaure les noms bruts et classe par période AAAA-MM.")
     parser.add_argument("-c", "--config", default="config.ini")
     parser.add_argument("--apply", action="store_true")
