@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module chat_filter_manager.py."""
 import json
 import os
 import re
@@ -14,6 +17,7 @@ class ChatFilterManager:
     """Détecte les exports de messageries, gère un cache et filtre les conversations."""
 
     def __init__(self, paths: Dict[str, str], importer: ContactCatalogImporter) -> None:
+        """Fonction __init__."""
         self.paths: Dict[str, str] = paths
         self.importer: ContactCatalogImporter = importer
         self.sources_dir: str = paths["sources_dir"]
@@ -23,10 +27,12 @@ class ChatFilterManager:
         self.cache_file: str = os.path.join(self.audits_dir, ".chats_filter_cache.json")
 
     def _get_cache_file_path(self) -> str:
+        """Fonction _get_cache_file_path."""
         return self.cache_file
 
     @staticmethod
     def is_chat_export_file(file_path: str) -> bool:
+        """Fonction is_chat_export_file."""
         if not os.path.isfile(file_path):
             return False
         fname: str = os.path.basename(file_path)
@@ -64,6 +70,7 @@ class ChatFilterManager:
         )
 
     def find_all_chat_files(self) -> List[str]:
+        """Fonction find_all_chat_files."""
         found: List[str] = []
         seen: Set[str] = set()
         for base in (self.sources_dir, self.chat_exports_dir):
@@ -89,8 +96,10 @@ class ChatFilterManager:
         return sorted(found)
 
     def list_export_files(self) -> List[str]:
+        """Fonction list_export_files."""
         return self.find_all_chat_files()
     def organize_chat_exports(self, move: bool = True) -> int:
+        """Fonction organize_chat_exports."""
         if not os.path.isdir(self.sources_dir):
             return 0
         moved: int = 0
@@ -118,6 +127,7 @@ class ChatFilterManager:
 
     @staticmethod
     def _inspect_chat_metadata(file_path: str) -> Dict[str, Any]:
+        """Fonction _inspect_chat_metadata."""
         fname: str = os.path.basename(file_path)
         parent_name: str = os.path.basename(os.path.dirname(file_path))
         stem, ext_raw = os.path.splitext(fname)
@@ -133,6 +143,7 @@ class ChatFilterManager:
         msg_count: int = 0
 
         def _add_p(raw_val: Any) -> None:
+            """Fonction _add_p."""
             s: str = str(raw_val or "").strip()
             if s and s not in participants:
                 participants.append(s)
@@ -224,6 +235,7 @@ class ChatFilterManager:
         return {"platform": platform, "title": title, "participants": participants, "count": max(1, msg_count)}
 
     def load_conversation_filter_items(self) -> List[Dict[str, Any]]:
+        """Fonction load_conversation_filter_items."""
         wl_chat_file: str = os.path.join(self.paths["contacts_dir"], "whitelist_chats.json")
         existing_titles: Optional[Set[str]] = None
         if os.path.isfile(wl_chat_file):
@@ -261,9 +273,11 @@ class ChatFilterManager:
         return items
 
     def build_chat_filter_items(self) -> List[Dict[str, Any]]:
+        """Fonction build_chat_filter_items."""
         return self.load_conversation_filter_items()
 
     def save_conversation_filter_selection(self, items: List[Dict[str, Any]]) -> int:
+        """Fonction save_conversation_filter_selection."""
         selected_titles: List[str] = []
         seen: Set[str] = set()
         for it in items:
@@ -279,4 +293,5 @@ class ChatFilterManager:
         return len(selected_titles)
 
     def save_conversation_selection(self, items: List[Dict[str, Any]]) -> int:
+        """Fonction save_conversation_selection."""
         return self.save_conversation_filter_selection(items)

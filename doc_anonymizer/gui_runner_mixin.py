@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module gui_runner_mixin.py."""
 import os
 import re
 import subprocess
@@ -24,6 +27,7 @@ class GuiRunnerMixin(GuiIngestMixin):
     log_visible: bool
 
     def _open_sms_exports_folder(self) -> None:
+        """Fonction _open_sms_exports_folder."""
         ini_path: str = self.current_ini_var.get()
         if ini_path:
             sms_dir: str = os.path.join(
@@ -34,6 +38,7 @@ class GuiRunnerMixin(GuiIngestMixin):
             self._open_path_in_os(sms_dir)
 
     def _open_chat_exports_folder(self) -> None:
+        """Fonction _open_chat_exports_folder."""
         ini_path: str = self.current_ini_var.get()
         if ini_path:
             chat_dir: str = os.path.join(
@@ -44,6 +49,7 @@ class GuiRunnerMixin(GuiIngestMixin):
             self._open_path_in_os(chat_dir)
 
     def _toggle_log_panel(self) -> None:
+        """Fonction _toggle_log_panel."""
         self.log_visible = not self.log_visible
         if self.log_visible:
             self.log_text.pack(fill="both", expand=True, pady=(0, 8))  # type: ignore[attr-defined]
@@ -51,6 +57,7 @@ class GuiRunnerMixin(GuiIngestMixin):
             self.log_text.pack_forget()  # type: ignore[attr-defined]
 
     def _append_log(self, line: str) -> None:
+        """Fonction _append_log."""
         self.log_text.configure(state="normal")  # type: ignore[attr-defined]
         self.log_text.insert("end", line + "\n")  # type: ignore[attr-defined]
         self.log_text.see("end")  # type: ignore[attr-defined]
@@ -64,6 +71,7 @@ class GuiRunnerMixin(GuiIngestMixin):
             if hasattr(self, "run_progress_label_var"):
                 self.run_progress_label_var.set(f"{int(round(pct))} % ({cur_i}/{tot_i}) — {fname}")  # type: ignore[attr-defined]
     def _refresh_dashboard_cards(self) -> None:
+        """Fonction _refresh_dashboard_cards."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
@@ -94,15 +102,18 @@ class GuiRunnerMixin(GuiIngestMixin):
             self.btn_after_run_next.configure(text="Étape suivante : Vérifier les noms ->")  # type: ignore[attr-defined]
 
     def _start_primary_workflow_job(self) -> None:
+        """Fonction _start_primary_workflow_job."""
         self._start_job(
             "extract_only" if self.workflow_mode == "lawyer" else "full_with_contacts",
             go_export_after=(self.workflow_mode == "lawyer"),
         )
 
     def _go_to_step_after_run(self) -> None:
+        """Fonction _go_to_step_after_run."""
         self._show_page("export" if self.workflow_mode == "lawyer" else "audit")  # type: ignore[attr-defined]
 
     def _refresh_workspace_counters(self) -> None:
+        """Fonction _refresh_workspace_counters."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
@@ -169,6 +180,7 @@ class GuiRunnerMixin(GuiIngestMixin):
             self.lbl_zip_warning.pack_forget()  # type: ignore[attr-defined]
 
     def _set_buttons_state(self, enabled: bool) -> None:
+        """Fonction _set_buttons_state."""
         from doc_anonymizer.gui_widgets import set_button_enabled_style
 
         set_button_enabled_style(self.btn_main_run, enabled, active_variant="primary")  # type: ignore[attr-defined]
@@ -176,11 +188,13 @@ class GuiRunnerMixin(GuiIngestMixin):
         set_button_enabled_style(self.btn_stop, not enabled, active_variant="danger")  # type: ignore[attr-defined]
 
     def _stop_current_job(self) -> None:
+        """Fonction _stop_current_job."""
         if self.current_proc and self.current_proc.poll() is None:
             self.current_proc.terminate()
             self.status_var.set("Arrêt demandé par l'utilisateur...")
 
     def _start_job(self, mode: str, go_export_after: bool = False) -> None:
+        """Fonction _start_job."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             messagebox.showwarning("Dossier requis", "Veuillez d'abord ouvrir ou créer un dossier à l'étape 0.")
@@ -199,6 +213,7 @@ class GuiRunnerMixin(GuiIngestMixin):
         cmds: List[List[str]] = [self.controller.build_cli_command(ini_path, mode)]
 
         def _safe_ui_call(fn: Any, *args: Any) -> None:
+            """Fonction _safe_ui_call."""
             if not getattr(self, "_closing", False):
                 try:
                     self.after(0, fn, *args)  # type: ignore[attr-defined]
@@ -206,6 +221,7 @@ class GuiRunnerMixin(GuiIngestMixin):
                     pass
 
         def _worker() -> None:
+            """Fonction _worker."""
             env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
             creation_flags: int = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
             ret: int = 0
@@ -235,6 +251,7 @@ class GuiRunnerMixin(GuiIngestMixin):
         threading.Thread(target=_worker, daemon=True).start()
 
     def _on_job_finished(self, return_code: int, mode: str, go_export_after: bool = False) -> None:
+        """Fonction _on_job_finished."""
         if getattr(self, "_closing", False):
             return
         self.progress.stop()  # type: ignore[attr-defined]

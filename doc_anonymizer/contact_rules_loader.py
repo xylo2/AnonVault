@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module contact_rules_loader.py."""
 import os
 import re
 from typing import Dict, List, Set
@@ -84,6 +87,7 @@ class ContactRulesLoader:
         "fiers", "fier", "fiere", "fieres",
     }
     def __init__(self, config: PipelineConfig, manual_only: bool = False) -> None:
+        """Fonction __init__."""
         self.config: PipelineConfig = config
         self.manual_only: bool = manual_only
         self.email_to_alias: Dict[str, str] = {}
@@ -100,6 +104,7 @@ class ContactRulesLoader:
         self.alias_words: Set[str] = {"contact", "mail", "tel", "sms", "chat", "pseudo", "email"}
 
     def is_first_name(self, token: str) -> bool:
+        """Fonction is_first_name."""
         norm: str = DocumentTextUtils.normalize_word(token)
         if not norm:
             return False
@@ -115,6 +120,7 @@ class ContactRulesLoader:
 
     @staticmethod
     def is_one_edit_away(word_a: str, word_b: str) -> bool:
+        """Fonction is_one_edit_away."""
         a: str = DocumentTextUtils.normalize_word(word_a)
         b: str = DocumentTextUtils.normalize_word(word_b)
         if not a or not b or abs(len(a) - len(b)) > 1:
@@ -136,6 +142,7 @@ class ContactRulesLoader:
                 j += 1
         return True
     def _is_safe_auto_surname(self, norm_word: str) -> bool:
+        """Fonction _is_safe_auto_surname."""
         if not norm_word or len(norm_word) < 4:
             return False
         if norm_word in self.COMMON_WORD_COLLISIONS or norm_word in self.EXTRA_WORD_COLLISIONS:
@@ -147,12 +154,14 @@ class ContactRulesLoader:
         return True
 
     def _register_alias_tokens(self, alias: str) -> None:
+        """Fonction _register_alias_tokens."""
         for tok in re.split(r"[^A-Za-zÀ-ÿ0-9]+", alias or ""):
             nw: str = DocumentTextUtils.normalize_word(tok)
             if len(nw) >= 2:
                 self.alias_words.add(nw)
 
     def _register_auto_surname_from_pair(self, target: str, alias: str) -> None:
+        """Fonction _register_auto_surname_from_pair."""
         if "@" in target:
             local_part, _ = target.split("@", 1)
             parts: List[str] = [p for p in re.split(r"[._\-]+", local_part.lower()) if p.isalpha()]
@@ -193,6 +202,7 @@ class ContactRulesLoader:
             self.last_name_to_aliases.setdefault(w_first, set()).add(alias)
             self.last_name_display.setdefault(w_first, next(iter(words)).capitalize())
     def _build_glued_ocr_compounds(self) -> None:
+        """Fonction _build_glued_ocr_compounds."""
         if not self.auto_surnames:
             return
         firsts = set(self.auto_first_names) | {
@@ -212,6 +222,7 @@ class ContactRulesLoader:
         self, file_path: str, is_manual: bool = False,
         extract_auto_surnames: bool = False, override_existing: bool = False,
     ) -> None:
+        """Fonction _load_file_rules."""
         if not file_path or not os.path.exists(file_path):
             return
         try:
@@ -258,6 +269,7 @@ class ContactRulesLoader:
             pass
 
     def load_all(self) -> bool:
+        """Fonction load_all."""
         for d in (self.email_to_alias, self.target_phones, self.keyword_to_alias, self.manual_keywords, self.extra_sensitive_dates, self.auto_surnames, self.auto_first_names, self.last_name_to_aliases, self.last_name_display, self.learned_first_names, self.full_targets):
             d.clear()
         self.alias_words = {"contact", "mail", "tel", "sms", "chat", "pseudo", "email"}

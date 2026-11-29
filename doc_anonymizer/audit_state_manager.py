@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module audit_state_manager.py."""
 from collections import Counter, defaultdict
 from difflib import SequenceMatcher
 import hashlib
@@ -49,6 +52,7 @@ class AuditAndStateManager:
     def __init__(
         self, config: PipelineConfig, rules: ContactRulesLoader
     ) -> None:
+        """Fonction __init__."""
         self.config: PipelineConfig = config
         self.rules: ContactRulesLoader = rules
         self.already_processed: Set[str] = set()
@@ -71,6 +75,7 @@ class AuditAndStateManager:
 
     @staticmethod
     def _phonetic_french_key(word: str) -> str:
+        """Fonction _phonetic_french_key."""
         s: str = DocumentTextUtils.normalize_word(word)
         s = re.sub(r"[^a-z]", "", s)
         if not s:
@@ -340,12 +345,14 @@ class AuditAndStateManager:
 
     @staticmethod
     def _audit_sort_key(entry: Tuple[str, str, int]) -> Tuple[int, str]:
+        """Fonction _audit_sort_key."""
         _, display_name, count = entry
         return (-count, display_name.lower())
 
     def _format_audit_entry(
         self, norm_id: str, display_name: str, count: int, pad_width: int
     ) -> Tuple[str, str]:
+        """Fonction _format_audit_entry."""
         short_names: List[str] = sorted(
             {os.path.basename(p) for p in self.files_by_name[norm_id]}
         )
@@ -371,6 +378,7 @@ class AuditAndStateManager:
         return detailed, copy_line
 
     def write_report(self) -> int:
+        """Fonction write_report."""
         manual_name: str = os.path.basename(self.config.manual_contacts_file)
         copy_name: str = os.path.basename(self.config.audit_copy_file)
         results: List[Tuple[str, str, int]] = sorted(

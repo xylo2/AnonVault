@@ -1,116 +1,20 @@
-# Commandes pip à exécuter : Aucune dépendance externe requise
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Pont vers text_anonymizer.lexicons (venv ou ../TextAnonymizer)."""
 
-from typing import FrozenSet
+import os
+import sys
 
+try:
+    from text_anonymizer.lexicons import MaskerLexicons
+except ImportError:
+    _ROOT: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for _cand in (
+        os.path.join(os.path.dirname(_ROOT), "TextAnonymizer"),
+        os.path.join(os.path.dirname(_ROOT), "TextAnonymizer", "src"),
+    ):
+        if os.path.isdir(_cand) and _cand not in sys.path:
+            sys.path.insert(0, _cand)
+    from text_anonymizer.lexicons import MaskerLexicons
 
-class MaskerLexicons:
-    """Listes lexicales de mots courants, verbes et toponymes sensibles à la casse."""
-
-    SAFE_UPPER_WORDS: FrozenSet[str] = frozenset({
-        "LE", "LA", "LES", "UN", "UNE", "DES", "DU", "AU", "AUX",
-        "DE", "DANS", "SUR", "SOUS", "PAR", "POUR", "AVEC", "SANS",
-        "CHEZ", "VERS", "ENTRE", "EST", "SONT", "ET", "OU", "MAIS",
-        "DONC", "OR", "NI", "CAR", "QUE", "QUI", "QUOI", "DONT",
-        "CE", "CET", "CETTE", "CES", "MON", "TON", "SON", "NOTRE",
-        "VOTRE", "LEUR", "JE", "TU", "IL", "ELLE", "NOUS", "VOUS",
-        "ILS", "ELLES", "ON", "NE", "PAS", "PLUS", "TRES", "BIEN",
-        "MAL", "TOUT", "TOUS", "TOUTE", "TOUTES", "AUCUN", "CHAQUE",
-        "AUTRE", "MEME", "TEL", "QUEL", "QUELLE", "VOIR", "FAIRE",
-        "DIRE", "ALLER", "AVOIR", "ETRE", "POUVOIR", "VOULOIR",
-        "DEVOIR", "SAVOIR", "FALLOIR", "VALOIR", "PRENDRE", "DONNER",
-        "METTRE", "PASSER", "RESTER", "TENIR", "VENIR", "PARTIR",
-        "SORTIR", "ENTRER", "MONTER", "DESCENDRE", "TOMBER", "VIVRE",
-        "MOURIR", "NAITRE", "CONNAITRE", "PARAITRE", "CROIRE", "PENSER",
-        "AIMER", "TROUVER", "CHERCHER", "ATTENDRE", "ENTENDRE",
-        "REPONDRE", "RENDRE", "PERDRE", "VENDRE", "BATTRE", "SUIVRE",
-        "LIRE", "ECRIRE", "DATE", "OBJET", "SUJET", "PIECE", "JOINTE",
-        "PJ", "URGENT", "IMPORTANT", "NOTE", "NOTES", "AVIS", "RAPPORT",
-        "BILAN", "COMPTE", "RENDU", "SYNTHESE", "RESUME", "CONCLUSION",
-        "SUITE", "FIN", "DEBUT", "TOTAL", "HORS", "TAXE", "TTC", "TVA",
-        "HT", "EURO", "EUROS", "LUNDI", "MARDI", "MERCREDI", "JEUDI",
-        "VENDREDI", "SAMEDI", "DIMANCHE", "JANVIER", "FEVRIER", "MARS",
-        "AVRIL", "MAI", "JUIN", "JUILLET", "AOUT", "SEPTEMBRE",
-        "OCTOBRE", "NOVEMBRE", "DECEMBRE", "NORD", "SUD", "EST",
-        "OUEST", "CENTRE", "FRANCE", "PARIS", "LYON", "MARSEILLE",
-        "BORDEAUX", "LILLE", "NANTES", "TOULOUSE", "STRASBOURG",
-        "RENNES", "CAEN", "ROUEN", "HAVRE", "TEL", "FAX", "GSM",
-        "PORT", "MAIL", "EMAIL", "WEB", "SITE", "HTTP", "HTTPS", "WWW",
-        "COM", "ORG", "NET", "FR", "EU", "PDF", "DOC", "DOCX", "XLS",
-        "XLSX", "PPT", "PPTX", "TXT", "JPG", "JPEG", "PNG", "GIF",
-        "MP3", "MP4", "WAV", "AVI", "ZIP", "RAR", "7Z", "TAR", "GZ",
-        "ISO", "EXE", "DLL", "OK", "OUI", "NON", "SI", "BONJOUR",
-        "BONSOIR", "SALUT", "MERCI", "CORDIALEMENT", "SINCEREMENT",
-        "AMICALEMENT", "BISOUS", "RAS", "NC", "ND", "NR", "NA", "NB",
-        "PS", "PPS", "REF", "NO", "NUM", "CODE", "ID", "IBAN", "BIC",
-        "RIB", "NIR", "SS", "SECU", "CAF", "CPAM", "MSA", "ARS", "MDPH",
-    })
-    EXTRA_SAFE_UPPER: FrozenSet[str] = frozenset({
-        "CHU", "CHR", "CMP", "CATTP", "HDJ", "IME", "IMPRO", "SESSAD",
-        "CAMSP", "PMI", "ASE", "PJJ", "JAF", "TGI", "TJ", "AVOCAT",
-        "JUGE", "GREFFIER", "HUISSIER", "NOTAIRE", "EXPERT", "MEDECIN",
-        "DOCTEUR", "DR", "PR", "PROFESSEUR", "INFIRMIER", "INFIRMIERE",
-        "IDE", "KINE", "ORTHO", "PSY", "PSYCHOLOGUE", "PSYCHIATRE",
-        "PEDIATRE", "GENERALISTE", "SPECIALISTE", "MME", "MADAME",
-        "MR", "MONSIEUR", "MLLE", "MADEMOISELLE", "FAMILLE", "PARENT",
-        "PARENTS", "PERE", "MERE", "PAPA", "MAMAN", "FILS", "FILLE",
-        "FRERE", "SOEUR", "ONCLE", "TANTE", "COUSIN", "COUSINE",
-        "GRAND", "PETIT", "ENFANT", "ENFANTS", "BEBE", "ECOLE",
-        "COLLEGE", "LYCEE", "CLASSE", "CP", "CE1", "CE2", "CM1", "CM2",
-        "SIXIEME", "CINQUIEME", "QUATRIEME", "TROISIEME", "SECONDE",
-        "PREMIERE", "TERMINALE", "BAC", "BREVET", "DIPLOME", "MAISON",
-        "APPARTEMENT", "RUE", "AVENUE", "BOULEVARD", "PLACE", "IMPASSE",
-        "CHEMIN", "ROUTE", "ALLEE", "SQUARE", "QUAI", "VILLE",
-        "VILLAGE", "QUARTIER", "CANTON", "COMMUNE", "VOITURE", "TRAIN",
-        "BUS", "METRO", "AVION", "VELO", "MATIN", "MIDI", "APRES",
-        "SOIR", "NUIT", "JOUR", "SEMAINE", "MOIS", "AN", "ANNEE",
-        "HEURE", "MINUTE", "SECONDE", "AUJOURDHUI", "HIER", "DEMAIN",
-        "MAINTENANT", "TOUJOURS", "JAMAIS", "SOUVENT", "PARFOIS",
-        "RAREMENT", "ENCORE", "DEJA", "TROP", "ASSEZ", "PEU",
-        "BEAUCOUP", "MOINS", "AUTANT", "SOL", "MER", "TERRE", "CIEL",
-        "EAU", "FEU", "AIR", "A", "M", "L", "S", "C", "N", "T", "D",
-        "J", "Y",
-    })
-
-    VERBS_AND_PRONOUNS_FOLLOWING_FIRSTNAME: FrozenSet[str] = frozenset({
-        "a", "as", "ai", "ont", "avait", "avaient", "aura", "auront",
-        "est", "es", "suis", "sont", "etait", "etaient", "sera", "seront",
-        "fait", "font", "faisait", "fera", "va", "vas", "vont", "allait",
-        "ira", "peut", "peuvent", "pouvait", "veut", "veulent", "voulait",
-        "doit", "doivent", "devait", "sait", "savent", "savait", "dit",
-        "disent", "disait", "prend", "prennent", "prenait", "donne",
-        "donnent", "donnait", "met", "mettent", "mettait", "passe",
-        "passent", "passait", "reste", "restent", "restait", "tient",
-        "vient", "viennent", "venait", "part", "partent", "partait",
-        "sort", "entre", "monte", "descend", "tombe", "vit", "connait",
-        "parait", "croit", "pense", "aime", "trouve", "cherche", "attend",
-        "entend", "repond", "rend", "perd", "vend", "suit", "lit", "ecrit",
-        "rit", "pleure", "dort", "mange", "boit", "court", "marche",
-        "joue", "chante", "travaille", "etudie", "apprend", "comprend",
-        "explique", "montre", "ouvre", "ferme", "commence", "finit",
-        "continue", "arrete", "change", "garde", "laisse", "porte",
-        "appelle", "demande", "parle", "ecoute", "regarde", "sent",
-        "touche", "achete", "paie", "gagne", "depense", "voyage",
-        "visite", "arrive", "retourne", "revient", "manque",
-        "telephoner", "telephone", "ecrire", "repondre", "lui", "leur",
-        "le", "la", "les", "me", "te", "se", "nous", "vous", "en", "y",
-        "ne", "pas", "plus", "bien", "mal", "trop", "tres", "aussi",
-        "encore", "deja", "toujours", "jamais", "souvent", "parfois",
-        "avec", "sans", "pour", "dans", "sur", "sous", "chez", "vers",
-        "et", "ou", "mais", "donc", "car", "que", "qui", "quoi", "dont",
-    })
-
-    CASE_SENSITIVE_LOCATIONS: FrozenSet[str] = frozenset({
-        "rots", "ifs", "boulon", "clin", "orge", "aire", "sens", "nice", "pau", "auch",
-        "fiers", "fier", "fiere", "fieres", "vers", "car", "bon", "fort",
-        "clair", "claire", "grand", "petit", "haut", "bas", "saint", "sainte",
-        "mont", "val", "pont", "port", "bois", "champ", "champs", "cour",
-        "cours", "tour", "tours", "forge", "forges", "roche", "roches",
-        "pierre", "pierres", "croix", "eglise", "chapelle", "moulin",
-        "chateau", "parc", "lac", "mer", "ile", "iles", "cap", "baie",
-        "plage", "dune", "dunes", "lande", "landes", "plaine", "vallee",
-        "col", "pic", "puy", "roc", "saut", "pas", "garde", "bastide",
-        "maison", "maisons", "grange", "granges", "ferme", "fermes",
-        "clos", "pre", "pres", "prat", "mas", "fresnes", "aulnay", "ormes",
-        "tilleuls", "chenes", "pins", "sapins", "saules", "peupliers",
-        "bouleaux", "noyers", "pommiers", "cerisiers", "vignes", "roses", "lilas",
-    })
+__all__ = ["MaskerLexicons"]

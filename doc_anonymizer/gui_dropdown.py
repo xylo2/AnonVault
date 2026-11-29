@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module gui_dropdown.py."""
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Callable, List, Optional, Tuple
@@ -13,6 +16,7 @@ from doc_anonymizer.gui_widgets import (
 
 
 def _hex_to_rgb(hex_color: str) -> Tuple[int, int, int]:
+    """Fonction _hex_to_rgb."""
     h: str = hex_color.lstrip("#")
     if len(h) != 6:
         return (255, 255, 255)
@@ -76,6 +80,7 @@ class CleanDropdown(tk.Canvas):
         self, parent: tk.Misc, variable: tk.StringVar, values: List[str],
         width: int = 260, command: Optional[Callable[[str], Any]] = None,
     ) -> None:
+        """Fonction __init__."""
         self._box_w: int = width
         self._box_h: int = max(36, int(round(36 * _gw.UI_FONT_SCALE)))
         parent_bg: str = UI_COLORS["card"]
@@ -110,16 +115,19 @@ class CleanDropdown(tk.Canvas):
         self.bind("<Down>", lambda _e: (self._open_menu(), "break"))
 
     def _sync_text(self) -> None:
+        """Fonction _sync_text."""
         try:
             self.itemconfigure(self._text_id, text=self.variable.get())
         except tk.TclError:
             pass
 
     def _set_hover(self, state: bool) -> None:
+        """Fonction _set_hover."""
         self._hovered = state
         self._redraw_skin()
 
     def _redraw_skin(self) -> None:
+        """Fonction _redraw_skin."""
         target_h: int = max(36, int(round(36 * _gw.UI_FONT_SCALE)))
         if int(self.cget("height")) != target_h:
             self._box_h = target_h
@@ -141,6 +149,7 @@ class CleanDropdown(tk.Canvas):
         self.itemconfigure(self._text_id, font=("Segoe UI", scaled_size(10)))
         self.tag_raise(self._text_id)
     def _close_menu(self) -> None:
+        """Fonction _close_menu."""
         if self._popup is not None:
             try:
                 self._popup.grab_release()
@@ -151,12 +160,14 @@ class CleanDropdown(tk.Canvas):
             self._redraw_skin()
 
     def _toggle_menu(self) -> None:
+        """Fonction _toggle_menu."""
         if self._popup is not None:
             self._close_menu()
         else:
             self._open_menu()
 
     def _open_menu(self) -> None:
+        """Fonction _open_menu."""
         if not self._values:
             return
         self._close_menu()
@@ -192,12 +203,14 @@ class CleanDropdown(tk.Canvas):
         popup.grab_set()
 
     def _choose(self, value: str) -> None:
+        """Fonction _choose."""
         self._close_menu()
         self.variable.set(value)
         if self._command is not None:
             self._command(value)
 
     def configure(self, **kwargs: Any) -> Any:  # type: ignore[override]
+        """Fonction configure."""
         if "font" in kwargs:
             kwargs.pop("font")
             self._redraw_skin()
@@ -210,9 +223,11 @@ class CleanDropdown(tk.Canvas):
         return None
 
     def set(self, val: str) -> None:
+        """Fonction set."""
         self.variable.set(val)
 
     def get(self) -> str:
+        """Fonction get."""
         return self.variable.get()
 
 
@@ -220,6 +235,7 @@ def make_modern_dropdown(
     parent: tk.Misc, variable: tk.StringVar, values: List[str],
     width: int = 260, command: Optional[Callable[[str], Any]] = None,
 ) -> Any:
+    """Fonction make_modern_dropdown."""
     if _gw.SCREEN_READER_MODE:
         cb_tk = ttk.Combobox(
             parent, textvariable=variable, values=values, state="readonly",

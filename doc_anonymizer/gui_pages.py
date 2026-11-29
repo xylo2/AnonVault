@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
+"""Module gui_pages.py."""
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict
@@ -24,6 +27,7 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
     zip_warning_var: tk.StringVar
 
     def _build_page_gate(self) -> None:
+        """Fonction _build_page_gate."""
         use_ctk: bool = bool(
             HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE
         )
@@ -142,6 +146,7 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
             )
             self.btn_accept_gate.pack(side="right")
     def _build_page_documents(self) -> None:
+        """Fonction _build_page_documents."""
         use_ctk: bool = bool(
             HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE
         )
@@ -251,12 +256,14 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
             make_styled_button(nav_d, text="Continuer vers les contacts ->", command=self._advance_from_documents, variant="primary").pack(side="right")  # type: ignore[attr-defined]
 
     def _go_back_from_setup(self) -> None:
+        """Fonction _go_back_from_setup."""
         if getattr(self, "duplicate_filter_items", None):
             self._show_page("duplicates")  # type: ignore[attr-defined]
         else:
             self._show_page("documents")  # type: ignore[attr-defined]
 
     def _open_manual_contacts_editor(self) -> None:
+        """Fonction _open_manual_contacts_editor."""
         ini_path: str = self.current_ini_var.get()  # type: ignore[attr-defined]
         if not ini_path:
             return

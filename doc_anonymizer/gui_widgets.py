@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
+"""Module gui_widgets.py."""
 import json
 import os
 import sys
@@ -45,19 +48,23 @@ _ACTIVE_TTK_STYLE: Optional[ttk.Style] = None
 
 
 def set_screen_reader_mode(enabled: bool) -> bool:
+    """Fonction set_screen_reader_mode."""
     global SCREEN_READER_MODE
     SCREEN_READER_MODE = bool(enabled)
     return SCREEN_READER_MODE
 
 
 def scaled_size(base_pt: int) -> int:
+    """Fonction scaled_size."""
     return max(8, int(round(base_pt * UI_FONT_SCALE)))
 
 
 def register_scalable_font(widget: Any, family: str, base_pt: int, weight: str = "normal") -> Tuple[str, int, str]:
+    """Fonction register_scalable_font."""
     _SCALED_WIDGETS.append((widget, family, base_pt, weight))
     return (family, scaled_size(base_pt), weight)
 def load_saved_ui_font_scale(prefs_path: str) -> float:
+    """Fonction load_saved_ui_font_scale."""
     global UI_FONT_SCALE
     if prefs_path and os.path.isfile(prefs_path):
         try:
@@ -72,6 +79,7 @@ def load_saved_ui_font_scale(prefs_path: str) -> float:
 
 
 def save_ui_font_scale(prefs_path: str, scale: float) -> None:
+    """Fonction save_ui_font_scale."""
     if not prefs_path:
         return
     try:
@@ -93,6 +101,7 @@ def save_ui_font_scale(prefs_path: str, scale: float) -> None:
 
 
 def set_ui_font_scale(new_scale: float, prefs_path: str = "") -> float:
+    """Fonction set_ui_font_scale."""
     global UI_FONT_SCALE
     UI_FONT_SCALE = max(0.85, min(1.5, round(new_scale, 2)))
     alive: List[Tuple[Any, str, int, str]] = []
@@ -118,12 +127,14 @@ class AccessibleTooltip:
     """Infobulle accessible au survol souris ou à la prise de focus clavier."""
 
     def __init__(self, widget: Any, text: str) -> None:
+        """Fonction __init__."""
         self.widget, self.text, self.tip_window = widget, text, None
         _REGISTERED_TOOLTIPS.append(self)
         for seq, fn in (("<Enter>", self.show), ("<Leave>", self.hide), ("<FocusIn>", self.show), ("<FocusOut>", self.hide)):
             widget.bind(seq, fn, add="+")
 
     def show(self, _event: object = None) -> None:
+        """Fonction show."""
         if self.tip_window is not None or not self.text:
             return
         try:
@@ -136,6 +147,7 @@ class AccessibleTooltip:
             self.tip_window = None
 
     def hide(self, _event: object = None) -> None:
+        """Fonction hide."""
         if self.tip_window is not None:
             try:
                 self.tip_window.destroy()
@@ -148,6 +160,7 @@ class CleanSegmentedTabs(tk.Frame):
     """Sélecteur d'onglets sobre avec compteurs dynamiques."""
 
     def __init__(self, parent: Any, options: List[Tuple[str, str]], variable: tk.StringVar, command: Optional[Callable[[str], None]] = None) -> None:
+        """Fonction __init__."""
         super().__init__(parent, bg=UI_COLORS["tab_rail"], padx=3, pady=3)
         self.variable, self.command, self._buttons = variable, command, {}
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not SCREEN_READER_MODE)
@@ -163,6 +176,7 @@ class CleanSegmentedTabs(tk.Frame):
         self._refresh()
 
     def set_option_labels(self, labels_by_value: Dict[str, str]) -> None:
+        """Fonction set_option_labels."""
         for val, new_lbl in labels_by_value.items():
             if val in self._buttons:
                 try:
@@ -171,12 +185,14 @@ class CleanSegmentedTabs(tk.Frame):
                     pass
 
     def _select(self, value: str) -> None:
+        """Fonction _select."""
         self.variable.set(value)
         self._refresh()
         if self.command is not None:
             self.command(value)
 
     def _refresh(self) -> None:
+        """Fonction _refresh."""
         cur: str = self.variable.get()
         for val, btn in self._buttons.items():
             active: bool = val == cur
@@ -187,6 +203,7 @@ class CleanSegmentedTabs(tk.Frame):
 
 
 def make_widget_keyboard_accessible(widget: Any, command: Optional[Callable[[], Any]] = None) -> None:
+    """Fonction make_widget_keyboard_accessible."""
     try:
         widget.configure(takefocus=1)
     except (tk.TclError, ValueError):
@@ -200,6 +217,7 @@ def make_widget_keyboard_accessible(widget: Any, command: Optional[Callable[[], 
 
 
 def configure_ttk_styles(root: tk.Misc) -> None:
+    """Fonction configure_ttk_styles."""
     global _ACTIVE_TTK_STYLE
     style = ttk.Style(root)
     _ACTIVE_TTK_STYLE = style
@@ -214,6 +232,7 @@ def configure_ttk_styles(root: tk.Misc) -> None:
 
 
 def make_styled_button(parent: tk.Misc, text: str, command: Callable[[], Any], variant: str = "primary", tooltip: str = "") -> Any:
+    """Fonction make_styled_button."""
     bg_c, hov_c, fg_c, bw, bc = BUTTON_STYLES.get(variant, BUTTON_STYLES["secondary"])
     w_str: str = "bold" if variant in {"primary", "success", "danger"} else "normal"
     if HAS_CTK and ctk is not None and not SCREEN_READER_MODE:
@@ -229,6 +248,7 @@ def make_styled_button(parent: tk.Misc, text: str, command: Callable[[], Any], v
 
 
 def set_button_enabled_style(btn: Any, enabled: bool, active_variant: str = "primary") -> None:
+    """Fonction set_button_enabled_style."""
     bg_c, hov_c, fg_c, bw, bc = BUTTON_STYLES.get(active_variant, BUTTON_STYLES["primary"])
     if HAS_CTK and ctk is not None and isinstance(btn, ctk.CTkButton):
         btn.configure(state="normal" if enabled else "disabled", fg_color=bg_c if enabled else "#e2e8f0", hover_color=hov_c if enabled else "#e2e8f0", text_color=fg_c if enabled else "#94a3b8", border_width=bw, border_color=bc if enabled else "#cbd5e1")
@@ -237,6 +257,7 @@ def set_button_enabled_style(btn: Any, enabled: bool, active_variant: str = "pri
 
 
 def make_stat_tile(parent: tk.Misc, value_var: tk.StringVar, label: str, accent: str, bg_tint: str) -> tk.Frame:
+    """Fonction make_stat_tile."""
     tile = tk.Frame(parent, bg=bg_tint, highlightbackground=accent, highlightthickness=1, padx=12, pady=10)
     lbl_v = tk.Label(tile, textvariable=value_var, bg=bg_tint, fg=accent, font=("Segoe UI", scaled_size(18), "bold"))
     lbl_v.pack(anchor="w")

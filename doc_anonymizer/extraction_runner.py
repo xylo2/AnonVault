@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module extraction_runner.py."""
 import hashlib
 import os
 import threading
@@ -29,6 +32,7 @@ class DocumentExtractionRunner:
         config: PipelineConfig,
         stop_event: Optional[threading.Event] = None,
     ) -> None:
+        """Fonction __init__."""
         self.config: PipelineConfig = config
         self.stop_event: threading.Event = stop_event or threading.Event()
         self.office_extractor: OfficeAndDocumentExtractor = (
@@ -65,6 +69,7 @@ class DocumentExtractionRunner:
         self._zip_lock: threading.Lock = threading.Lock()
         self._warnings: List[str] = []
     def get_worker_count(self) -> int:
+        """Fonction get_worker_count."""
         if self.config.extraction_workers > 0:
             return min(8, self.config.extraction_workers)
         cpu_count: int = os.cpu_count() or 2
@@ -72,6 +77,7 @@ class DocumentExtractionRunner:
 
     @staticmethod
     def load_tracking_set(tracking_file: str) -> Set[str]:
+        """Fonction load_tracking_set."""
         items: Set[str] = set()
         if not tracking_file or not os.path.exists(tracking_file):
             return items
@@ -84,6 +90,7 @@ class DocumentExtractionRunner:
 
     @staticmethod
     def save_tracking_set(tracking_file: str, items: Set[str]) -> None:
+        """Fonction save_tracking_set."""
         if not tracking_file:
             return
         parent: str = os.path.dirname(os.path.abspath(tracking_file))
@@ -93,6 +100,7 @@ class DocumentExtractionRunner:
         DocumentTextUtils.atomic_write_text(tracking_file, content)
 
     def _log_extraction_warning(self, msg: str) -> None:
+        """Fonction _log_extraction_warning."""
         with self._zip_lock:
             if msg not in self._warnings:
                 self._warnings.append(msg)
@@ -119,6 +127,7 @@ class DocumentExtractionRunner:
     def collect_source_files(
         self, already_extracted: Optional[Set[str]] = None
     ) -> List[str]:
+        """Fonction collect_source_files."""
         excluded: Set[str] = already_extracted or set()
         ws_root: str = os.path.dirname(os.path.abspath(self.config.config_path))
         ignored_dups: Set[str] = self._get_ignored_duplicate_paths(ws_root)
@@ -163,11 +172,13 @@ class DocumentExtractionRunner:
                 candidates.append(full_p)
         return candidates
     def load_all_filter_contacts(self) -> Tuple[Dict[str, str], Set[str]]:
+        """Fonction load_all_filter_contacts."""
         return self.filter_loader.load_all_filter_contacts()
 
     def _write_period_output(
         self, period: str, category: str, out_name: str, text: str
     ) -> Optional[str]:
+        """Fonction _write_period_output."""
         cleaned: str = DocumentTextUtils.clean_extracted_text(text)
         if not cleaned:
             return None
@@ -188,6 +199,7 @@ class DocumentExtractionRunner:
     def _collect_text_identifiers(
         self, text: str, phones_out: Set[str], emails_out: Set[str]
     ) -> None:
+        """Fonction _collect_text_identifiers."""
         with self._write_lock:
             for m_p in DocumentTextUtils.REGEX_PHONE.finditer(text):
                 np: str = ExtractionFilterLoader.normalize_any_phone(m_p.group(0))
@@ -202,12 +214,17 @@ class DocumentExtractionRunner:
         self, file_path: str, stem: str, target_phones: Dict[str, str],
         sms_processed: Set[str], disc_phones: Set[str], disc_emails: Set[str],
     ) -> List[str]:
+        """Fonction _extract_sms_cached."""
         def _build_sms_index() -> Dict[str, Any]:
+            """Fonction _build_sms_index."""
             class _CatchAllPhones(dict):  # type: ignore[type-arg]
+                """Classe _CatchAllPhones."""
                 def __contains__(self, k: object) -> bool:
+                    """Fonction __contains__."""
                     return True
 
                 def __getitem__(self, k: str) -> str:
+                    """Fonction __getitem__."""
                     return f"__NUM_{k}__"
 
             local_p: Set[str] = set()
@@ -270,6 +287,7 @@ class DocumentExtractionRunner:
         allowed_emails: Set[str], sms_processed: Set[str],
         disc_phones: Set[str], disc_emails: Set[str],
     ) -> Optional[List[str]]:
+        """Fonction _extract_chat_or_comm."""
         fname: str = os.path.basename(file_path)
         stem, _ = os.path.splitext(fname)
         parent_tag: str = DocumentTextUtils.sanitize_filename_component(
@@ -361,6 +379,7 @@ class DocumentExtractionRunner:
         allowed_emails: Set[str], already_extracted: Set[str],
         sms_processed: Set[str], disc_phones: Set[str], disc_emails: Set[str],
     ) -> List[str]:
+        """Fonction process_single_file."""
         norm_p: str = os.path.normpath(file_path)
         if self.stop_event.is_set() or not os.path.isfile(norm_p):
             return []
@@ -486,6 +505,7 @@ class DocumentExtractionRunner:
     def finalize_reports(
         self, discovered_phones: Set[str], discovered_emails: Set[str]
     ) -> None:
+        """Fonction finalize_reports."""
         self.report_writer.finalize_reports(
             discovered_phones, discovered_emails, self._warnings
         )

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module comm_cache_index.py."""
 import hashlib
 import json
 import os
@@ -9,12 +12,14 @@ class CommunicationExtractionCache:
     """Indexe sur disque les blocs SMS et Chats par fichier source."""
 
     def __init__(self, audits_dir: str) -> None:
+        """Fonction __init__."""
         self.cache_dir: str = os.path.join(
             os.path.abspath(audits_dir), ".comm_extraction_cache"
         )
 
     @staticmethod
     def _file_signature(file_path: str) -> Optional[Tuple[str, int, int]]:
+        """Fonction _file_signature."""
         try:
             st = os.stat(file_path)
             return (os.path.abspath(file_path), int(st.st_size), int(st.st_mtime_ns))
@@ -22,6 +27,7 @@ class CommunicationExtractionCache:
             return None
 
     def _entry_path(self, file_path: str) -> Optional[Tuple[str, List[Any]]]:
+        """Fonction _entry_path."""
         sig = self._file_signature(file_path)
         if sig is None:
             return None

@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
+"""Module gui_navigation_mixin.py."""
 import tkinter as tk
 from typing import Any, Dict
 from doc_anonymizer import gui_widgets as _gw
@@ -32,6 +35,7 @@ class GuiNavigationMixin(GuiGateMixin, GuiSidebarMixin):
     page_heading_var: tk.StringVar
 
     def _build_layout(self) -> None:
+        """Fonction _build_layout."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         shell = tk.Frame(self, bg=UI_COLORS["bg"])  # type: ignore[arg-type]
         shell.pack(fill="both", expand=True)
@@ -165,6 +169,7 @@ class GuiNavigationMixin(GuiGateMixin, GuiSidebarMixin):
         register_scalable_font(lbl_ws, "Segoe UI", 9, "bold")
 
         def _update_heading_wrap(event: Any = None) -> None:
+            """Fonction _update_heading_wrap."""
             bar_w: int = getattr(event, "width", 0) or top_bar.winfo_width()
             if bar_w > 200:
                 avail: int = max(360, bar_w - right_controls.winfo_reqwidth() - 48)
@@ -201,6 +206,7 @@ class GuiNavigationMixin(GuiGateMixin, GuiSidebarMixin):
             build_fn()
 
     def _show_page(self, key: str) -> None:
+        """Fonction _show_page."""
         if key != "gate" and not self.current_ini_var.get():
             key = "gate"
         btn_cfg = getattr(self, "btn_workspace_settings", None)
@@ -255,6 +261,7 @@ class GuiNavigationMixin(GuiGateMixin, GuiSidebarMixin):
             self._sync_archived_deanon_files()  # type: ignore[attr-defined]
 
     def _set_workflow_mode(self, mode: str, navigate: bool = True) -> None:
+        """Fonction _set_workflow_mode."""
         if not self.current_ini_var.get():
             self._show_page("gate")
             return
@@ -268,6 +275,7 @@ class GuiNavigationMixin(GuiGateMixin, GuiSidebarMixin):
             self._show_page("run")
 
     def _quit_politely(self) -> None:
+        """Fonction _quit_politely."""
         from tkinter import messagebox
 
         messagebox.showinfo(
@@ -278,5 +286,6 @@ class GuiNavigationMixin(GuiGateMixin, GuiSidebarMixin):
         self._on_close_requested()  # type: ignore[attr-defined]
 
     def _update_setup_mode_visibility(self) -> None:
+        """Fonction _update_setup_mode_visibility."""
         self._refresh_workspace_counters()  # type: ignore[attr-defined]
         self._refresh_contact_filter_list()  # type: ignore[attr-defined]

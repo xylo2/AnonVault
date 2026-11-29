@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module extraction_helpers.py."""
 import json
 import os
 import re
@@ -11,6 +14,7 @@ class ExtractionFilterLoader:
     """Charge les listes blanches de contacts/chats et normalise les numéros."""
 
     def __init__(self, config: PipelineConfig) -> None:
+        """Fonction __init__."""
         self.config: PipelineConfig = config
 
     @staticmethod
@@ -135,6 +139,7 @@ class ExtractionReportWriter:
     IGNORED_SUFFIXES: Tuple[str, ...] = ("chat." + "google.com", "://" + "google.com")
 
     def __init__(self, config: PipelineConfig) -> None:
+        """Fonction __init__."""
         self.config: PipelineConfig = config
 
     @classmethod

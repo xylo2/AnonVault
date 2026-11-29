@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module gui_tree_toolbar.py."""
 import tkinter as tk
 from tkinter import ttk
 from typing import Any

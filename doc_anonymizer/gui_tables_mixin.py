@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module gui_tables_mixin.py."""
 import os
 import re
 import tkinter as tk
@@ -26,6 +29,7 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
     def _schedule_debounced_save(
         self, timer_attr: str, callback: Callable[[], None]
     ) -> None:
+        """Fonction _schedule_debounced_save."""
         pending_id = getattr(self, timer_attr, None)
         if pending_id is not None and hasattr(self, "after_cancel"):
             try:
@@ -45,6 +49,7 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
         prev_btn_attr: str,
         next_btn_attr: str,
     ) -> List[Tuple[int, Dict[str, Any]]]:
+        """Fonction _paginate_and_update_controls."""
         total_pages: int = max(
             1, (len(filtered) + self.TABLE_PAGE_SIZE - 1) // self.TABLE_PAGE_SIZE
         )
@@ -67,6 +72,7 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
             )
         return page_slice
     def _get_contact_min_messages(self) -> int:
+        """Fonction _get_contact_min_messages."""
         raw: str = (
             self.contact_min_msg_var.get()  # type: ignore[attr-defined]
             if hasattr(self, "contact_min_msg_var")
@@ -76,6 +82,7 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
         return int(m.group(1)) if m else 0
 
     def _refresh_contact_filter_list(self) -> None:
+        """Fonction _refresh_contact_filter_list."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
@@ -84,6 +91,7 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
         self._render_contact_filter_tree()
 
     def _persist_contact_filter_now(self) -> None:
+        """Fonction _persist_contact_filter_now."""
         ini_path: str = self.current_ini_var.get()
         if ini_path and self.contact_filter_items:
             kept: int = self.controller.save_contact_filter_selection(
@@ -92,20 +100,24 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
             self.status_var.set(f"Sélection enregistrée : {kept} contact(s) conservé(s).")
 
     def _on_contact_view_changed(self) -> None:
+        """Fonction _on_contact_view_changed."""
         self.contact_page_index = 0
         self._render_contact_filter_tree()
 
     def _change_contact_page(self, delta: int) -> None:
+        """Fonction _change_contact_page."""
         self.contact_page_index = max(0, getattr(self, "contact_page_index", 0) + delta)
         self._render_contact_filter_tree()
 
     def _on_contact_search_typed(self, _event: object = None) -> None:
+        """Fonction _on_contact_search_typed."""
         if hasattr(self, "ent_contact_search"):
             self.contact_filter_search_var.set(self.ent_contact_search.get())  # type: ignore[attr-defined]
         self.contact_page_index = 0
         self._render_contact_filter_tree()
 
     def _sort_contacts_by_column(self, col_id: str) -> None:
+        """Fonction _sort_contacts_by_column."""
         if self.contact_sort_col == col_id:
             self.contact_sort_reverse = not self.contact_sort_reverse
         else:
@@ -129,6 +141,7 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
         return False
 
     def _contact_sort_key(self, item: Dict[str, Any]) -> Tuple[Any, ...]:
+        """Fonction _contact_sort_key."""
         name_low: str = str(item.get("display_name") or item.get("alias") or "").lower()
         phones_str, emails_str = TreeviewTableHelper.split_contact_identifiers(item.get("identifiers", []))
         phones_low, emails_low = phones_str.lower(), emails_str.lower()
@@ -143,6 +156,7 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
             return (cnt, name_low)
         return (name_low, phones_low, emails_low)
     def _render_contact_filter_tree(self) -> None:
+        """Fonction _render_contact_filter_tree."""
         for iid in self.contacts_filter_tree.get_children():  # type: ignore[attr-defined]
             self.contacts_filter_tree.delete(iid)  # type: ignore[attr-defined]
         self.contacts_filter_tree.tag_configure("kept", background="#ecfdf5", foreground="#065f46")  # type: ignore[attr-defined]
@@ -183,6 +197,7 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
             self.tabs_contact_view.set_option_labels({"Tous": f"Tous ({len(self.contact_filter_items)})", "Gardés": f"Gardés ({kept_total})", "Mis de côté": f"Mis de côté ({ignored_total})"})  # type: ignore[attr-defined]
 
     def _toggle_contact_row_by_id(self, row_id: str) -> None:
+        """Fonction _toggle_contact_row_by_id."""
         if row_id and row_id.isdigit() and 0 <= int(row_id) < len(self.contact_filter_items):
             idx: int = int(row_id)
             self.contact_filter_items[idx]["selected"] = not bool(self.contact_filter_items[idx].get("selected"))
@@ -191,11 +206,13 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
             self._schedule_debounced_save("_contact_save_after_id", self._persist_contact_filter_now)
 
     def _toggle_selected_contact_filter(self, _event: object = None) -> None:
+        """Fonction _toggle_selected_contact_filter."""
         sel = self.contacts_filter_tree.selection()  # type: ignore[attr-defined]
         if sel:
             self._toggle_contact_row_by_id(next(iter(sel)))
 
     def _set_all_contacts_selected(self, selected: bool, exclusive: bool = False) -> None:
+        """Fonction _set_all_contacts_selected."""
         query: str = self.contact_filter_search_var.get().strip().lower()  # type: ignore[attr-defined]
         min_msgs: int = self._get_contact_min_messages() if selected else 0
         for item in self.contact_filter_items:
@@ -210,14 +227,17 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
         self._persist_contact_filter_now()
 
     def _save_contact_filter_and_continue(self) -> None:
+        """Fonction _save_contact_filter_and_continue."""
         self._persist_contact_filter_now()
         self._show_page("sms")  # type: ignore[attr-defined]
     def _get_sms_min_messages(self) -> int:
+        """Fonction _get_sms_min_messages."""
         raw: str = self.sms_min_msg_var.get() if hasattr(self, "sms_min_msg_var") else ""  # type: ignore[attr-defined]
         m = re.search(r"(\d+)", raw)
         return int(m.group(1)) if m else 0
 
     def _refresh_sms_number_list(self) -> None:
+        """Fonction _refresh_sms_number_list."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
@@ -228,26 +248,31 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
         self._render_sms_filter_tree()
 
     def _persist_sms_filter_now(self) -> None:
+        """Fonction _persist_sms_filter_now."""
         ini_path: str = self.current_ini_var.get()
         if ini_path and self.sms_filter_items:
             kept: int = self.controller.save_sms_number_filter_selection(ini_path, self.sms_filter_items)
             self.status_var.set(f"Numéros SMS enregistrés : {kept} numéro(s) conservé(s).")
 
     def _on_sms_view_changed(self) -> None:
+        """Fonction _on_sms_view_changed."""
         self.sms_page_index = 0
         self._render_sms_filter_tree()
 
     def _change_sms_page(self, delta: int) -> None:
+        """Fonction _change_sms_page."""
         self.sms_page_index = max(0, getattr(self, "sms_page_index", 0) + delta)
         self._render_sms_filter_tree()
 
     def _on_sms_search_typed(self, _event: object = None) -> None:
+        """Fonction _on_sms_search_typed."""
         if hasattr(self, "ent_sms_search"):
             self.sms_filter_search_var.set(self.ent_sms_search.get())  # type: ignore[attr-defined]
         self.sms_page_index = 0
         self._render_sms_filter_tree()
 
     def _sort_sms_by_column(self, col_id: str) -> None:
+        """Fonction _sort_sms_by_column."""
         if self.sms_sort_col == col_id:
             self.sms_sort_reverse = not self.sms_sort_reverse
         else:
@@ -257,6 +282,7 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
         self._render_sms_filter_tree()
 
     def _sms_sort_key(self, item: Dict[str, Any]) -> Tuple[Any, ...]:
+        """Fonction _sms_sort_key."""
         phone_low: str = str(item.get("phone") or "").lower()
         name_low: str = str(item.get("display_name") or "").lower()
         cnt: int = int(item.get("count", 0))
@@ -271,11 +297,13 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
 
     @staticmethod
     def _is_short_sms_item(item: Dict[str, Any]) -> bool:
+        """Fonction _is_short_sms_item."""
         from doc_anonymizer.sms_filter_manager import SmsFilterManager
 
         return bool(item["is_short"]) if "is_short" in item else SmsFilterManager.is_short_number(str(item.get("phone") or ""))
 
     def _render_sms_filter_tree(self) -> None:
+        """Fonction _render_sms_filter_tree."""
         for iid in self.sms_filter_tree.get_children():  # type: ignore[attr-defined]
             self.sms_filter_tree.delete(iid)  # type: ignore[attr-defined]
         self.sms_filter_tree.tag_configure("kept", background="#ecfdf5", foreground="#065f46")  # type: ignore[attr-defined]
@@ -313,6 +341,7 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
             self.tabs_sms_view.set_option_labels({"Tous": f"Tous ({len(self.sms_filter_items)})", "Gardés": f"Gardés ({kept_total})", "Mis de côté": f"Mis de côté ({ignored_total})", "Numéros courts": f"Numéros courts ({short_total})"})  # type: ignore[attr-defined]
 
     def _toggle_sms_row_by_id(self, row_id: str) -> None:
+        """Fonction _toggle_sms_row_by_id."""
         if row_id and row_id.isdigit() and 0 <= int(row_id) < len(self.sms_filter_items):
             idx: int = int(row_id)
             self.sms_filter_items[idx]["selected"] = not bool(self.sms_filter_items[idx].get("selected"))
@@ -321,11 +350,13 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
             self._schedule_debounced_save("_sms_save_after_id", self._persist_sms_filter_now)
 
     def _toggle_selected_sms_filter(self, _event: object = None) -> None:
+        """Fonction _toggle_selected_sms_filter."""
         sel = self.sms_filter_tree.selection()  # type: ignore[attr-defined]
         if sel:
             self._toggle_sms_row_by_id(next(iter(sel)))
 
     def _deselect_short_sms_numbers(self) -> None:
+        """Fonction _deselect_short_sms_numbers."""
         changed: int = sum(1 for it in self.sms_filter_items if self._is_short_sms_item(it) and it.get("selected"))
         for item in self.sms_filter_items:
             if self._is_short_sms_item(item) and item.get("selected"):
@@ -336,6 +367,7 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
         self.status_var.set(f"{changed} numéro(s) court(s) désélectionné(s).")
 
     def _set_all_sms_numbers_selected(self, selected: bool, exclusive: bool = False) -> None:
+        """Fonction _set_all_sms_numbers_selected."""
         query: str = self.sms_filter_search_var.get().strip().lower()  # type: ignore[attr-defined]
         view_mode: str = self.sms_filter_view_var.get() if hasattr(self, "sms_filter_view_var") else "Tous"
         min_msgs: int = self._get_sms_min_messages()
@@ -350,5 +382,6 @@ class GuiTablesMixin(GuiChatTableMixin, GuiDuplicateTableMixin):
         self._persist_sms_filter_now()
 
     def _save_sms_filter_and_continue(self) -> None:
+        """Fonction _save_sms_filter_and_continue."""
         self._persist_sms_filter_now()
         self._show_page("chats")  # type: ignore[attr-defined]

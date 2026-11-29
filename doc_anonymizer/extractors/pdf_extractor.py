@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install pymupdf pdfplumber
 
+"""Module pdf_extractor.py."""
 from typing import Any, List
 import pymupdf
 

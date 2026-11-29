@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module config_manager.py."""
 import configparser
 import os
 import re
@@ -200,6 +203,7 @@ class PipelineConfig:
         self.load_external_lists()
 
     def load_external_lists(self) -> None:
+        """Fonction load_external_lists."""
         self.known_first_names = self._load_word_set(self.first_names_file)
         self.masked_locations = self._load_locations_set()
         self.surname_collisions = self._load_word_set(self.surname_collisions_file)
@@ -207,12 +211,14 @@ class PipelineConfig:
         self.domain_aliases = self._load_domain_aliases()
 
     def _resolve_path(self, section: str, key: str, default: str) -> str:
+        """Fonction _resolve_path."""
         raw_val: str = self._parser.get(section, key, fallback=default).strip()
         if os.path.isabs(raw_val):
             return os.path.normpath(raw_val)
         return os.path.normpath(os.path.join(self.base_dir, raw_val))
 
     def _load_or_create_salt(self) -> str:
+        """Fonction _load_or_create_salt."""
         ini_salt: str = self._parser.get("anonymization", "secret_salt", fallback="").strip()
         if ini_salt and ini_salt != "REMPLACER_PAR_UNE_CHAINE_ALEATOIRE_UNIQUE":
             return ini_salt
@@ -229,6 +235,7 @@ class PipelineConfig:
 
     @staticmethod
     def _load_word_set(file_path: str) -> Set[str]:
+        """Fonction _load_word_set."""
         words: Set[str] = set()
         if not file_path or not os.path.exists(file_path):
             return words
@@ -243,6 +250,7 @@ class PipelineConfig:
         return words
 
     def _load_locations_set(self) -> Set[str]:
+        """Fonction _load_locations_set."""
         locs: Set[str] = self._load_word_set(self.locations_file)
         extra: str = self._parser.get("anonymizer", "extra_locations", fallback="")
         for item in extra.split(","):
@@ -252,6 +260,7 @@ class PipelineConfig:
         return locs
 
     def _load_domain_aliases(self) -> Dict[str, str]:
+        """Fonction _load_domain_aliases."""
         aliases: Dict[str, str] = {}
         if self._parser.has_section("domain_aliases"):
             for k, v in self._parser.items("domain_aliases"):
@@ -263,6 +272,7 @@ class PipelineConfig:
 
     @staticmethod
     def _compile_custom_dates_pattern(dates_list: List[str]) -> Optional[Pattern[str]]:
+        """Fonction _compile_custom_dates_pattern."""
         patterns: List[str] = []
         for raw_d in dates_list:
             m_fr = re.fullmatch(r"(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})", raw_d)

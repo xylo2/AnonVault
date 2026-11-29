@@ -42,12 +42,16 @@ HEAVY_MODULES: Tuple[str, ...] = (
 
 def _extract_test_id(label: str) -> str:
     """Extrait 'pkg.mod.Class.method' depuis 'method (pkg.mod.Class)'."""
-    match = re.match(r"^([^\s(]+)\s*\(([^)]+)\)", label.strip())
-    return (
+    clean: str = label.strip()
+    if " (timeout" in clean:
+        clean = clean.split(" (timeout", 1)[0].strip()
+    match = re.match(r"^([^\s(]+)\s*\(([^)]+)\)", clean)
+    cand: str = (
         f"{match.group(2).strip()}.{match.group(1).strip()}"
         if match
-        else label.strip()
+        else clean
     )
+    return cand if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", cand) else ""
 
 
 def _parse_failed(raw_cli: str) -> List[str]:
@@ -61,17 +65,19 @@ def _parse_failed(raw_cli: str) -> List[str]:
         try:
             data = json.loads(raw)
             if isinstance(data, list):
-                return [_extract_test_id(str(x)) for x in data if str(x).strip()]
+                return [t for x in data if (t := _extract_test_id(str(x)))]
         except json.JSONDecodeError:
             pass
-    return [_extract_test_id(p) for p in raw.split("|") if p.strip()]
+    return [t for p in raw.split("|") if (t := _extract_test_id(p))]
 def _build_cov(data_file: Optional[str] = None) -> Optional[Any]:
-    """Construit l'instance coverage.Coverage pour les dossiers locaux."""
+    """Construit l'instance coverage.Coverage en lisant pyproject.toml."""
     try:
         import coverage  # type: ignore[import-not-found]
     except ImportError:
         return None
+    cfg_p: str = os.path.join(ROOT_DIR, "pyproject.toml")
     kw: dict[str, Any] = {
+        "config_file": cfg_p if os.path.isfile(cfg_p) else False,
         "source": [
             os.path.join(ROOT_DIR, d)
             for d in ("common", "doc_anonymizer", "tools")
@@ -216,7 +222,7 @@ def _check_code_rules() -> int:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    """Exécute les vérifications de règles et les tests en parallèle."""
+    """Exécute les vérifications de règles, tests parallèles et seuil de couverture."""
     warnings.simplefilter("default")
     _auto_fix_urls_and_svg()
     if _check_code_rules() != 0:
@@ -229,6 +235,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--failed-tests", default="")
     p.add_argument("--report-file", default="")
     p.add_argument("--coverage-file", default="")
+    p.add_argument("--min-coverage", type=float, default=85.0)
     args, _ = p.parse_known_args(argv)
     t0: float = time.perf_counter()
     failed: List[str] = _parse_failed(args.failed_tests)
@@ -246,7 +253,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     cov_files: List[str] = []
     done_i: int = 0
     with tempfile.TemporaryDirectory(prefix="cov_clip_") as cov_dir:
-        use_cov: Optional[str] = cov_dir if (args.coverage_file and not failed) else None
+        full_run: bool = not failed and not args.module
+        need_cov: bool = bool(args.coverage_file or (full_run and args.min_coverage > 0.0))
+        use_cov: Optional[str] = cov_dir if need_cov else None
         pool = ProcessPoolExecutor(max_workers=workers)
         try:
             fut_to_tgt = {pool.submit(_run_target_worker, tgt, use_cov): tgt for tgt in targets}
@@ -294,15 +303,20 @@ def main(argv: Optional[List[str]] = None) -> int:
             os.makedirs(os.path.dirname(os.path.abspath(args.report_file)), exist_ok=True)
             with open(args.report_file, "w", encoding="utf-8") as f_rep:
                 f_rep.write(rep + "\n")
-        if args.coverage_file and not err and cov_files:
+        if need_cov and not err and cov_files:
             final_cov = _build_cov(data_file=os.path.join(cov_dir, ".cov_final"))
             if final_cov is not None:
                 final_cov.combine(data_paths=cov_files)
                 buf = io.StringIO()
                 pct: float = final_cov.report(file=buf, skip_empty=True)
-                os.makedirs(os.path.dirname(os.path.abspath(args.coverage_file)), exist_ok=True)
-                with open(args.coverage_file, "w", encoding="utf-8") as f_cov:
-                    f_cov.write(f"COUVERTURE GLOBALE : {pct:.1f}% ({total} tests unitaires)\n")
+                print(f"COUVERTURE GLOBALE : {pct:.1f}% (seuil : {args.min_coverage:.1f}%)", flush=True)
+                if args.coverage_file:
+                    os.makedirs(os.path.dirname(os.path.abspath(args.coverage_file)), exist_ok=True)
+                    with open(args.coverage_file, "w", encoding="utf-8") as f_cov:
+                        f_cov.write(f"COUVERTURE GLOBALE : {pct:.1f}% ({total} tests unitaires)\n")
+                if full_run and args.min_coverage > 0.0 and pct < args.min_coverage:
+                    print(f"[ERREUR COUVERTURE] {pct:.1f}% < {args.min_coverage:.1f}% requis.", flush=True)
+                    err = True
     sys.stdout.flush()
     sys.stderr.flush()
     if argv is None:

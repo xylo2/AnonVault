@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module workspace_settings_dialog.py."""
 import configparser
 import os
 import tkinter as tk
@@ -21,6 +24,7 @@ class WorkspaceSettingsManager:
 
     @staticmethod
     def load_settings(ini_path: str) -> Dict[str, Any]:
+        """Fonction load_settings."""
         cfg = configparser.ConfigParser()
         if ini_path and os.path.isfile(ini_path):
             cfg.read(ini_path, encoding="utf-8")
@@ -40,6 +44,7 @@ class WorkspaceSettingsManager:
 
     @staticmethod
     def save_settings(ini_path: str, values: Dict[str, Any]) -> None:
+        """Fonction save_settings."""
         cfg = configparser.ConfigParser()
         if ini_path and os.path.isfile(ini_path):
             cfg.read(ini_path, encoding="utf-8")
@@ -69,6 +74,7 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         ini_path: str,
         on_saved: Optional[Callable[[], None]] = None,
     ) -> None:
+        """Fonction __init__."""
         super().__init__(parent)
         self.ini_path: str = ini_path
         self.on_saved = on_saved
@@ -130,6 +136,7 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         make_styled_button(footer, text="Enregistrer les paramètres", command=self._save, variant="primary").pack(side="right", padx=(0, 8))
 
     def _save(self) -> None:
+        """Fonction _save."""
         WorkspaceSettingsManager.save_settings(self.ini_path, {
             "masked_birth_dates": self.birth_dates_var.get(),
             "extra_locations": self.extra_locs_var.get(),

@@ -45,15 +45,15 @@ jobs:
               pathlib.Path("req_ci.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
               subprocess.check_call([sys.executable, "-m", "pip", "install", "-r", "req_ci.txt"])
 
-      - name: Lancer les tests (Linux)
+      - name: Lancer les tests et vérifier la couverture (>= 85 %) (Linux)
         if: runner.os == 'Linux'
         run: |
           if command -v xvfb-run >/dev/null 2>&1; then
-            xvfb-run -a python tools/run_tests_clip.py --report-file ci_report.txt
+            xvfb-run -a python tools/run_tests_clip.py --report-file ci_report.txt --coverage-file ci_coverage.txt --min-coverage 85
           else
-            python tools/run_tests_clip.py --report-file ci_report.txt
+            python tools/run_tests_clip.py --report-file ci_report.txt --coverage-file ci_coverage.txt --min-coverage 85
           fi
 
-      - name: Lancer les tests (Windows)
+      - name: Lancer les tests et vérifier la couverture (>= 85 %) (Windows)
         if: runner.os == 'Windows'
-        run: python tools/run_tests_clip.py --report-file ci_report.txt
+        run: python tools/run_tests_clip.py --report-file ci_report.txt --coverage-file ci_coverage.txt --min-coverage 85

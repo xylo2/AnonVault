@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module batch_writer.py."""
 import os
 from typing import List
 from doc_anonymizer.audit_state_manager import AuditAndStateManager
@@ -17,6 +20,7 @@ class AnonymizedBatchWriter:
         audit: AuditAndStateManager,
         source_mapper: SourceMappingManager,
     ) -> None:
+        """Fonction __init__."""
         self.config: PipelineConfig = config
         self.audit: AuditAndStateManager = audit
         self.source_mapper: SourceMappingManager = source_mapper

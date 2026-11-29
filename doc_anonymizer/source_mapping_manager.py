@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module source_mapping_manager.py."""
 import json
 import os
 import re
@@ -26,6 +29,7 @@ class SourceMappingManager:
     def __init__(
         self, config: PipelineConfig, mapping_file: Optional[str] = None
     ) -> None:
+        """Fonction __init__."""
         self.config: PipelineConfig = config
         default_path: str = os.path.join(
             os.path.dirname(self.config.audit_report_file),
@@ -38,6 +42,7 @@ class SourceMappingManager:
         self._index_original_sources()
 
     def _register_indexed_file(self, full_p: str) -> None:
+        """Fonction _register_indexed_file."""
         fname: str = os.path.basename(full_p)
         low_fn: str = fname.lower()
         stem_low: str = next(iter(os.path.splitext(low_fn)), "")

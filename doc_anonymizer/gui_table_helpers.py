@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module gui_table_helpers.py."""
 import time
 from tkinter import ttk
 from typing import Any, Callable, Dict, List, Tuple
@@ -52,13 +55,16 @@ class TreeviewTableHelper:
         state: Dict[str, Any] = {"last_scroll": 0.0, "press_xy": None, "dragged": False}
 
         def _on_scroll(_event: Any = None) -> None:
+            """Fonction _on_scroll."""
             state["last_scroll"] = time.monotonic()
 
         def _on_press(event: Any) -> None:
+            """Fonction _on_press."""
             state["press_xy"] = (event.x, event.y)
             state["dragged"] = False
 
         def _on_motion(event: Any) -> None:
+            """Fonction _on_motion."""
             px_py = state.get("press_xy")
             if px_py is not None:
                 px, py = px_py
@@ -66,6 +72,7 @@ class TreeviewTableHelper:
                     state["dragged"] = True
 
         def _on_release(event: Any) -> None:
+            """Fonction _on_release."""
             if tree.identify_region(event.x, event.y) == "heading":
                 return
             if state.get("dragged"):

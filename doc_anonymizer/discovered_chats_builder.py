@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module discovered_chats_builder.py."""
 import os
 import re
 from typing import Dict, List, Set, Tuple

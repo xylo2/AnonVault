@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
+"""Module gui_ingest_mixin.py."""
 import ctypes
 import os
 import subprocess
@@ -54,6 +55,7 @@ class GuiIngestMixin:
             old_proc = set_win_long(ctypes.c_void_p(hwnd), -4, None)
             set_win_long(ctypes.c_void_p(hwnd), -4, old_proc)
             def _wnd_proc(h: Any, msg: int, w_param: Any, l_param: Any) -> int:
+                """Fonction _wnd_proc."""
                 if msg == 0x0233 and w_param:
                     count: int = shell32.DragQueryFileW(
                         w_param, 0xFFFFFFFF, None, 0
@@ -78,6 +80,7 @@ class GuiIngestMixin:
         except Exception:
             pass
     def _on_tkdnd_drop(self, event: Any) -> None:
+        """Fonction _on_tkdnd_drop."""
         raw: str = str(getattr(event, "data", "") or "").strip()
         if raw:
             paths = list(self.tk.splitlist(raw))  # type: ignore[attr-defined]
@@ -85,11 +88,13 @@ class GuiIngestMixin:
                 self._ingest_selected_paths(paths)
 
     def _handle_dropped_paths(self, dropped: List[str]) -> None:
+        """Fonction _handle_dropped_paths."""
         if dropped:
             self._ingest_selected_paths(dropped)
 
     @staticmethod
     def _open_path_in_os(target_path: str) -> None:
+        """Fonction _open_path_in_os."""
         if not target_path or not os.path.exists(target_path):
             return
         if os.name == "nt":
@@ -98,6 +103,7 @@ class GuiIngestMixin:
             subprocess.Popen(["xdg-open", target_path])
 
     def _open_workspace_folder(self, key: str) -> None:
+        """Fonction _open_workspace_folder."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path or not os.path.isfile(ini_path):
             messagebox.showwarning(
@@ -109,6 +115,7 @@ class GuiIngestMixin:
         self._open_path_in_os(folder)
 
     def _get_selected_linked_index(self) -> Optional[int]:
+        """Fonction _get_selected_linked_index."""
         if not hasattr(self, "links_tree"):
             return None
         sel = self.links_tree.selection()  # type: ignore[attr-defined]
@@ -118,6 +125,7 @@ class GuiIngestMixin:
         return int(iid) if iid.isdigit() else None
 
     def _open_selected_linked_source(self) -> None:
+        """Fonction _open_selected_linked_source."""
         ini_path: str = self.current_ini_var.get()
         idx: Optional[int] = self._get_selected_linked_index()
         if not ini_path or idx is None:
@@ -133,6 +141,7 @@ class GuiIngestMixin:
             self._open_path_in_os(folder_to_open)
 
     def _set_docs_busy(self, active: bool, message: str = "") -> None:
+        """Fonction _set_docs_busy."""
         if not hasattr(self, "docs_busy_frame"):
             return
         if active:
@@ -147,6 +156,7 @@ class GuiIngestMixin:
     def _run_docs_task(
         self, message: str, worker_fn: Any, on_done_fn: Any
     ) -> None:
+        """Fonction _run_docs_task."""
         if getattr(self, "_sync_docs_tasks", False):
             res = worker_fn()
             on_done_fn(res)
@@ -154,9 +164,11 @@ class GuiIngestMixin:
         self._set_docs_busy(True, message)
 
         def _bg() -> None:
+            """Fonction _bg."""
             res = worker_fn()
             if not getattr(self, "_closing", False) and hasattr(self, "after"):
                 def _ui() -> None:
+                    """Fonction _ui."""
                     self._set_docs_busy(False)
                     on_done_fn(res)
 
@@ -228,6 +240,7 @@ class GuiIngestMixin:
         self._prewarm_dirty = False
 
         def _bg_prewarm() -> None:
+            """Fonction _bg_prewarm."""
             while not getattr(self, "_closing", False):
                 self._prewarm_dirty = False
                 cur_ini: str = getattr(self, "_prewarm_target_ini", "")
@@ -269,11 +282,13 @@ class GuiIngestMixin:
             )
 
         def _work() -> Any:
+            """Fonction _work."""
             return self.controller.register_or_copy_sources(
                 ini_path, chosen, copy_external=copy_ext
             )
 
         def _done(res: Any) -> None:
+            """Fonction _done."""
             added_links, copied_local = res
             self._prewarm_cache_result = None
             self._refresh_workspace_counters()  # type: ignore[attr-defined]

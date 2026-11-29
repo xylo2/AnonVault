@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module sms_filter_manager.py."""
 import json
 import os
 import re
@@ -14,6 +17,7 @@ class SmsFilterManager:
     """Gère la détection des sauvegardes SMS (.xml), le cache et le filtrage des numéros."""
 
     def __init__(self, paths: Dict[str, str], importer: ContactCatalogImporter) -> None:
+        """Fonction __init__."""
         self.paths: Dict[str, str] = paths
         self.importer: ContactCatalogImporter = importer
 
@@ -52,6 +56,7 @@ class SmsFilterManager:
             return False
 
     def known_phone_names_map(self) -> Dict[str, str]:
+        """Fonction known_phone_names_map."""
         known: Dict[str, str] = {}
         for item in self.importer.load_filter_items():
             label: str = str(item.get("display_name") or item.get("alias") or "").strip()
@@ -62,6 +67,7 @@ class SmsFilterManager:
         return known
 
     def list_export_files(self) -> List[str]:
+        """Fonction list_export_files."""
         src_dir: str = self.paths["sources_dir"]
         ws_root: str = self.paths.get("workspace_root") or os.path.dirname(src_dir)
         ignored_dups: Set[str] = DuplicateFilesManager(self.paths).load_ignored_paths()
@@ -87,6 +93,7 @@ class SmsFilterManager:
                 found.append(full_p)
         return found
     def import_export_file(self, source_xml_path: str, move: bool = False) -> str:
+        """Fonction import_export_file."""
         dest_dir: str = os.path.join(self.paths["sources_dir"], "sms_exports")
         os.makedirs(dest_dir, exist_ok=True)
         if os.path.abspath(os.path.dirname(source_xml_path)) == os.path.abspath(dest_dir):
@@ -102,10 +109,12 @@ class SmsFilterManager:
 
     @staticmethod
     def _stat_sort_key(pair: Tuple[str, Dict[str, Any]]) -> Tuple[int, str]:
+        """Fonction _stat_sort_key."""
         phone_key, info_dict = pair
         return (-int(info_dict.get("count", 0)), phone_key)
 
     def _get_cache_file_path(self) -> str:
+        """Fonction _get_cache_file_path."""
         ws_root: str = self.paths.get("workspace_root") or os.path.dirname(self.paths["contacts_dir"])
         return os.path.join(ws_root, "audits", ".sms_numbers_cache.json")
 
@@ -159,6 +168,7 @@ class SmsFilterManager:
         return stats
 
     def load_number_filter_items(self) -> List[Dict[str, Any]]:
+        """Fonction load_number_filter_items."""
         wl_file: str = os.path.join(self.paths["contacts_dir"], "whitelist_contacts.json")
         existing_wl: Set[str] = set()
         if os.path.isfile(wl_file):
@@ -189,6 +199,7 @@ class SmsFilterManager:
         return items
 
     def save_number_filter_selection(self, items: List[Dict[str, Any]]) -> int:
+        """Fonction save_number_filter_selection."""
         os.makedirs(self.paths["contacts_dir"], exist_ok=True)
         wl_file: str = os.path.join(self.paths["contacts_dir"], "whitelist_contacts.json")
         current_entries: List[str] = []

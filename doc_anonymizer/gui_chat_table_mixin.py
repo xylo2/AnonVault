@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module gui_chat_table_mixin.py."""
 import os
 import re
 import tkinter as tk
@@ -12,6 +15,7 @@ class GuiChatTableMixin:
     status_var: tk.StringVar
 
     def _refresh_chat_filter_list(self) -> None:
+        """Fonction _refresh_chat_filter_list."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
@@ -29,6 +33,7 @@ class GuiChatTableMixin:
         self._render_chat_filter_tree()
 
     def _persist_chat_filter_now(self) -> None:
+        """Fonction _persist_chat_filter_now."""
         ini_path: str = self.current_ini_var.get()
         if ini_path and hasattr(self, "chat_filter_items"):
             kept: int = (
@@ -41,6 +46,7 @@ class GuiChatTableMixin:
             )
 
     def _get_chat_min_messages(self) -> int:
+        """Fonction _get_chat_min_messages."""
         raw: str = (
             self.chat_min_msg_var.get()  # type: ignore[attr-defined]
             if hasattr(self, "chat_min_msg_var")
@@ -50,22 +56,26 @@ class GuiChatTableMixin:
         return int(m.group(1)) if m else 0
 
     def _on_chat_view_changed(self) -> None:
+        """Fonction _on_chat_view_changed."""
         self.chat_page_index = 0
         self._render_chat_filter_tree()
 
     def _change_chat_page(self, delta: int) -> None:
+        """Fonction _change_chat_page."""
         self.chat_page_index = max(
             0, getattr(self, "chat_page_index", 0) + delta
         )
         self._render_chat_filter_tree()
 
     def _on_chat_search_typed(self, _event: object = None) -> None:
+        """Fonction _on_chat_search_typed."""
         if hasattr(self, "ent_chat_search"):
             self.chat_filter_search_var.set(self.ent_chat_search.get())  # type: ignore[attr-defined]
         self.chat_page_index = 0
         self._render_chat_filter_tree()
 
     def _sort_chats_by_column(self, col_id: str) -> None:
+        """Fonction _sort_chats_by_column."""
         if getattr(self, "chat_sort_col", "count") == col_id:
             self.chat_sort_reverse = not getattr(
                 self, "chat_sort_reverse", True
@@ -76,6 +86,7 @@ class GuiChatTableMixin:
         self.chat_page_index = 0
         self._render_chat_filter_tree()
     def _chat_sort_key(self, item: Dict[str, Any]) -> Tuple[Any, ...]:
+        """Fonction _chat_sort_key."""
         plat_low: str = str(item.get("platform") or "").lower()
         conv_low: str = str(item.get("conversation") or "").lower()
         part_raw: str = str(item.get("participants_display") or ", ".join(item.get("participants", [])))
@@ -93,6 +104,7 @@ class GuiChatTableMixin:
         return (cnt, conv_low)
 
     def _render_chat_filter_tree(self) -> None:
+        """Fonction _render_chat_filter_tree."""
         if not hasattr(self, "chat_filter_tree"):
             return
         for iid in self.chat_filter_tree.get_children():  # type: ignore[attr-defined]
@@ -138,6 +150,7 @@ class GuiChatTableMixin:
             self.tabs_chat_view.set_option_labels({"Tous": f"Tous ({len(items_all)})", "Gardées": f"Gardées ({kept_total})", "Mises de côté": f"Mises de côté ({ignored_total})"})  # type: ignore[attr-defined]
 
     def _toggle_chat_row_by_id(self, row_id: str) -> None:
+        """Fonction _toggle_chat_row_by_id."""
         items_list: List[Dict[str, Any]] = getattr(self, "chat_filter_items", [])
         if row_id and row_id.isdigit() and 0 <= int(row_id) < len(items_list):
             idx: int = int(row_id)
@@ -147,11 +160,13 @@ class GuiChatTableMixin:
             self._schedule_debounced_save("_chat_save_after_id", self._persist_chat_filter_now)  # type: ignore[attr-defined]
 
     def _toggle_selected_chat_filter(self, _event: object = None) -> None:
+        """Fonction _toggle_selected_chat_filter."""
         sel = self.chat_filter_tree.selection()  # type: ignore[attr-defined]
         if sel:
             self._toggle_chat_row_by_id(next(iter(sel)))
 
     def _set_all_chats_selected(self, selected: bool, exclusive: bool = False) -> None:
+        """Fonction _set_all_chats_selected."""
         query: str = self.chat_filter_search_var.get().strip().lower() if hasattr(self, "chat_filter_search_var") else ""  # type: ignore[attr-defined]
         min_msgs: int = self._get_chat_min_messages()
         for item in getattr(self, "chat_filter_items", []):
@@ -167,5 +182,6 @@ class GuiChatTableMixin:
         self._persist_chat_filter_now()
 
     def _save_chat_filter_and_continue(self) -> None:
+        """Fonction _save_chat_filter_and_continue."""
         self._persist_chat_filter_now()
         self._show_page("mode")  # type: ignore[attr-defined]

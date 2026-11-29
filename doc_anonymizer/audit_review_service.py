@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module audit_review_service.py."""
 import json
 import os
 import re
@@ -14,6 +17,7 @@ class AuditReviewService:
 
     @staticmethod
     def load_dashboard_stats(paths: Dict[str, str]) -> Dict[str, Any]:
+        """Fonction load_dashboard_stats."""
         state_file: str = os.path.join(paths["results_dir"], ".anonymization_state.json")
         if os.path.isfile(state_file):
             try:
@@ -27,6 +31,7 @@ class AuditReviewService:
 
     @staticmethod
     def load_audit_candidates(paths: Dict[str, str]) -> List[Tuple[str, str]]:
+        """Fonction load_audit_candidates."""
         copy_file: str = paths["audit_copy_file"]
         if not os.path.isfile(copy_file):
             return []
@@ -46,6 +51,7 @@ class AuditReviewService:
 
     @staticmethod
     def load_audit_occurrences(paths: Dict[str, str], candidate: str) -> List[Dict[str, str]]:
+        """Fonction load_audit_occurrences."""
         trans_dir: str = paths["transcriptions_dir"]
         results_dir: str = paths["results_dir"]
         if not candidate or not os.path.isdir(trans_dir):
@@ -89,6 +95,7 @@ class AuditReviewService:
         return occurrences
     @staticmethod
     def remove_candidate_from_audit_files(paths: Dict[str, str], candidate: str) -> None:
+        """Fonction remove_candidate_from_audit_files."""
         target_low: str = candidate.strip().lower()
         for key in ("audit_copy_file", "audit_report_file"):
             fpath: str = paths.get(key, "")
@@ -112,6 +119,7 @@ class AuditReviewService:
 
     @classmethod
     def approve_audit_mask(cls, paths: Dict[str, str], candidate: str, alias: str) -> None:
+        """Fonction approve_audit_mask."""
         clean_cand: str = candidate.strip()
         if not clean_cand:
             return
@@ -125,6 +133,7 @@ class AuditReviewService:
 
     @classmethod
     def exclude_audit_false_positive(cls, paths: Dict[str, str], candidate: str) -> None:
+        """Fonction exclude_audit_false_positive."""
         clean_cand: str = candidate.strip()
         if not clean_cand:
             return
@@ -137,6 +146,7 @@ class AuditReviewService:
 
     @staticmethod
     def resolve_ai_selected_extracted_files(paths: Dict[str, str], raw_ai_text: str) -> Set[str]:
+        """Fonction resolve_ai_selected_extracted_files."""
         ws_root: str = paths["workspace_root"]
         trans_dir: str = paths["transcriptions_dir"]
         mapping_lookup: Dict[str, str] = {}

@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
+"""Module gui_pages_secondary.py."""
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict
@@ -25,6 +28,7 @@ class GuiSecondaryPagesMixin(GuiDeanonPageMixin):
     controller: Any
 
     def _build_page_duplicates(self) -> None:
+        """Fonction _build_page_duplicates."""
         from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 
         parent = self.pages["duplicates"]
@@ -116,6 +120,7 @@ class GuiSecondaryPagesMixin(GuiDeanonPageMixin):
         ).pack(side="right")
 
     def _go_back_from_setup(self) -> None:
+        """Fonction _go_back_from_setup."""
         ini_path: str = getattr(self, "current_ini_var", tk.StringVar()).get()
         dups = self.controller.load_duplicate_file_items(ini_path) if ini_path else []
         if dups:
@@ -124,6 +129,7 @@ class GuiSecondaryPagesMixin(GuiDeanonPageMixin):
         else:
             self._show_page("documents")  # type: ignore[attr-defined]
     def _build_page_mode(self) -> None:
+        """Fonction _build_page_mode."""
         use_ctk = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         parent = self.pages["mode"]
         grid = tk.Frame(parent, bg=UI_COLORS["bg"])
@@ -221,6 +227,7 @@ class GuiSecondaryPagesMixin(GuiDeanonPageMixin):
             command=lambda: self._show_page("chats"), variant="secondary",  # type: ignore[attr-defined]
         ).pack(side="left")
     def _build_page_run(self) -> None:
+        """Fonction _build_page_run."""
         parent = self.pages["run"]
         card = make_card(
             parent,
@@ -301,6 +308,7 @@ class GuiSecondaryPagesMixin(GuiDeanonPageMixin):
         self.btn_after_run_next.pack(side="right")
 
     def _build_page_audit(self) -> None:
+        """Fonction _build_page_audit."""
         parent = self.pages["audit"]
         top = make_card(
             parent,
@@ -371,6 +379,7 @@ class GuiSecondaryPagesMixin(GuiDeanonPageMixin):
         make_styled_button(nav_row, text="Appliquer et passer à l'étape finale ->", command=self._apply_audit_and_go_export, variant="success").pack(side="right")  # type: ignore[attr-defined]
 
     def _build_page_export(self) -> None:
+        """Fonction _build_page_export."""
         parent = self.pages["export"]
         self.frame_export_ia = tk.Frame(parent, bg=UI_COLORS["bg"])
         card_ia = make_card(

@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module gui_tree_columns.py."""
 import json
 import os
 import tkinter as tk
@@ -17,6 +20,7 @@ class TreeviewColumnLayoutManager:
     def __init__(
         self, tree: ttk.Treeview, table_id: str, prefs_path: str
     ) -> None:
+        """Fonction __init__."""
         self.tree: ttk.Treeview = tree
         self.table_id: str = table_id
         self.prefs_path: str = prefs_path
@@ -33,6 +37,7 @@ class TreeviewColumnLayoutManager:
         self._dragging: bool = False
 
     def _read_prefs(self) -> Dict[str, Any]:
+        """Fonction _read_prefs."""
         if not self.prefs_path or not os.path.isfile(self.prefs_path):
             return {}
         try:
@@ -43,6 +48,7 @@ class TreeviewColumnLayoutManager:
             return {}
 
     def _write_prefs(self, payload: Dict[str, Any]) -> None:
+        """Fonction _write_prefs."""
         if not self.prefs_path:
             return
         try:
@@ -54,6 +60,7 @@ class TreeviewColumnLayoutManager:
         except OSError:
             pass
     def get_visible_columns(self) -> List[str]:
+        """Fonction get_visible_columns."""
         raw = self.tree.cget("displaycolumns")
         if not raw or tuple(raw) == ("#all",):
             return list(self.all_columns)
@@ -71,6 +78,7 @@ class TreeviewColumnLayoutManager:
             )
 
     def save_layout(self) -> None:
+        """Fonction save_layout."""
         self._sync_column_stretch()
         visible: List[str] = self.get_visible_columns()
         widths: Dict[str, int] = {
@@ -88,6 +96,7 @@ class TreeviewColumnLayoutManager:
             self._write_prefs(prefs)
 
     def apply_saved_layout(self) -> None:
+        """Fonction apply_saved_layout."""
         prefs: Dict[str, Any] = self._read_prefs()
         layouts = prefs.get("tree_layouts")
         entry = layouts.get(self.table_id) if isinstance(layouts, dict) else None
@@ -116,6 +125,7 @@ class TreeviewColumnLayoutManager:
                         )
         self._sync_column_stretch()
     def auto_fit_column(self, col_id: str) -> int:
+        """Fonction auto_fit_column."""
         if col_id not in self.all_columns:
             return 0
         col_idx: int = self.all_columns.index(col_id)
@@ -139,6 +149,7 @@ class TreeviewColumnLayoutManager:
         return fitted_w
 
     def toggle_column_visibility(self, col_id: str) -> None:
+        """Fonction toggle_column_visibility."""
         visible: List[str] = self.get_visible_columns()
         if col_id in visible:
             if len(visible) <= 1:
@@ -160,6 +171,7 @@ class TreeviewColumnLayoutManager:
         self.save_layout()
 
     def move_column_to_x(self, col_id: str, target_x: int) -> None:
+        """Fonction move_column_to_x."""
         visible: List[str] = self.get_visible_columns()
         if col_id not in visible or len(visible) < 2:
             return
@@ -177,6 +189,7 @@ class TreeviewColumnLayoutManager:
             self.tree["displaycolumns"] = tuple(reordered)
             self.save_layout()
     def reset_to_default(self) -> None:
+        """Fonction reset_to_default."""
         self._locked_widths.clear()
         self.tree["displaycolumns"] = tuple(self.all_columns)
         for cid, (_, def_w, _) in self.default_meta.items():
@@ -189,6 +202,7 @@ class TreeviewColumnLayoutManager:
             self._write_prefs(prefs)
 
     def _col_at_x(self, x_pos: int) -> Optional[str]:
+        """Fonction _col_at_x."""
         ident: str = self.tree.identify_column(x_pos)
         if not ident.startswith("#") or not ident[1:].isdigit():
             return None
@@ -197,6 +211,7 @@ class TreeviewColumnLayoutManager:
         return visible[vis_idx] if 0 <= vis_idx < len(visible) else None
 
     def open_columns_menu(self, x_root: int, y_root: int) -> None:
+        """Fonction open_columns_menu."""
         menu = tk.Menu(self.tree, tearoff=0)
         visible: List[str] = self.get_visible_columns()
         for cid in self.all_columns:
@@ -219,17 +234,21 @@ class TreeviewColumnLayoutManager:
         menu.tk_popup(x_root, y_root)
 
     def bind_events(self) -> None:
+        """Fonction bind_events."""
         def _on_press(ev: Any) -> None:
+            """Fonction _on_press."""
             if self.tree.identify_region(ev.x, ev.y) == "heading":
                 self._drag_col = self._col_at_x(ev.x)
                 self._drag_start_x = int(ev.x)
                 self._dragging = False
 
         def _on_motion(ev: Any) -> None:
+            """Fonction _on_motion."""
             if self._drag_col and abs(int(ev.x) - self._drag_start_x) >= 10:
                 self._dragging = True
                 self.tree.configure(cursor="sb_h_double_arrow")
         def _on_release(ev: Any) -> str | None:
+            """Fonction _on_release."""
             self.tree.configure(cursor="")
             if self._drag_col and self._dragging:
                 moved: str = self._drag_col
@@ -247,6 +266,7 @@ class TreeviewColumnLayoutManager:
             return None
 
         def _on_double_click(ev: Any) -> str | None:
+            """Fonction _on_double_click."""
             region: str = self.tree.identify_region(ev.x, ev.y)
             if region in {"heading", "separator"}:
                 x_probe: int = max(1, int(ev.x) - 4) if region == "separator" else int(ev.x)
@@ -257,6 +277,7 @@ class TreeviewColumnLayoutManager:
             return None
 
         def _on_right_click(ev: Any) -> None:
+            """Fonction _on_right_click."""
             if self.tree.identify_region(ev.x, ev.y) == "heading":
                 self.open_columns_menu(int(ev.x_root), int(ev.y_root))
 
@@ -269,6 +290,7 @@ class TreeviewColumnLayoutManager:
 
     @classmethod
     def attach_to_tree(cls, tree: ttk.Treeview) -> "TreeviewColumnLayoutManager":
+        """Fonction attach_to_tree."""
         from doc_anonymizer.gui_tree_toolbar import inject_tree_column_toolbar
 
         existing = getattr(tree, "_col_layout_mgr", None)
@@ -288,6 +310,7 @@ class TreeviewColumnLayoutManager:
 
     @classmethod
     def install_global_hook(cls) -> None:
+        """Fonction install_global_hook."""
         if cls._HOOK_INSTALLED:
             return
         root = getattr(tk, "_default_root", None)
@@ -296,6 +319,7 @@ class TreeviewColumnLayoutManager:
         cls._HOOK_INSTALLED = True
 
         def _on_tree_map(ev: Any) -> None:
+            """Fonction _on_tree_map."""
             w = getattr(ev, "widget", None)
             if isinstance(w, ttk.Treeview) and str(w.cget("style")) == "Modern.Treeview":
                 cls.attach_to_tree(w)

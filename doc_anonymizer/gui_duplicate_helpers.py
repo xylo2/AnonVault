@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module gui_duplicate_helpers.py."""
 import os
 import tkinter as tk
 from tkinter import ttk
@@ -17,6 +20,7 @@ class DuplicateTableActionsMixin:
     controller: Any
 
     def _render_duplicate_filter_tree(self) -> None:
+        """Fonction _render_duplicate_filter_tree."""
         if not hasattr(self, "duplicate_filter_tree"):
             return
         tree = self.duplicate_filter_tree
@@ -66,6 +70,7 @@ class DuplicateTableActionsMixin:
             )
 
     def _item_matches_folder_tag(self, item: Dict[str, Any], folder_tag: str) -> bool:
+        """Fonction _item_matches_folder_tag."""
         full_p: str = str(item.get("path") or "")
         common_root: str = getattr(self, "_dup_common_root", "")
         short_p: str = self._format_abbreviated_path(full_p, common_root)  # type: ignore[attr-defined]
@@ -74,6 +79,7 @@ class DuplicateTableActionsMixin:
         return folder_tag.lower() in parent_parts
 
     def _prioritize_duplicate_folder(self) -> None:
+        """Fonction _prioritize_duplicate_folder."""
         target_folder: str = getattr(self, "dup_priority_folder_var", tk.StringVar()).get().strip()
         if not target_folder or target_folder == "Aucun sous-dossier":
             return
@@ -89,6 +95,7 @@ class DuplicateTableActionsMixin:
         self.status_var.set(f"Priorité donnée au dossier « {target_folder} ».")
 
     def _ignore_duplicate_folder(self) -> None:
+        """Fonction _ignore_duplicate_folder."""
         target_folder: str = getattr(self, "dup_priority_folder_var", tk.StringVar()).get().strip()
         if not target_folder or target_folder == "Aucun sous-dossier":
             return
@@ -105,12 +112,14 @@ class DuplicateTableActionsMixin:
         self.status_var.set(f"Doublons du dossier « {target_folder} » ignorés (1 copie conservée).")
 
     def _bind_duplicate_hover_tooltip(self) -> None:
+        """Fonction _bind_duplicate_hover_tooltip."""
         tree = getattr(self, "duplicate_filter_tree", None)
         if tree is None:
             return
         tip_state: Dict[str, Any] = {"win": None, "iid": ""}
 
         def _hide(_ev: Any = None) -> None:
+            """Fonction _hide."""
             win = tip_state.get("win")
             if win is not None:
                 try:
@@ -121,6 +130,7 @@ class DuplicateTableActionsMixin:
                 tip_state["iid"] = ""
 
         def _on_motion(ev: Any) -> None:
+            """Fonction _on_motion."""
             iid: str = tree.identify_row(ev.y)
             items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
             if not iid or not iid.isdigit() or int(iid) >= len(items_list):

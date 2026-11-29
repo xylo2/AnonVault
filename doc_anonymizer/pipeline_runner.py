@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module pipeline_runner.py."""
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -32,6 +35,7 @@ class DocAnonymizerPipelineRunner:
     def __init__(
         self, config: PipelineConfig, prevent_sleep: bool = True
     ) -> None:
+        """Fonction __init__."""
         self.config: PipelineConfig = config
         self.prevent_sleep: bool = prevent_sleep
         self.stop_event: threading.Event = threading.Event()

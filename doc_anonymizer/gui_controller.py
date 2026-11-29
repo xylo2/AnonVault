@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module gui_controller.py."""
 import os
 import sys
 from typing import Any, Dict, List, Set, Tuple
@@ -67,55 +70,71 @@ class AnonymizerGuiController:
     ]
 
     def __init__(self, root_dir: str) -> None:
+        """Fonction __init__."""
         self.root_dir: str = os.path.abspath(root_dir)
         self.ws_manager: WorkspaceManager = WorkspaceManager(self.root_dir)
         self.workspaces_base_dir: str = self.ws_manager.workspaces_base_dir
         self.contacts_script: str = os.path.join(self.root_dir, "run_contacts.py")
         self.main_script: str = os.path.join(self.root_dir, "run_documents.py")
     def list_workspaces(self) -> List[Tuple[str, str]]:
+        """Fonction list_workspaces."""
         return self.ws_manager.list_workspaces()
 
     def get_last_opened_workspace(self) -> str:
+        """Fonction get_last_opened_workspace."""
         return self.ws_manager.get_last_opened_workspace()
 
     def save_last_opened_workspace(self, ini_path: str) -> None:
+        """Fonction save_last_opened_workspace."""
         self.ws_manager.save_last_opened_workspace(ini_path)
 
     def create_workspace(self, workspace_name: str) -> str:
+        """Fonction create_workspace."""
         return self.ws_manager.create_workspace(workspace_name)
 
     def resolve_workspace_paths(self, ini_path: str) -> Dict[str, str]:
+        """Fonction resolve_workspace_paths."""
         return self.ws_manager.resolve_workspace_paths(ini_path)
 
     def _linked_manager(self, ini_path: str) -> LinkedSourcesManager:
+        """Fonction _linked_manager."""
         return LinkedSourcesManager(self.resolve_workspace_paths(ini_path)["workspace_root"])
 
     def _contact_importer(self, ini_path: str) -> ContactCatalogImporter:
+        """Fonction _contact_importer."""
         return ContactCatalogImporter(self.resolve_workspace_paths(ini_path), ini_path)
 
     def _sms_manager(self, ini_path: str) -> SmsFilterManager:
+        """Fonction _sms_manager."""
         return SmsFilterManager(self.resolve_workspace_paths(ini_path), self._contact_importer(ini_path))
 
     def _chat_manager(self, ini_path: str) -> ChatFilterManager:
+        """Fonction _chat_manager."""
         return ChatFilterManager(self.resolve_workspace_paths(ini_path), self._contact_importer(ini_path))
 
     def _duplicates_manager(self, ini_path: str) -> DuplicateFilesManager:
+        """Fonction _duplicates_manager."""
         return DuplicateFilesManager(self.resolve_workspace_paths(ini_path))
 
     def load_duplicate_file_items(self, ini_path: str) -> List[Dict[str, Any]]:
+        """Fonction load_duplicate_file_items."""
         return self._duplicates_manager(ini_path).find_duplicate_items()
 
     def save_duplicate_file_selection(self, ini_path: str, items: List[Dict[str, Any]]) -> Tuple[int, int]:
+        """Fonction save_duplicate_file_selection."""
         return self._duplicates_manager(ini_path).save_selection(items)
 
     def list_linked_sources(self, ini_path: str) -> List[Dict[str, str]]:
+        """Fonction list_linked_sources."""
         return self._linked_manager(ini_path).load_links()
 
     def inspect_storage_location(self, ini_path: str, target_path: str) -> Tuple[bool, str]:
+        """Fonction inspect_storage_location."""
         ws_root: str = self.resolve_workspace_paths(ini_path)["workspace_root"]
         return LinkedSourcesManager.classify_storage_location(target_path, ws_root)
 
     def register_or_copy_sources(self, ini_path: str, paths_list: List[str], copy_external: bool = False) -> Tuple[int, int]:
+        """Fonction register_or_copy_sources."""
         paths = self.resolve_workspace_paths(ini_path)
         mgr = self._linked_manager(ini_path)
         added_links = copied_local = 0
@@ -128,65 +147,83 @@ class AnonymizerGuiController:
         return added_links, copied_local
 
     def expand_linked_files(self, ini_path: str) -> Tuple[List[str], List[str]]:
+        """Fonction expand_linked_files."""
         return self._linked_manager(ini_path).expand_linked_files(set())
 
     def remove_linked_source(self, ini_path: str, target_path: str) -> bool:
+        """Fonction remove_linked_source."""
         return self._linked_manager(ini_path).remove_link(target_path)
 
     def import_contacts_csv(self, ini_path: str, source_file: str) -> str:
+        """Fonction import_contacts_csv."""
         return self._contact_importer(ini_path).import_contact_file(source_file)
 
     def list_contact_csv_files(self, ini_path: str) -> List[str]:
+        """Fonction list_contact_csv_files."""
         return self._contact_importer(ini_path).list_contact_files()
 
     def load_contact_filter_items(self, ini_path: str) -> List[Dict[str, Any]]:
+        """Fonction load_contact_filter_items."""
         return self._contact_importer(ini_path).load_filter_items()
 
     def save_contact_filter_selection(self, ini_path: str, items: List[Dict[str, Any]]) -> int:
+        """Fonction save_contact_filter_selection."""
         return self._contact_importer(ini_path).save_filter_selection(items)
 
     def list_sms_export_files(self, ini_path: str) -> List[str]:
+        """Fonction list_sms_export_files."""
         return self._sms_manager(ini_path).list_export_files()
 
     def load_sms_number_filter_items(self, ini_path: str) -> List[Dict[str, Any]]:
+        """Fonction load_sms_number_filter_items."""
         return self._sms_manager(ini_path).load_number_filter_items()
 
     def save_sms_number_filter_selection(self, ini_path: str, items: List[Dict[str, Any]]) -> int:
+        """Fonction save_sms_number_filter_selection."""
         return self._sms_manager(ini_path).save_number_filter_selection(items)
 
     def list_chat_export_files(self, ini_path: str) -> List[str]:
+        """Fonction list_chat_export_files."""
         return self._chat_manager(ini_path).list_export_files()
 
     def load_chat_conversation_filter_items(self, ini_path: str) -> List[Dict[str, Any]]:
+        """Fonction load_chat_conversation_filter_items."""
         return self._chat_manager(ini_path).load_conversation_filter_items()
 
     def save_chat_conversation_filter_selection(self, ini_path: str, items: List[Dict[str, Any]]) -> int:
+        """Fonction save_chat_conversation_filter_selection."""
         return self._chat_manager(ini_path).save_conversation_filter_selection(items)
 
     def list_archived_ai_files(self, ini_path: str) -> List[str]:
+        """Fonction list_archived_ai_files."""
         archive_dir: str = os.path.join(self.resolve_workspace_paths(ini_path)["workspace_root"], "retour_ia_brut")
         if not os.path.isdir(archive_dir):
             return []
         return [os.path.abspath(os.path.join(archive_dir, fn)) for fn in sorted(os.listdir(archive_dir)) if not fn.startswith(".") and os.path.isfile(os.path.join(archive_dir, fn))]
 
     def archive_ai_input_files(self, ini_path: str, file_paths: List[str]) -> List[str]:
+        """Fonction archive_ai_input_files."""
         archive_dir: str = os.path.join(self.resolve_workspace_paths(ini_path)["workspace_root"], "retour_ia_brut")
         return [DocumentDeanonymizer.archive_input_file(fp, archive_dir) for fp in file_paths if os.path.isfile(fp)]
 
     def analyze_ai_files_for_deanonymization(self, ini_path: str, file_paths: List[str]) -> Tuple[List[Dict[str, Any]], str, List[str]]:
+        """Fonction analyze_ai_files_for_deanonymization."""
         deanonymizer = DocumentDeanonymizer(self.resolve_workspace_paths(ini_path))
         archived_files: List[str] = self.archive_ai_input_files(ini_path, file_paths)
         merged_text: str = "\n\n".join(DocumentDeanonymizer.read_document_text(fp) for fp in archived_files if os.path.isfile(fp))
         return deanonymizer.analyze_text(merged_text), merged_text, archived_files
 
     def export_deanonymized_ai_files(self, ini_path: str, file_paths: List[str], proposals: List[Dict[str, Any]]) -> Tuple[List[str], str]:
+        """Fonction export_deanonymized_ai_files."""
         out_dir: str = os.path.join(self.resolve_workspace_paths(ini_path)["workspace_root"], "retour_ia_nominatif")
         exported: List[str] = [DocumentDeanonymizer.export_deanonymized_file(fp, out_dir, proposals) for fp in file_paths if os.path.isfile(fp)]
         return exported, out_dir
     def detect_zip_files(self, ini_path: str) -> List[str]:
+        """Fonction detect_zip_files."""
         return self.ws_manager.detect_zip_files(ini_path)
 
     def ensure_manual_contacts_file(self, ini_path: str) -> str:
+        """Fonction ensure_manual_contacts_file."""
         from tools.sync_contacts import ContactsSynchronizer
 
         manual_path: str = self.resolve_workspace_paths(ini_path)["manual_contacts_file"]
@@ -194,6 +231,7 @@ class AnonymizerGuiController:
         return manual_path
 
     def build_cli_command(self, ini_path: str, mode: str) -> List[str]:
+        """Fonction build_cli_command."""
         abs_ini: str = os.path.abspath(ini_path)
         if mode == "contacts":
             return [sys.executable, self.contacts_script, "-c", abs_ini]
@@ -209,22 +247,29 @@ class AnonymizerGuiController:
         return cmd
 
     def auto_organize_dropped_files(self, ini_path: str) -> Tuple[int, int]:
+        """Fonction auto_organize_dropped_files."""
         return self.ws_manager.auto_organize_dropped_files(ini_path)
 
     def load_dashboard_stats(self, ini_path: str) -> Dict[str, Any]:
+        """Fonction load_dashboard_stats."""
         return AuditReviewService.load_dashboard_stats(self.resolve_workspace_paths(ini_path))
 
     def load_audit_candidates(self, ini_path: str) -> List[Tuple[str, str]]:
+        """Fonction load_audit_candidates."""
         return AuditReviewService.load_audit_candidates(self.resolve_workspace_paths(ini_path))
 
     def load_audit_occurrences(self, ini_path: str, candidate: str) -> List[Dict[str, str]]:
+        """Fonction load_audit_occurrences."""
         return AuditReviewService.load_audit_occurrences(self.resolve_workspace_paths(ini_path), candidate)
 
     def approve_audit_mask(self, ini_path: str, candidate: str, alias: str) -> None:
+        """Fonction approve_audit_mask."""
         AuditReviewService.approve_audit_mask(self.resolve_workspace_paths(ini_path), candidate, alias)
 
     def exclude_audit_false_positive(self, ini_path: str, candidate: str) -> None:
+        """Fonction exclude_audit_false_positive."""
         AuditReviewService.exclude_audit_false_positive(self.resolve_workspace_paths(ini_path), candidate)
 
     def resolve_ai_selected_extracted_files(self, ini_path: str, raw_ai_text: str) -> Set[str]:
+        """Fonction resolve_ai_selected_extracted_files."""
         return AuditReviewService.resolve_ai_selected_extracted_files(self.resolve_workspace_paths(ini_path), raw_ai_text)

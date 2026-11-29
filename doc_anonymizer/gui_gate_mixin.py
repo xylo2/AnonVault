@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
+"""Module gui_gate_mixin.py."""
 import os
 import tkinter as tk
 from tkinter import messagebox
@@ -23,6 +26,7 @@ class GuiGateMixin:
     combo_gate_ws: Any
 
     def _on_gate_segment_changed(self, value: str) -> None:
+        """Fonction _on_gate_segment_changed."""
         low_v: str = value.lower()
         self.gate_action_var.set(
             "open" if "open" in low_v or "existant" in low_v else "create"
@@ -30,6 +34,7 @@ class GuiGateMixin:
         self._sync_gate_action_panels()
 
     def _sync_gate_action_panels(self) -> None:
+        """Fonction _sync_gate_action_panels."""
         self.frame_gate_existing.pack_forget()
         self.frame_gate_create.pack_forget()
         is_open: bool = self.gate_action_var.get() == "open" and bool(self.workspaces)
@@ -62,6 +67,7 @@ class GuiGateMixin:
             fill="x", pady=(8, 4)
         )
     def _refresh_gate_workspace_panel(self) -> None:
+        """Fonction _refresh_gate_workspace_panel."""
         self.workspaces = self.controller.list_workspaces()
         seg_w = getattr(self, "seg_gate_action", None)
         if seg_w is not None:
@@ -93,6 +99,7 @@ class GuiGateMixin:
         self._sync_gate_action_panels()
 
     def _confirm_gate_and_workspace(self) -> None:
+        """Fonction _confirm_gate_and_workspace."""
         if self.gate_action_var.get() == "open" and self.workspaces:
             selected_lbl: str = self.gate_existing_var.get()
             idx: int = next(
@@ -124,6 +131,7 @@ class GuiGateMixin:
             messagebox.showerror("Erreur", str(exc))
 
     def _refresh_workspaces(self, select_ini: Optional[str] = None) -> None:
+        """Fonction _refresh_workspaces."""
         sr_suffix: str = " [Lecteur d'écran]" if _gw.SCREEN_READER_MODE else ""
         base_title: str = "AnonVault — Pièces protégées"
         self.workspaces = self.controller.list_workspaces()

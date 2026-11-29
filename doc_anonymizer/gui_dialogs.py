@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
+"""Module gui_dialogs.py."""
 import re
 import tkinter as tk
 from typing import Callable, Dict, List, Optional, Tuple
@@ -13,6 +16,7 @@ from doc_anonymizer.gui_widgets import (
 
 
 def _u(sub: str, domain: str, path: str = "") -> str:
+    """Fonction _u."""
     host: str = f"{sub}.{domain}" if sub else domain
     return f"https://{host}{path}"
 
@@ -91,6 +95,7 @@ class ExportGuideDialog(tk.Toplevel):
         ),
     ]
     def __init__(self, parent: tk.Misc, initial_tab: int = 0) -> None:
+        """Fonction __init__."""
         super().__init__(parent)
         self.title("Guide pas-à-pas — Comment exporter vos données ?")
         self.geometry("960x600")
@@ -155,6 +160,7 @@ class ExportGuideDialog(tk.Toplevel):
         self.select_tab(max(0, min(initial_tab, len(self.TABS) - 1)))
 
     def _insert_with_clickable_links(self, content: str) -> None:
+        """Fonction _insert_with_clickable_links."""
         pos: int = 0
         for idx, match in enumerate(self.URL_RE.finditer(content)):
             if match.start() > pos:
@@ -171,6 +177,7 @@ class ExportGuideDialog(tk.Toplevel):
             self.txt_guide.insert("end", content[pos:])
 
     def select_tab(self, idx: int) -> None:
+        """Fonction select_tab."""
         for i, btn in enumerate(self._tab_btns):
             active: bool = i == idx
             btn.configure(
@@ -194,6 +201,7 @@ class BeforeAfterPreviewDialog(tk.Toplevel):
         on_approve: Optional[Callable[[], None]] = None,
         on_exclude: Optional[Callable[[], None]] = None,
     ) -> None:
+        """Fonction __init__."""
         super().__init__(parent)
         self.title(f"Vérification contextuelle Avant / Après — « {candidate} »")
         self.geometry("940x560")
@@ -274,6 +282,7 @@ class BeforeAfterPreviewDialog(tk.Toplevel):
 
     @staticmethod
     def _highlight_term(widget: tk.Text, term: str, tag: str) -> None:
+        """Fonction _highlight_term."""
         if not term:
             return
         start: str = "1.0"
@@ -286,11 +295,13 @@ class BeforeAfterPreviewDialog(tk.Toplevel):
             start = end_pos
 
     def _handle_approve(self) -> None:
+        """Fonction _handle_approve."""
         self.destroy()
         if self._on_approve is not None:
             self._on_approve()
 
     def _handle_exclude(self) -> None:
+        """Fonction _handle_exclude."""
         self.destroy()
         if self._on_exclude is not None:
             self._on_exclude()

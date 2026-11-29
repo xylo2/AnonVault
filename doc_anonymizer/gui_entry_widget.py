@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module gui_entry_widget.py."""
 import tkinter as tk
 from typing import Any, Callable, Optional
 
@@ -19,6 +22,7 @@ class LabeledModernEntry(tk.Entry):
         kbd_fn: Callable[[Any], None],
         tooltip_cls: Any,
     ) -> None:
+        """Fonction __init__."""
         eff_ph: str = placeholder.strip() or "Filtrer (nom, numéro, e-mail)..."
         is_search: bool = "recherch" in eff_ph.lower() or "filtrer" in eff_ph.lower()
         self.wrapper = tk.Frame(
@@ -70,6 +74,7 @@ class LabeledModernEntry(tk.Entry):
         )
 
     def _sync_visual(self, *_args: Any) -> None:
+        """Fonction _sync_visual."""
         if self._var.get():
             self._lbl_ph.place_forget()
             if not self._btn_clear.winfo_manager():
@@ -82,6 +87,7 @@ class LabeledModernEntry(tk.Entry):
                 self._lbl_ph.place_forget()
 
     def _on_focus(self, focused: bool, colors: dict[str, str]) -> None:
+        """Fonction _on_focus."""
         self.wrapper.configure(
             highlightbackground=colors["primary"] if focused else colors["border_strong"],
             highlightthickness=2 if focused else 1,
@@ -89,13 +95,17 @@ class LabeledModernEntry(tk.Entry):
         self._sync_visual()
 
     def pack(self, **kwargs: Any) -> None:  # type: ignore[override]
+        """Fonction pack."""
         self.wrapper.pack(**kwargs)
 
     def pack_forget(self) -> None:
+        """Fonction pack_forget."""
         self.wrapper.pack_forget()
 
     def grid(self, **kwargs: Any) -> None:  # type: ignore[override]
+        """Fonction grid."""
         self.wrapper.grid(**kwargs)
 
     def grid_forget(self) -> None:
+        """Fonction grid_forget."""
         self.wrapper.grid_forget()

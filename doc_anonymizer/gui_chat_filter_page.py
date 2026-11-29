@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module gui_chat_filter_page.py."""
 import tkinter as tk
 from typing import Any, Dict
 from doc_anonymizer import gui_widgets as _gw
@@ -14,6 +17,7 @@ class GuiChatFilterPageMixin:
     pages: Dict[str, Any]
 
     def _build_page_chats(self) -> None:
+        """Fonction _build_page_chats."""
         use_ctk: bool = bool(
             HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE
         )

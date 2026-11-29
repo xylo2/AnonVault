@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install extract-msg libpff-python
 
+"""Module outlook_extractor.py."""
 from collections import defaultdict
 import email.utils
 import os
@@ -13,10 +16,12 @@ class OutlookArchiveExtractor:
     """Extrait les courriels Outlook (.msg, .pst, .ost) et leurs PDF joints."""
 
     def __init__(self, doc_extractor: OfficeAndDocumentExtractor) -> None:
+        """Fonction __init__."""
         self.doc_extractor: OfficeAndDocumentExtractor = doc_extractor
 
     @staticmethod
     def _format_date(raw_date: Any) -> Tuple[str, str]:
+        """Fonction _format_date."""
         if raw_date is None:
             return "0000-00", "Date inconnue"
         if hasattr(raw_date, "strftime"):
@@ -35,6 +40,7 @@ class OutlookArchiveExtractor:
     def _collect_emails(
         raw_headers: List[str], discovered_emails: Set[str]
     ) -> Set[str]:
+        """Fonction _collect_emails."""
         found: Set[str] = set()
         for hdr in raw_headers:
             if not hdr:
@@ -50,6 +56,7 @@ class OutlookArchiveExtractor:
                         discovered_emails.add(norm_m)
         return found
     def _extract_pdf_bytes(self, pdf_data: bytes, label: str) -> Optional[str]:
+        """Fonction _extract_pdf_bytes."""
         safe_name: str = re.sub(r"[\r\n<>:\"/\\|?*]", "_", label).strip()
         txt, err = self.doc_extractor.extract_pdf(
             pdf_source=pdf_data,
@@ -61,6 +68,7 @@ class OutlookArchiveExtractor:
     def extract_msg(
         self, file_path: str, allowed_emails: Set[str], discovered_emails: Set[str]
     ) -> Tuple[Dict[str, List[str]], Optional[str]]:
+        """Fonction extract_msg."""
         try:
             import extract_msg  # type: ignore[import-not-found]
         except ImportError:
@@ -112,6 +120,7 @@ class OutlookArchiveExtractor:
         self, folder: Any, file_name: str, allowed_emails: Set[str],
         discovered_emails: Set[str], by_month: DefaultDict[str, List[str]],
     ) -> None:
+        """Fonction _walk_pst_folder."""
         for i in range(int(getattr(folder, "number_of_sub_messages", 0) or 0)):
             m = folder.get_sub_message(i)
             sender: str = str(getattr(m, "sender_name", "") or "").strip()
@@ -152,6 +161,7 @@ class OutlookArchiveExtractor:
     def extract_pst_or_ost(
         self, file_path: str, allowed_emails: Set[str], discovered_emails: Set[str]
     ) -> Tuple[Dict[str, List[str]], Optional[str]]:
+        """Fonction extract_pst_or_ost."""
         try:
             import pypff  # type: ignore[import-not-found]
         except ImportError:

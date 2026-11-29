@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module sensitive_masker.py."""
 import re
 import threading
 from typing import Any, Dict, List, Optional, Pattern
@@ -26,6 +29,7 @@ class SensitiveTextMasker:
         manual_only: bool = False,
         vault: Optional[Any] = None,
     ) -> None:
+        """Fonction __init__."""
         self.config: PipelineConfig = config
         self.rules: ContactRulesLoader = rules
         self.manual_only: bool = manual_only
@@ -48,16 +52,19 @@ class SensitiveTextMasker:
         self.locations_regex: Optional[Pattern[str]] = None
 
     def _bump_stat(self, key: str, count: int = 1) -> None:
+        """Fonction _bump_stat."""
         stats = getattr(self._stats_local, "active", None)
         if stats is not None and count > 0:
             stats[key] = stats.get(key, 0) + count
     def _record_vault(self, token: str, original_val: str, category: str) -> None:
+        """Fonction _record_vault."""
         if self.vault is not None and token and original_val:
             self.vault.record_mapping(token, original_val, category)
 
     def _mask_entity_value(
         self, original_val: str, static_tag: str, prefix: str, category: str
     ) -> str:
+        """Fonction _mask_entity_value."""
         clean_orig: str = original_val.strip()
         if self.vault is not None and getattr(self.config, "numbered_placeholders", False):
             return self.vault.get_or_create_numbered_token(prefix, clean_orig, category)
@@ -68,13 +75,16 @@ class SensitiveTextMasker:
         self, rx: Pattern[str], text: str, static_tag: str,
         prefix: str, category: str, stat_key: str,
     ) -> str:
+        """Fonction _sub_regex_tracked."""
         def _repl(m: re.Match) -> str:
+            """Fonction _repl."""
             self._bump_stat(stat_key)
             return self._mask_entity_value(m.group(0), static_tag, prefix, category)
 
         return rx.sub(_repl, text)
 
     def sync_dynamic_counters(self) -> None:
+        """Fonction sync_dynamic_counters."""
         for token in self.dynamic_tokens.values():
             if token.startswith("EMAIL_"):
                 try:
@@ -92,6 +102,7 @@ class SensitiveTextMasker:
                     pass
 
     def get_or_create_token(self, raw_val: str, prefix: str) -> str:
+        """Fonction get_or_create_token."""
         if prefix == "TEL":
             norm: str = (
                 DocumentTextUtils.normalize_any_phone(raw_val)
@@ -118,10 +129,12 @@ class SensitiveTextMasker:
         return token
     @staticmethod
     def _normalize_fast_key(raw_text: str) -> str:
+        """Fonction _normalize_fast_key."""
         norm: str = DocumentTextUtils.normalize_word(raw_text)
         return re.sub(r"[\s\-'\u2019_]+", " ", norm).strip()
 
     def compile_patterns(self) -> None:
+        """Fonction compile_patterns."""
         self.fast_replacer_map = {}
         raw_targets: List[str] = []
         for target, alias in self.rules.keyword_to_alias.items():
@@ -210,6 +223,7 @@ class SensitiveTextMasker:
         self.regex_compiled = True
 
     def _is_known_first_name(self, token: str) -> bool:
+        """Fonction _is_known_first_name."""
         norm: str = DocumentTextUtils.normalize_word(token)
         if not norm:
             return False
@@ -233,6 +247,7 @@ class SensitiveTextMasker:
         return False
     @staticmethod
     def _format_surname_initials(last_name: str) -> str:
+        """Fonction _format_surname_initials."""
         parts: List[str] = [p for p in re.split(r"[\s\-]+", last_name.strip()) if p]
         initials: List[str] = []
         for part in parts:
@@ -249,6 +264,7 @@ class SensitiveTextMasker:
         return " ".join(initials)
 
     def _replace_fast_target(self, match: re.Match) -> str:
+        """Fonction _replace_fast_target."""
         raw: str = match.group(0)
         for key in (
             DocumentTextUtils.normalize_word(raw),
@@ -262,6 +278,7 @@ class SensitiveTextMasker:
         return raw
 
     def _replace_title_first_last(self, match: re.Match) -> str:
+        """Fonction _replace_title_first_last."""
         title, firsts, last = match.group(1), match.group(2), match.group(3)
         norm_last: str = DocumentTextUtils.normalize_word(next(reversed(last.split())))
         if (
@@ -283,6 +300,7 @@ class SensitiveTextMasker:
             return repl
         return match.group(0)
     def _replace_title_last_name(self, match: re.Match) -> str:
+        """Fonction _replace_title_last_name."""
         title, last = match.group(1), match.group(2)
         core_l: str = next(reversed(last.split()))
         nl: str = DocumentTextUtils.normalize_word(core_l)
@@ -301,6 +319,7 @@ class SensitiveTextMasker:
         return repl
 
     def _replace_auto_first_double_upper(self, match: re.Match) -> str:
+        """Fonction _replace_auto_first_double_upper."""
         first, l1, l2 = match.group(1), match.group(2), match.group(3)
         if not self._is_known_first_name(first):
             return match.group(0)
@@ -320,6 +339,7 @@ class SensitiveTextMasker:
         self._record_vault(repl, match.group(0), "Identité détectée")
         return repl
     def _replace_auto_first_last(self, match: re.Match) -> str:
+        """Fonction _replace_auto_first_last."""
         firsts: str = match.group(1) or match.group(3) or match.group(5) or ""
         last: str = match.group(2) or match.group(4) or match.group(6) or ""
         sep: str = "_" if "_" in match.group(0) else " "
@@ -356,6 +376,7 @@ class SensitiveTextMasker:
         return match.group(0)
 
     def _replace_auto_last_first(self, match: re.Match) -> str:
+        """Fonction _replace_auto_last_first."""
         last_u, first = match.group(1), match.group(2)
         sep: str = "_" if "_" in match.group(0) else " "
         f_tok: str = next(iter(last_u.split()))
@@ -374,6 +395,7 @@ class SensitiveTextMasker:
             return repl
         return match.group(0)
     def _replace_initial_last_name(self, match: re.Match) -> str:
+        """Fonction _replace_initial_last_name."""
         ini, last = match.group(1), match.group(2)
         nl: str = DocumentTextUtils.normalize_word(last)
         if (
@@ -389,6 +411,7 @@ class SensitiveTextMasker:
         return repl
 
     def _replace_location_match(self, match: re.Match) -> str:
+        """Fonction _replace_location_match."""
         raw: str = match.group(0)
         if DocumentTextUtils.normalize_word(raw) in self.CASE_SENSITIVE_LOCATIONS and not raw[:1].isupper():
             return raw
@@ -396,6 +419,7 @@ class SensitiveTextMasker:
         return self._mask_entity_value(raw, "[LIEU_MASQUE]", "LIEU", "Lieu")
 
     def _replace_upper_surname(self, match: re.Match) -> str:
+        """Fonction _replace_upper_surname."""
         raw: str = match.group(0)
         alias_v: str = self.rules.auto_surnames.get(DocumentTextUtils.normalize_word(raw), f"{raw[:1].upper()}.")
         self._bump_stat("noms_masques")
@@ -403,6 +427,7 @@ class SensitiveTextMasker:
         return alias_v
 
     def _replace_email_with_alias(self, match: re.Match) -> str:
+        """Fonction _replace_email_with_alias."""
         rm: str = match.group(0)
         self._bump_stat("coordonnees_masquees")
         av: str = self.rules.email_to_alias.get(DocumentTextUtils.normalize_identifier(rm)) or self.get_or_create_token(rm, "EMAIL")
@@ -410,6 +435,7 @@ class SensitiveTextMasker:
         return av
 
     def _replace_phone_with_alias(self, match: re.Match) -> str:
+        """Fonction _replace_phone_with_alias."""
         rt: str = match.group(0)
         nt: str = DocumentTextUtils.normalize_any_phone(rt)
         self._bump_stat("coordonnees_masquees")
@@ -418,6 +444,7 @@ class SensitiveTextMasker:
         return av
 
     def anonymize_text(self, text: str, stats_collector: Optional[Dict[str, int]] = None) -> str:
+        """Fonction anonymize_text."""
         if not text:
             return text
         if not self.regex_compiled:

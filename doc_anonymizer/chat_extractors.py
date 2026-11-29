@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module chat_extractors.py."""
 import json
 import os
 import re
@@ -39,6 +42,7 @@ class MultiPlatformChatExtractor:
     }
 
     def __init__(self, config: PipelineConfig) -> None:
+        """Fonction __init__."""
         self.config: PipelineConfig = config
     @staticmethod
     def _is_sender_allowed(

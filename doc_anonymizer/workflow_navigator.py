@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
+"""Module workflow_navigator.py."""
 import os
 import threading
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple

@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module text_utils.py."""
 import datetime
 import os
 import re
@@ -145,6 +148,7 @@ class DocumentTextUtils:
 
     @classmethod
     def repair_mojibake(cls, text: str) -> str:
+        """Fonction repair_mojibake."""
         if not text or not any(marker in text for marker in ("Ã", "â€", "Å", "Â ")):
             return text
         res: str = text
@@ -155,6 +159,7 @@ class DocumentTextUtils:
 
     @staticmethod
     def clean_extracted_text(text: str) -> str:
+        """Fonction clean_extracted_text."""
         if not text:
             return ""
         cleaned: str = DocumentTextUtils.repair_mojibake(text)
@@ -167,6 +172,7 @@ class DocumentTextUtils:
 
     @staticmethod
     def normalize_word(word: str) -> str:
+        """Fonction normalize_word."""
         if not word:
             return ""
         nfkd: str = unicodedata.normalize("NFKD", word.strip().lower())
@@ -223,6 +229,7 @@ class DocumentTextUtils:
 
     @staticmethod
     def normalize_identifier(identifier: str) -> str:
+        """Fonction normalize_identifier."""
         if not identifier:
             return ""
         cleaned: str = identifier.strip().lower()
@@ -235,22 +242,27 @@ class DocumentTextUtils:
 
     @staticmethod
     def _normalize_fr_phone(raw_phone: str) -> str:
+        """Fonction _normalize_fr_phone."""
         return SharedCoreUtils.normalize_fr_phone(raw_phone)
 
     @staticmethod
     def sanitize_filename_component(name: str, max_len: int = 80) -> str:
+        """Fonction sanitize_filename_component."""
         cleaned: str = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name or "").strip(" .")
         return (cleaned[:max_len].strip(" .")) or "document"
 
     @staticmethod
     def sanitize_filename(name: str, max_len: int = 80) -> str:
+        """Fonction sanitize_filename."""
         return DocumentTextUtils.sanitize_filename_component(name, max_len=max_len)
 
     @staticmethod
     def atomic_write_text(file_path: str, content: str) -> None:
+        """Fonction atomic_write_text."""
         SharedCoreUtils.atomic_write_text(file_path, content)
     @classmethod
     def _char_to_ocr_regex(cls, ch: str) -> str:
+        """Fonction _char_to_ocr_regex."""
         if ch in {" ", "-", "'", "\u2019", "_"}:
             return r"[\s\-'\u2019_]*"
         low: str = ch.lower()
@@ -258,6 +270,7 @@ class DocumentTextUtils:
 
     @classmethod
     def build_ocr_tolerant_trie_regex(cls, words: List[str]) -> str:
+        """Fonction build_ocr_tolerant_trie_regex."""
         trie: Dict[str, Dict] = {}
         for w in words:
             norm: str = cls.normalize_word(w)
@@ -269,6 +282,7 @@ class DocumentTextUtils:
             node["__END__"] = True
 
         def _render(node: Dict) -> str:
+            """Fonction _render."""
             has_end: bool = "__END__" in node
             keys: List[str] = sorted(k for k in node if k != "__END__")
             if not keys:
@@ -281,6 +295,7 @@ class DocumentTextUtils:
 
     @staticmethod
     def period_from_timestamp(ts: float) -> str:
+        """Fonction period_from_timestamp."""
         try:
             dt = datetime.datetime.fromtimestamp(ts)
             if 1990 <= dt.year <= 2035:
@@ -291,6 +306,7 @@ class DocumentTextUtils:
 
     @classmethod
     def resolve_file_period(cls, content: str, filename: str = "", file_path: str = "") -> str:
+        """Fonction resolve_file_period."""
         for candidate in (filename, file_path, content):
             period: Optional[str] = cls.detect_period_in_text(candidate)
             if period:
@@ -304,12 +320,14 @@ class DocumentTextUtils:
 
     @staticmethod
     def safe_parse_xml_fromstring(xml_content: str) -> ET.Element:
+        """Fonction safe_parse_xml_fromstring."""
         if re.search(r"(?i)<!\s*(?:DOCTYPE|ENTITY)\b", xml_content or ""):
             raise ValueError("Déclaration DOCTYPE/ENTITY interdite dans le flux XML (XXE).")
         return ET.fromstring(xml_content)
 
     @classmethod
     def normalize_any_phone(cls, raw_phone: str) -> str:
+        """Fonction normalize_any_phone."""
         compact_fr: str = re.sub(r"[\s\u00a0\u202f.\-()/,]+", "", (raw_phone or "").lstrip("* ").strip())
         fr: str = cls._normalize_fr_phone(compact_fr)
         if fr:
@@ -322,6 +340,7 @@ class DocumentTextUtils:
 
     @classmethod
     def split_sms_addresses(cls, raw_address: str) -> List[str]:
+        """Fonction split_sms_addresses."""
         if not raw_address:
             return []
         prepared: str = re.sub(r"(?<!^)(?=\+[1-9]\d{7,}|00[1-9]\d{7,})", "~", raw_address.strip())
@@ -336,6 +355,7 @@ class DocumentTextUtils:
 
     @classmethod
     def is_contact_identifier(cls, value: str) -> bool:
+        """Fonction is_contact_identifier."""
         if not value:
             return False
         s: str = value.strip()
@@ -345,6 +365,7 @@ class DocumentTextUtils:
 
     @classmethod
     def resolve_contact_pair(cls, left: str, right: str) -> Tuple[str, str, str]:
+        """Fonction resolve_contact_pair."""
         l_clean, r_clean = left.strip(), right.strip()
         target, alias = (r_clean, l_clean) if (cls.is_contact_identifier(r_clean) and not cls.is_contact_identifier(l_clean)) else (l_clean, r_clean)
         norm_id: str = cls.normalize_identifier(target) if "@" in target else (cls.normalize_any_phone(target) or cls.normalize_word(target))
@@ -352,6 +373,7 @@ class DocumentTextUtils:
 
     @classmethod
     def mask_identifiers_in_filename(cls, filename: str, contact_map: Dict[str, str]) -> str:
+        """Fonction mask_identifiers_in_filename."""
         if not filename:
             return filename
         res: str = cls.REGEX_EMAIL.sub(lambda m: contact_map.get(cls.normalize_identifier(m.group(0)), "EMAIL_MASQUE"), filename)
@@ -359,11 +381,13 @@ class DocumentTextUtils:
 
     @classmethod
     def html_to_plain_text(cls, html_content: str) -> str:
+        """Fonction html_to_plain_text."""
         if not html_content:
             return ""
         import html as html_lib
 
         def _preserve_at(m: re.Match) -> str:
+            """Fonction _preserve_at."""
             attrs, inner = m.group(1) or "", m.group(2) or ""
             m_mail = re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", attrs)
             return f"@{inner} ({m_mail.group(0)})" if m_mail else f"@{inner}"
@@ -377,6 +401,7 @@ class DocumentTextUtils:
 
     @staticmethod
     def format_webvtt_timestamp(raw_ts: str) -> str:
+        """Fonction format_webvtt_timestamp."""
         clean: str = next(iter(re.split(r"[.,]", (raw_ts or "").strip())), "")
         parts: List[str] = clean.split(":")
         if len(parts) == 2:
@@ -389,6 +414,7 @@ class DocumentTextUtils:
 
     @classmethod
     def parse_teams_vtt_content(cls, content: str) -> str:
+        """Fonction parse_teams_vtt_content."""
         if not content:
             return ""
         lines: List[str] = []
@@ -413,6 +439,7 @@ class DocumentTextUtils:
 
     @classmethod
     def load_filter_contacts(cls, file_path: str) -> Tuple[Dict[str, str], Set[str]]:
+        """Fonction load_filter_contacts."""
         mapping: Dict[str, str] = {}
         aliases: Set[str] = set()
         if not file_path:

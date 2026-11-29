@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module run_documents.py."""
 import argparse
 import os
 import signal
@@ -20,6 +23,7 @@ import run_contacts
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    """Fonction parse_args."""
     parser = argparse.ArgumentParser(
         description="Extraction multi-formats et anonymisation locale de documents."
     )
@@ -40,9 +44,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
 
 def _install_sigint_handler() -> None:
+    """Fonction _install_sigint_handler."""
     sigint_count: List[int] = [0]
 
     def _on_sigint(signum: int, frame: Any) -> None:
+        """Fonction _on_sigint."""
         sigint_count.append(1)
         if len(sigint_count) >= 3:
             print("\n[ARRÊT FORCÉ] Second Ctrl+C détecté : fermeture immédiate.", flush=True)
@@ -51,6 +57,7 @@ def _install_sigint_handler() -> None:
 
     signal.signal(signal.SIGINT, _on_sigint)
 def main(argv: Optional[List[str]] = None) -> int:
+    """Fonction main."""
     _install_sigint_handler()
     args = parse_args(argv)
     if args.with_contacts:

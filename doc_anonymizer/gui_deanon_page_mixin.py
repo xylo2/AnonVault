@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
+"""Module gui_deanon_page_mixin.py."""
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict
@@ -18,6 +21,7 @@ class GuiDeanonPageMixin:
     pages: Dict[str, Any]
 
     def _build_page_deanonymize(self) -> None:
+        """Fonction _build_page_deanonymize."""
         parent = self.pages["deanon"]
         top = make_card(
             parent,

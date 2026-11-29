@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install python-docx striprtf odfpy
 
+"""Module deanon_file_io.py."""
 import os
 import shutil
 from typing import Any, Callable, List
@@ -13,6 +16,7 @@ class DeanonFileIO:
 
     @staticmethod
     def unique_dest_path(out_dir: str, filename: str) -> str:
+        """Fonction unique_dest_path."""
         candidate: str = os.path.join(out_dir, filename)
         if not os.path.exists(candidate):
             return candidate
@@ -26,6 +30,7 @@ class DeanonFileIO:
 
     @classmethod
     def archive_input_file(cls, source_path: str, archive_dir: str) -> str:
+        """Fonction archive_input_file."""
         os.makedirs(archive_dir, exist_ok=True)
         abs_src: str = os.path.abspath(source_path)
         abs_arch: str = os.path.abspath(archive_dir)
@@ -37,6 +42,7 @@ class DeanonFileIO:
 
     @staticmethod
     def read_document_text(file_path: str) -> str:
+        """Fonction read_document_text."""
         _, ext_raw = os.path.splitext(file_path)
         ext: str = ext_raw.lower()
         if ext == ".docx":
@@ -71,6 +77,7 @@ class DeanonFileIO:
 
     @staticmethod
     def build_nominative_filename(source_path: str) -> str:
+        """Fonction build_nominative_filename."""
         base_name: str = os.path.basename(source_path)
         stem, ext = os.path.splitext(base_name)
         if not stem.lower().endswith("_nominatif"):
@@ -85,6 +92,7 @@ class DeanonFileIO:
         proposals: List[dict[str, Any]],
         replacer_fn: Callable[[str, List[dict[str, Any]]], str],
     ) -> str:
+        """Fonction export_deanonymized_file."""
         os.makedirs(out_dir, exist_ok=True)
         out_filename: str = cls.build_nominative_filename(source_path)
         dest_path: str = cls.unique_dest_path(out_dir, out_filename)

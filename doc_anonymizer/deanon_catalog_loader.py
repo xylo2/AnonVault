@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module deanon_catalog_loader.py."""
 from collections import Counter
 import configparser
 import json
@@ -17,6 +20,7 @@ class DeanonCatalogLoader:
     """
 
     def __init__(self, paths: Dict[str, str]) -> None:
+        """Fonction __init__."""
         self.paths: Dict[str, str] = paths
         self._raw_alias_votes: Dict[str, Counter[str]] = {}
         self._alias_sources: Dict[Tuple[str, str], str] = {}
@@ -31,6 +35,7 @@ class DeanonCatalogLoader:
 
     @staticmethod
     def is_coordinate_value(val: str) -> bool:
+        """Fonction is_coordinate_value."""
         s: str = val.strip()
         if not s or "@" in s:
             return True
@@ -39,6 +44,7 @@ class DeanonCatalogLoader:
 
     @classmethod
     def is_valid_person_alias(cls, alias: str) -> bool:
+        """Fonction is_valid_person_alias."""
         clean: str = alias.strip()
         if len(clean) < 4 or cls.is_coordinate_value(clean):
             return False
@@ -50,6 +56,7 @@ class DeanonCatalogLoader:
         return any(re.fullmatch(r"[A-ZÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ]\.", t) for t in tokens)
 
     def register_token_candidate(self, key: str, real_val: str, source: str, prepend: bool = False) -> None:
+        """Fonction register_token_candidate."""
         clean_k: str = key.strip()
         clean_v: str = real_val.strip()
         if not clean_k or not clean_v or clean_k.lower() == clean_v.lower():
@@ -63,6 +70,7 @@ class DeanonCatalogLoader:
             bucket.append((clean_v, source))
 
     def register_doc_candidate(self, anon_ref: str, real_ref: str, source: str) -> None:
+        """Fonction register_doc_candidate."""
         clean_k: str = anon_ref.strip()
         clean_v: str = real_ref.strip()
         if not clean_k or not clean_v or clean_k.lower() == clean_v.lower():
@@ -71,6 +79,7 @@ class DeanonCatalogLoader:
         if not any(existing_v.lower() == clean_v.lower() for existing_v, _ in bucket):
             bucket.append((clean_v, source))
     def vote_person_candidate(self, alias: str, real_name: str, source: str, weight: int = 1) -> None:
+        """Fonction vote_person_candidate."""
         clean_a: str = alias.strip()
         clean_r: str = re.sub(r"\s*\([^)]*\)\s*$", "", real_name).strip()
         if not self.is_valid_person_alias(clean_a):
@@ -91,6 +100,7 @@ class DeanonCatalogLoader:
             self.known_children_first_names[first_n] = clean_r
 
     def register_date_candidate(self, raw_date: str, source: str) -> None:
+        """Fonction register_date_candidate."""
         clean_d: str = raw_date.strip()
         if not clean_d:
             return
@@ -104,6 +114,7 @@ class DeanonCatalogLoader:
             self.register_token_candidate(f"[JOUR_MOIS_MASQUES]/{year_str}", clean_d, source)
 
     def register_location_candidate(self, raw_loc: str, source: str) -> None:
+        """Fonction register_location_candidate."""
         clean_l: str = raw_loc.strip()
         if len(clean_l) < 2:
             return
@@ -112,6 +123,7 @@ class DeanonCatalogLoader:
         self.register_token_candidate("[LIEU_MASQUE]", clean_l, source)
 
     def _load_deanon_vault(self) -> None:
+        """Fonction _load_deanon_vault."""
         ws_root: str = self.paths.get("workspace_root", "")
         audit_rep: str = self.paths.get("audit_report_file", "")
         candidates: List[str] = [
@@ -136,6 +148,7 @@ class DeanonCatalogLoader:
                         self.register_token_candidate(token, orig_val, lbl, prepend=(idx == 0))
 
     def _load_dates_and_locations(self) -> None:
+        """Fonction _load_dates_and_locations."""
         ws_root: str = self.paths.get("workspace_root", "")
         ini_path: str = os.path.join(ws_root, "config.ini") if ws_root else ""
         if ini_path and os.path.isfile(ini_path):
@@ -164,6 +177,7 @@ class DeanonCatalogLoader:
             except OSError:
                 pass
     def _load_indexed_identities(self) -> Dict[str, str]:
+        """Fonction _load_indexed_identities."""
         coord_to_name: Dict[str, str] = {}
         ws_root: str = self.paths.get("workspace_root", "")
         candidates: List[str] = [
@@ -189,6 +203,7 @@ class DeanonCatalogLoader:
         return coord_to_name
 
     def _load_document_references(self) -> None:
+        """Fonction _load_document_references."""
         ws_root: str = self.paths.get("workspace_root", "")
         audit_rep: str = self.paths.get("audit_report_file", "")
         candidates: List[str] = [
@@ -232,6 +247,7 @@ class DeanonCatalogLoader:
                 pass
 
     def load_all(self) -> None:
+        """Fonction load_all."""
         coord_to_name: Dict[str, str] = self._load_indexed_identities()
         self._load_deanon_vault()
         self._load_document_references()

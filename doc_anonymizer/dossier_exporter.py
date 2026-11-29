@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install python-docx
 
+"""Module dossier_exporter.py."""
 import csv
 import json
 import os
@@ -42,6 +45,7 @@ class LawyerDossierExporter:
         mapping_file: Optional[str] = None,
         selected_extracted_files: Optional[Set[str]] = None,
     ) -> None:
+        """Fonction __init__."""
         self.results_dir: str = results_dir
         self.export_dir: str = export_dir
         ws_root: str = os.path.dirname(os.path.abspath(results_dir))
@@ -56,6 +60,7 @@ class LawyerDossierExporter:
             else None
         )
     def _load_source_lookup(self) -> Tuple[Dict[str, str], Dict[str, str]]:
+        """Fonction _load_source_lookup."""
         ext_to_orig: Dict[str, str] = {}
         stem_to_orig: Dict[str, str] = {}
 
@@ -88,6 +93,7 @@ class LawyerDossierExporter:
 
     @staticmethod
     def _detect_media_kind(orig_path: str, sub_category: str) -> str:
+        """Fonction _detect_media_kind."""
         ext: str = os.path.splitext(orig_path)[-1].lower() if orig_path else ""
         cat_low: str = (sub_category or "").lower()
         if ext in LawyerDossierExporter.AUDIO_EXTS or cat_low in {"audio", "videos"}:
@@ -111,6 +117,7 @@ class LawyerDossierExporter:
         m_fallback = cls.MONTH_RE.search(filename)
         return m_fallback.group(1).replace("/", "-") if m_fallback else "0000-00"
     def collect_nominative_pieces(self) -> List[Dict[str, str]]:
+        """Fonction collect_nominative_pieces."""
         ext_to_orig, stem_to_orig = self._load_source_lookup()
         raw_entries: List[Tuple[str, str, str, str, str]] = []
 
@@ -205,8 +212,10 @@ class LawyerDossierExporter:
         return pieces
 
     def collect_anonymized_pieces(self) -> List[Dict[str, str]]:
+        """Fonction collect_anonymized_pieces."""
         return self.collect_nominative_pieces()
     def export_lawyer_pack(self) -> Tuple[int, str]:
+        """Fonction export_lawyer_pack."""
         pieces: List[Dict[str, str]] = self.collect_nominative_pieces()
         if os.path.isdir(self.export_dir):
             shutil.rmtree(self.export_dir, ignore_errors=True)

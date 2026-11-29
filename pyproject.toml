@@ -1,0 +1,20 @@
+[tool.coverage.run]
+source = ["common", "doc_anonymizer", "tools"]
+omit = [
+    "*/__init__.py",
+    "*/tests/*",
+    "*/.venv/*",
+    "*/venv/*",
+]
+
+[tool.coverage.report]
+fail_under = 85.0
+show_missing = true
+skip_empty = true
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "except tk\\.TclError:",
+    "raise NotImplementedError",
+]

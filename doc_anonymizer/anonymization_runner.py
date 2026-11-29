@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module anonymization_runner.py."""
 from concurrent.futures import ThreadPoolExecutor
 import os
 import time
@@ -25,6 +28,7 @@ class DocumentAnonymizationRunner:
     CASE_SENSITIVE_LOCATIONS = SensitiveTextMasker.CASE_SENSITIVE_LOCATIONS
 
     def __init__(self, config: PipelineConfig, manual_only: bool = False) -> None:
+        """Fonction __init__."""
         self.config: PipelineConfig = config
         self.manual_only: bool = manual_only
         self.rules: ContactRulesLoader = ContactRulesLoader(
@@ -45,16 +49,20 @@ class DocumentAnonymizationRunner:
         self.processed_in_session: int = 0
     @property
     def current_chunk(self) -> List[str]:
+        """Fonction current_chunk."""
         return self.batch_writer.current_chunk
 
     @property
     def current_size(self) -> int:
+        """Fonction current_size."""
         return self.batch_writer.current_size
 
     def set_skipped_zips(self, skipped_zips: List[str]) -> None:
+        """Fonction set_skipped_zips."""
         self.audit.stats["zip_ignores"] = list(skipped_zips)
 
     def initialize(self) -> bool:
+        """Fonction initialize."""
         if not self.rules.load_all():
             return False
         self.audit.load()
@@ -72,15 +80,18 @@ class DocumentAnonymizationRunner:
     def anonymize_text(
         self, text: str, stats_collector: Optional[Dict[str, int]] = None
     ) -> str:
+        """Fonction anonymize_text."""
         return self.masker.anonymize_text(text, stats_collector=stats_collector)
 
     def flush_batch(self) -> None:
+        """Fonction flush_batch."""
         self.batch_writer.flush()
         self.vault.save()
 
     def _anonymize_file_worker(
         self, norm_path: str
     ) -> Optional[Tuple[str, str, str, str, Dict[str, int]]]:
+        """Fonction _anonymize_file_worker."""
         try:
             with open(norm_path, "r", encoding="utf-8", errors="ignore") as f_in:
                 raw_text: str = f_in.read()
@@ -94,6 +105,7 @@ class DocumentAnonymizationRunner:
     def _commit_anonymized_result(
         self, item: Tuple[str, str, str, str, Dict[str, int]]
     ) -> None:
+        """Fonction _commit_anonymized_result."""
         norm_path, raw_text, anon_text, anon_header_path, file_stats = item
         self.source_mapper.register_entry(
             anonymized_path=anon_header_path,
@@ -112,6 +124,7 @@ class DocumentAnonymizationRunner:
         self.processed_in_session += 1
 
     def _process_single_file(self, norm_path: str) -> bool:
+        """Fonction _process_single_file."""
         res = self._anonymize_file_worker(norm_path)
         if res is None:
             return False
@@ -121,12 +134,14 @@ class DocumentAnonymizationRunner:
     def anonymize_single_file(
         self, transcription_path: str, force_reprocess: bool = False
     ) -> bool:
+        """Fonction anonymize_single_file."""
         norm_path: str = os.path.normpath(transcription_path)
         if not force_reprocess and norm_path in self.audit.already_processed:
             return False
         return self._process_single_file(norm_path)
 
     def finalize(self, start_time: float) -> None:
+        """Fonction finalize."""
         self.flush_batch()
         count: int = self.audit.write_report()
         self.audit.save()
@@ -152,6 +167,7 @@ class DocumentAnonymizationRunner:
         )
 
     def run(self) -> None:
+        """Fonction run."""
         t0: float = time.time()
         if not self.initialize():
             return
@@ -177,6 +193,7 @@ class DocumentAnonymizationRunner:
         self.finalize(t0)
 
     def run_on_existing_results(self) -> None:
+        """Fonction run_on_existing_results."""
         t0: float = time.time()
         if not self.initialize():
             return

@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module teams_chat_extractor.py."""
 import datetime
 import json
 import os
@@ -47,6 +50,7 @@ class TeamsChatExtractor:
         extra_mails: List[str] = []
 
         def _repl_at(m: re.Match) -> str:
+            """Fonction _repl_at."""
             attrs: str = m.group(1) or ""
             label: str = m.group(2).strip()
             m_mail = DocumentTextUtils.REGEX_EMAIL.search(attrs)

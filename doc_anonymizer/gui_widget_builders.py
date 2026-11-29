@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
+"""Module gui_widget_builders.py."""
 import tkinter as tk
 from typing import Any, Optional
 from doc_anonymizer import gui_widgets as _gw
@@ -29,6 +32,7 @@ def build_modern_entry(
 def make_card(
     parent: tk.Misc, title: str = "", subtitle: str = "", accent_color: str = ""
 ) -> tk.Frame:
+    """Fonction make_card."""
     if _gw.HAS_CTK and _gw.ctk is not None and not _gw.SCREEN_READER_MODE:
         outer = _gw.ctk.CTkFrame(
             parent, fg_color=_gw.UI_COLORS["card"], border_width=1,

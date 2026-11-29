@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
+"""Module run_contacts.py."""
 import argparse
 import configparser
 import importlib

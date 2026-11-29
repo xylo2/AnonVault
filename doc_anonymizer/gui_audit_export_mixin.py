@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module gui_audit_export_mixin.py."""
 import json
 import os
 import tkinter as tk
@@ -18,11 +21,13 @@ class GuiAuditExportMixin:
     workflow_mode: str
 
     def _update_export_mode_visibility(self) -> None:
+        """Fonction _update_export_mode_visibility."""
         self.frame_export_ia.pack_forget()  # type: ignore[attr-defined]
         self.frame_export_lawyer.pack_forget()  # type: ignore[attr-defined]
         (self.frame_export_lawyer if self.workflow_mode == "lawyer" else self.frame_export_ia).pack(fill="both", expand=True)  # type: ignore[attr-defined]
 
     def _on_prompt_selected(self, _event: object = None) -> None:
+        """Fonction _on_prompt_selected."""
         choice: str = self.prompt_choice_var.get()  # type: ignore[attr-defined]
         idx: int = next((i for i, (lbl, _) in enumerate(self.controller.AI_PROMPT_TEMPLATES) if lbl == choice), 0)
         if 0 <= idx < len(self.controller.AI_PROMPT_TEMPLATES):
@@ -31,6 +36,7 @@ class GuiAuditExportMixin:
             self.txt_prompt_preview.insert("1.0", body)  # type: ignore[attr-defined]
 
     def _copy_selected_prompt(self) -> None:
+        """Fonction _copy_selected_prompt."""
         txt: str = self.txt_prompt_preview.get("1.0", "end-1c").strip()  # type: ignore[attr-defined]
         if txt:
             self.clipboard_clear()  # type: ignore[attr-defined]
@@ -39,6 +45,7 @@ class GuiAuditExportMixin:
             messagebox.showinfo("Copié", "La requête IA a été copiée.")
 
     def _load_audit_counts_map(self, ini_path: str) -> Dict[str, int]:
+        """Fonction _load_audit_counts_map."""
         paths = self.controller.resolve_workspace_paths(ini_path)
         state_file: str = os.path.join(paths["results_dir"], ".anonymization_state.json")
         if not os.path.isfile(state_file):
@@ -59,6 +66,7 @@ class GuiAuditExportMixin:
         return {}
 
     def _refresh_audit_list(self, keep_index: int = 0) -> None:
+        """Fonction _refresh_audit_list."""
         for item in self.audit_tree.get_children():  # type: ignore[attr-defined]
             self.audit_tree.delete(item)  # type: ignore[attr-defined]
         self.audit_alias_edit_var.set("")  # type: ignore[attr-defined]
@@ -78,6 +86,7 @@ class GuiAuditExportMixin:
             self.audit_tree.focus(next_iid)  # type: ignore[attr-defined]
             self._on_audit_row_selected()
     def _get_selected_audit_pair(self) -> Optional[Tuple[str, str, int]]:
+        """Fonction _get_selected_audit_pair."""
         sel = self.audit_tree.selection()  # type: ignore[attr-defined]
         if not sel:
             return None
@@ -93,12 +102,14 @@ class GuiAuditExportMixin:
         return None
 
     def _on_audit_row_selected(self, _event: object = None) -> None:
+        """Fonction _on_audit_row_selected."""
         pair = self._get_selected_audit_pair()
         if pair is not None:
             _, alias_txt, _ = pair
             self.audit_alias_edit_var.set(alias_txt)  # type: ignore[attr-defined]
 
     def _open_before_after_preview(self) -> None:
+        """Fonction _open_before_after_preview."""
         pair = self._get_selected_audit_pair()
         if pair is None:
             messagebox.showinfo("Sélection requise", "Cliquez d'abord sur une ligne du tableau.")
@@ -109,6 +120,7 @@ class GuiAuditExportMixin:
         BeforeAfterPreviewDialog(self, cand_txt, alias_txt, occs, on_approve=self._approve_selected_audit, on_exclude=self._exclude_selected_audit)  # type: ignore[arg-type]
 
     def _approve_selected_audit(self) -> None:
+        """Fonction _approve_selected_audit."""
         pair = self._get_selected_audit_pair()
         if pair is not None:
             cand_txt, default_alias, row_idx = pair
@@ -118,6 +130,7 @@ class GuiAuditExportMixin:
             self.status_var.set(f"Règle ajoutée : « {cand_txt} » -> « {alias_txt} ».")
 
     def _exclude_selected_audit(self) -> None:
+        """Fonction _exclude_selected_audit."""
         pair = self._get_selected_audit_pair()
         if pair is not None:
             cand_txt, _, row_idx = pair
@@ -126,9 +139,11 @@ class GuiAuditExportMixin:
             self.status_var.set(f"Faux positif ignoré : « {cand_txt} ».")
 
     def _apply_audit_and_go_export(self) -> None:
+        """Fonction _apply_audit_and_go_export."""
         self._start_job("anonymize_only", go_export_after=True)  # type: ignore[attr-defined]
 
     def _export_lawyer_pack(self) -> None:
+        """Fonction _export_lawyer_pack."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
@@ -149,6 +164,7 @@ class GuiAuditExportMixin:
         messagebox.showinfo("Pack Avocat Nominatif prêt", f"{count} pièce(s) numérotée(s) et classée(s) chronologiquement !\nDossier :\n{out_folder}")
         self._open_path_in_os(out_folder)  # type: ignore[attr-defined]
     def _sync_archived_deanon_files(self) -> None:
+        """Fonction _sync_archived_deanon_files."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
@@ -160,6 +176,7 @@ class GuiAuditExportMixin:
             self._run_deanon_analysis()
 
     def _select_deanon_files(self) -> None:
+        """Fonction _select_deanon_files."""
         from tkinter import filedialog
 
         if not self.current_ini_var.get():
@@ -181,6 +198,7 @@ class GuiAuditExportMixin:
         self._run_deanon_analysis()
 
     def _clear_deanon_files(self) -> None:
+        """Fonction _clear_deanon_files."""
         self.deanon_files = []  # type: ignore[attr-defined]
         self.deanon_proposals = []  # type: ignore[attr-defined]
         self.deanon_files_var.set("Aucun document IA sélectionné pour le moment.")  # type: ignore[attr-defined]
@@ -188,6 +206,7 @@ class GuiAuditExportMixin:
         self._render_deanon_tree()
 
     def _run_deanon_analysis(self) -> None:
+        """Fonction _run_deanon_analysis."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path or not self.deanon_files:  # type: ignore[attr-defined]
             return
@@ -205,6 +224,7 @@ class GuiAuditExportMixin:
         self.status_var.set(f"Analyse terminée : {len(proposals)} terme(s) anonymisé(s) détecté(s).")
 
     def _render_deanon_tree(self) -> None:
+        """Fonction _render_deanon_tree."""
         if not hasattr(self, "deanon_tree"):
             return
         for iid in self.deanon_tree.get_children():  # type: ignore[attr-defined]
@@ -222,6 +242,7 @@ class GuiAuditExportMixin:
             )
 
     def _on_deanon_row_selected(self, _event: object = None) -> None:
+        """Fonction _on_deanon_row_selected."""
         sel = self.deanon_tree.selection()  # type: ignore[attr-defined]
         if not sel:
             return
@@ -240,12 +261,14 @@ class GuiAuditExportMixin:
                     self.deanon_alt_var.set("Aucun choix probable")  # type: ignore[attr-defined]
 
     def _on_deanon_alt_picked(self) -> None:
+        """Fonction _on_deanon_alt_picked."""
         picked: str = self.deanon_alt_var.get().strip()  # type: ignore[attr-defined]
         if picked and not picked.startswith(("Choix probables", "Aucun choix")):
             self.deanon_edit_val_var.set(picked)  # type: ignore[attr-defined]
             self._apply_deanon_row_edit()
 
     def _apply_deanon_row_edit(self) -> None:
+        """Fonction _apply_deanon_row_edit."""
         sel = self.deanon_tree.selection()  # type: ignore[attr-defined]
         if not sel:
             messagebox.showinfo("Sélection requise", "Sélectionnez d'abord une ligne dans le tableau.")
@@ -261,6 +284,7 @@ class GuiAuditExportMixin:
             self.deanon_tree.selection_set(str(idx))  # type: ignore[attr-defined]
 
     def _toggle_deanon_row_apply(self) -> None:
+        """Fonction _toggle_deanon_row_apply."""
         sel = self.deanon_tree.selection()  # type: ignore[attr-defined]
         if not sel:
             return
@@ -272,6 +296,7 @@ class GuiAuditExportMixin:
             self.deanon_tree.selection_set(str(idx))  # type: ignore[attr-defined]
 
     def _export_deanonymized_files(self) -> None:
+        """Fonction _export_deanonymized_files."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path or not self.deanon_files:  # type: ignore[attr-defined]
             messagebox.showwarning("Aucun fichier", "Ajoutez d'abord au moins un document retourné par l'IA.")

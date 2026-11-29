@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
+"""Module gui_sidebar_mixin.py."""
 import tkinter as tk
 from typing import Any, Dict, List, Tuple
 from doc_anonymizer import gui_widgets as _gw
@@ -23,6 +26,7 @@ class GuiSidebarMixin:
     nav_container: tk.Frame
 
     def _rebuild_sidebar_nav(self) -> None:
+        """Fonction _rebuild_sidebar_nav."""
         use_ctk: bool = bool(
             HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE
         )

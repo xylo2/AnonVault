@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module chat_prescanner.py."""
 import email
 import email.header
 import email.utils
@@ -55,6 +58,7 @@ class ChatContactPrescanner:
         contacts_file: str = "",
         known_first_names: Optional[Set[str]] = None,
     ) -> None:
+        """Fonction __init__."""
         self.sources_dir: str = sources_dir
         self.discovered_chats_file: str = discovered_chats_file
         self.discovered_emails_file: str = discovered_emails_file
@@ -213,6 +217,7 @@ class ChatContactPrescanner:
     def _scan_sms_xml_file(
         self, file_path: str, chat_texts: List[str]
     ) -> None:
+        """Fonction _scan_sms_xml_file."""
         try:
             tree = ET.parse(file_path)
             names: Set[str] = set()
@@ -229,6 +234,7 @@ class ChatContactPrescanner:
     def _scan_email_archive(
         self, file_path: str, ext: str, discovered_emails: Set[str]
     ) -> None:
+        """Fonction _scan_email_archive."""
         if ext == ".msg":
             self.outlook_extractor.extract_msg(file_path, set(), discovered_emails)
             return
@@ -260,6 +266,7 @@ class ChatContactPrescanner:
     def _persist_chats(
         self, chat_texts: List[str], known_contacts: Dict[str, Tuple[str, str]]
     ) -> int:
+        """Fonction _persist_chats."""
         if not chat_texts or not self.discovered_chats_file:
             return 0
         existing = self._load_existing_rules(self.discovered_chats_file)
@@ -292,6 +299,7 @@ class ChatContactPrescanner:
     def _persist_emails(
         self, discovered_emails: Set[str], known_contacts: Dict[str, Tuple[str, str]]
     ) -> int:
+        """Fonction _persist_emails."""
         if not discovered_emails or not self.discovered_emails_file:
             return 0
         existing = self._load_existing_rules(self.discovered_emails_file)
@@ -311,6 +319,7 @@ class ChatContactPrescanner:
         return added
 
     def prescan_sources(self) -> Tuple[int, int]:
+        """Fonction prescan_sources."""
         if not self.sources_dir or not os.path.isdir(self.sources_dir):
             return 0, 0
         chat_texts: List[str] = []

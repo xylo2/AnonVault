@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
+"""Module contact_csv_importer.py."""
 import csv
 import json
 import os
@@ -98,6 +99,7 @@ class ContactCatalogImporter:
     }
 
     def __init__(self, paths: Dict[str, str], ini_path: str) -> None:
+        """Fonction __init__."""
         self.paths: Dict[str, str] = paths
         self.ini_path: str = ini_path
 

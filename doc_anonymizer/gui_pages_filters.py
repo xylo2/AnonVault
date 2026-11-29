@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module gui_pages_filters.py."""
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Callable, Dict, Tuple
@@ -23,6 +26,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         on_toggle_row: Callable[[str], None], on_space: Callable[[Any], None],
         on_prev: Callable[[], None], on_next: Callable[[], None],
     ) -> Tuple[ttk.Treeview, tk.StringVar, Any, Any]:
+        """Fonction _build_tree_and_pager."""
         box = tk.Frame(parent_card, bg=UI_COLORS["card"], highlightbackground=UI_COLORS["border"], highlightthickness=1)
         box.pack(fill="both", expand=True, pady=(0, 6))
         tree = ttk.Treeview(box, columns=columns, show="headings", selectmode="browse", style="Modern.Treeview", height=8)
@@ -48,6 +52,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         return tree, info_var, btn_prev, btn_next
 
     def _build_page_setup(self) -> None:
+        """Fonction _build_page_setup."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["setup"]
         card_c = make_card(page, title="Étape 2 — Vérifier les carnets détectés et les contacts à anonymiser", subtitle="Cliquez pour basculer (Vert = garder, Rouge = mis de côté).", accent_color=UI_COLORS["primary"])
@@ -85,6 +90,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
             make_styled_button(nav_c, text="Étape suivante : Exports SMS ->", command=self._save_contact_filter_and_continue, variant="primary").pack(side="right")  # type: ignore[attr-defined]
 
     def _build_page_sms(self) -> None:
+        """Fonction _build_page_sms."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["sms"]
         card_s = make_card(page, title="Étape 3 — Vérifier les exports SMS détectés et filtrer les numéros", subtitle="Cliquez pour basculer (Vert = garder, Rouge = supprimer).", accent_color=UI_COLORS["primary"])

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module comm_extractors.py."""
 from __future__ import annotations
 from collections import defaultdict
 import datetime
@@ -52,6 +55,7 @@ class CommunicationExtractor:
         doc_extractor: OfficeAndDocumentExtractor,
         stop_event: Optional[threading.Event] = None,
     ) -> None:
+        """Fonction __init__."""
         self.config: PipelineConfig = config
         self.doc_extractor: OfficeAndDocumentExtractor = doc_extractor
         self.stop_event: threading.Event = stop_event or threading.Event()
@@ -101,6 +105,7 @@ class CommunicationExtractor:
         return engine.model if engine is not None else None
     @staticmethod
     def decode_mime_header(raw_val: Optional[str]) -> str:
+        """Fonction decode_mime_header."""
         if not raw_val:
             return ""
         parts: List[str] = []
@@ -113,6 +118,7 @@ class CommunicationExtractor:
 
     @staticmethod
     def _extract_email_body(msg: Message) -> str:
+        """Fonction _extract_email_body."""
         plain_parts: List[str] = []
         html_parts: List[str] = []
         if msg.is_multipart():
@@ -144,6 +150,7 @@ class CommunicationExtractor:
     def _extract_email_pdf_attachments(
         self, msg: Message, source_label: str
     ) -> List[str]:
+        """Fonction _extract_email_pdf_attachments."""
         attachments_txt: List[str] = []
         if not msg.is_multipart():
             return attachments_txt
@@ -167,6 +174,7 @@ class CommunicationExtractor:
     def extract_emails(
         self, file_path: str, allowed_emails: Set[str], discovered_emails: Set[str],
     ) -> Tuple[Dict[str, List[str]], Optional[str]]:
+        """Fonction extract_emails."""
         file_name: str = os.path.basename(file_path)
         ext: str = os.path.splitext(file_name)[-1].lower()
         by_month: DefaultDict[str, List[str]] = defaultdict(list)
@@ -233,6 +241,7 @@ class CommunicationExtractor:
                     pass
     @staticmethod
     def _validate_safe_xml_header(xml_path: str) -> None:
+        """Fonction _validate_safe_xml_header."""
         with open(xml_path, "rb") as f_head:
             head_upper: bytes = f_head.read(4096).upper()
         if b"<!DOCTYPE" in head_upper or b"<!ENTITY" in head_upper:
@@ -240,6 +249,7 @@ class CommunicationExtractor:
 
     @staticmethod
     def _sms_epoch_to_period_and_label(raw_ts: str) -> Tuple[int, str, str]:
+        """Fonction _sms_epoch_to_period_and_label."""
         cleaned: str = raw_ts.strip()
         if not cleaned or not cleaned.isdigit():
             return 0, "0000-00", "Date inconnue"
@@ -256,6 +266,7 @@ class CommunicationExtractor:
         self, xml_path: str, target_phones: Dict[str, str], already_processed: Set[str],
         discovered_phones: Set[str], discovered_emails: Optional[Set[str]] = None,
     ) -> Tuple[Dict[str, List[Tuple[int, str]]], List[str]]:
+        """Fonction parse_sms_xml."""
         file_name: str = os.path.basename(xml_path)
         by_month: DefaultDict[str, List[Tuple[int, str]]] = defaultdict(list)
         errors: List[str] = []
@@ -305,6 +316,7 @@ class CommunicationExtractor:
             return {}, errors
 
     def extract_audio(self, file_path: str, media_label: str = "AUDIO") -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_audio."""
         if self.stop_event.is_set():
             return None, "Interrompu par l'utilisateur"
         engine: Optional[AudioTranscriber] = self.audio_engine
@@ -341,7 +353,9 @@ class CommunicationExtractor:
             return None, f"Erreur transcription média ({exc})"
 
     def extract_video(self, file_path: str) -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_video."""
         return self.extract_audio(file_path, media_label="VIDÉO")
 
     def extract_audacity_aup3(self, file_path: str) -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_audacity_aup3."""
         return self.extract_audio(file_path, media_label="AUDIO")

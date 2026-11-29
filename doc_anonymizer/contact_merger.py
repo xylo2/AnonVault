@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module contact_merger.py."""
 import os
 import re
 from typing import Dict, List, Optional, Set, Tuple
@@ -22,6 +25,7 @@ class ContactCatalogMerger:
         discovered_emails_file: str = "",
         known_first_names: Optional[Set[str]] = None,
     ) -> None:
+        """Fonction __init__."""
         self.contacts_file: str = contacts_file
         self.discovered_chats_file: str = discovered_chats_file
         self.discovered_emails_file: str = discovered_emails_file

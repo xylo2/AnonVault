@@ -1,5 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
+"""Module discovered_contacts_builder.py."""
 import os
 import re
 from typing import Dict, List, Optional, Set, Tuple

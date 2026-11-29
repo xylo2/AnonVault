@@ -1,16 +1,35 @@
-# Commandes pip à exécuter : pip install python-docx striprtf odfpy
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Analyse des retours IA et restitution nominative via TextAnonymizer."""
 
 import os
 import re
+import sys
 from typing import Any, Dict, List, Set, Tuple
 from doc_anonymizer.deanon_catalog_loader import DeanonCatalogLoader
 from doc_anonymizer.deanon_file_io import DeanonFileIO
+
+try:
+    from text_anonymizer.deanonymizer import (
+        DocumentDeanonymizer as _LibDocumentDeanonymizer,
+    )
+except ImportError:
+    _ROOT: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for _cand in (
+        os.path.join(os.path.dirname(_ROOT), "TextAnonymizer"),
+        os.path.join(os.path.dirname(_ROOT), "TextAnonymizer", "src"),
+    ):
+        if os.path.isdir(_cand) and _cand not in sys.path:
+            sys.path.insert(0, _cand)
+    from text_anonymizer.deanonymizer import (
+        DocumentDeanonymizer as _LibDocumentDeanonymizer,
+    )
 
 
 class DocumentDeanonymizer:
     """
     Analyse les retours IA bruts, suggère les correspondances nominatives probables
-    et applique les remplacements sécurisés par sentinelles.
+    et délègue la substitution par sentinelles à TextAnonymizer.
     """
 
     GENERIC_TOKEN_RE = re.compile(
@@ -40,6 +59,7 @@ class DocumentDeanonymizer:
     )
 
     def __init__(self, paths: Dict[str, str]) -> None:
+        """Initialise l'analyseur et charge le catalogue de correspondances."""
         self.paths: Dict[str, str] = paths
         self.catalog: DeanonCatalogLoader = DeanonCatalogLoader(paths)
         self.catalog.load_all()
@@ -54,24 +74,29 @@ class DocumentDeanonymizer:
 
     @staticmethod
     def archive_input_file(source_path: str, archive_dir: str) -> str:
+        """Archive le document brut retourné par l'IA dans retour_ia_brut/."""
         return DeanonFileIO.archive_input_file(source_path, archive_dir)
 
     @staticmethod
     def read_document_text(file_path: str) -> str:
+        """Lit le texte d'un document retour IA (.txt, .md, .docx, .odt, .rtf)."""
         return DeanonFileIO.read_document_text(file_path)
 
     @staticmethod
     def _extract_snippet(text: str, pos: int, length: int, radius: int = 45) -> str:
+        """Extrait un aperçu contextuel autour d'une occurrence détectée."""
         start: int = max(0, pos - radius)
         end: int = min(len(text), pos + length + radius)
         snippet: str = text[start:end].replace("\n", " ").strip()
         return f"...{snippet}..." if (start > 0 or end < len(text)) else snippet
 
     def _find_probable_choices(self, token: str, existing: List[str]) -> List[str]:
+        """Recherche les correspondances probables dans le catalogue du dossier."""
         choices: List[str] = list(dict.fromkeys(existing))
         seen_low: Set[str] = {c.lower() for c in choices}
 
         def _add(val: str) -> None:
+            """Fonction _add."""
             clean_v: str = val.strip()
             if clean_v and clean_v.lower() not in seen_low and clean_v.lower() != token.lower():
                 seen_low.add(clean_v.lower())
@@ -125,6 +150,7 @@ class DocumentDeanonymizer:
         return choices[:25]
     @staticmethod
     def _looks_like_anonymized_doc_ref(ref_str: str) -> bool:
+        """Indique si une référence documentaire contient des marqueurs anonymisés."""
         low: str = ref_str.lower()
         if low.startswith(("extracted_texts/", "extracted_texts\\", "transcriptions/", "transcriptions\\")):
             return True
@@ -133,6 +159,7 @@ class DocumentDeanonymizer:
         return bool(re.search(r"(?:^|[_\-\s])[A-ZÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ]\.(?=[_\-\s.])", ref_str))
 
     def analyze_text(self, text: str) -> List[Dict[str, Any]]:
+        """Détecte les termes anonymisés et propose leurs correspondances nominatives."""
         found: Dict[str, Dict[str, Any]] = {}
 
         def _record(
@@ -142,6 +169,7 @@ class DocumentDeanonymizer:
             status_hint: str,
             search_people: bool = True,
         ) -> None:
+            """Fonction _record."""
             if token in found:
                 found[token]["count"] = int(found[token]["count"]) + 1
                 return
@@ -202,34 +230,14 @@ class DocumentDeanonymizer:
 
     @staticmethod
     def apply_replacements_to_text(text: str, proposals: List[Dict[str, Any]]) -> str:
-        active: List[Tuple[str, str]] = [
-            (str(it["token"]), str(it["proposed"]).strip())
-            for it in proposals
-            if it.get("apply") and str(it.get("token") or "").strip() and str(it.get("proposed") or "").strip()
-        ]
-        active.sort(key=lambda pair: -len(pair[0]))
-        result: str = text
-        slot_values: List[str] = []
-        for tok, real_val in active:
-            slot_marker: str = f"\x00DEANON_SLOT_{len(slot_values)}\x00"
-            if tok.startswith("[") and tok.endswith("]"):
-                if tok in result:
-                    slot_values.append(real_val)
-                    result = result.replace(tok, slot_marker)
-            else:
-                pat = re.compile(rf"(?<![A-Za-zÀ-ÿ0-9]){re.escape(tok)}(?![A-Za-zÀ-ÿ0-9])")
-                new_res, n_sub = pat.subn(lambda _m, s=slot_marker: s, result)
-                if n_sub > 0:
-                    slot_values.append(real_val)
-                    result = new_res
-        for idx, real_val in enumerate(slot_values):
-            result = result.replace(f"\x00DEANON_SLOT_{idx}\x00", real_val)
-        return result
+        """Délègue la substitution sécurisée par sentinelles à TextAnonymizer."""
+        return _LibDocumentDeanonymizer.apply_replacements_to_text(text, proposals)
 
     @classmethod
     def export_deanonymized_file(
         cls, source_path: str, out_dir: str, proposals: List[Dict[str, Any]]
     ) -> str:
+        """Exporte un fichier désanonymisé suffixé '_nominatif'."""
         return DeanonFileIO.export_deanonymized_file(
             source_path, out_dir, proposals, cls.apply_replacements_to_text
         )

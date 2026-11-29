@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Module workspace_manager.py."""
 import configparser
 import hashlib
 import json
@@ -24,6 +27,7 @@ class WorkspaceManager:
     """
 
     def __init__(self, root_dir: str) -> None:
+        """Fonction __init__."""
         self.root_dir: str = os.path.abspath(root_dir)
         self.workspaces_base_dir: str = os.path.join(
             self.root_dir, DEFAULT_WORKSPACES_BASE_DIR
@@ -71,6 +75,7 @@ class WorkspaceManager:
         except OSError:
             pass
     def list_workspaces(self) -> List[Tuple[str, str]]:
+        """Fonction list_workspaces."""
         results: List[Tuple[str, str]] = []
         if not os.path.isdir(self.workspaces_base_dir):
             return results
@@ -82,6 +87,7 @@ class WorkspaceManager:
         return results
 
     def create_workspace(self, workspace_name: str) -> str:
+        """Fonction create_workspace."""
         clean_name: str = re.sub(
             r'[<>:"/\\|?*]+', "_", workspace_name.strip()
         ).strip(". ")
@@ -235,6 +241,7 @@ class WorkspaceManager:
 
     @classmethod
     def resolve_workspace_paths(cls, ini_path: str) -> Dict[str, str]:
+        """Fonction resolve_workspace_paths."""
         abs_ini: str = os.path.abspath(ini_path)
         ws_dir: str = os.path.dirname(abs_ini)
         cfg = configparser.ConfigParser()
@@ -242,6 +249,7 @@ class WorkspaceManager:
         cls._ensure_contacts_ini_keys(abs_ini, ws_dir, cfg)
 
         def _get(key: str, default_rel: str) -> str:
+            """Fonction _get."""
             raw: str = ""
             for sec in ("paths", "files", "PATHS", "FILES"):
                 if cfg.has_option(sec, key):
@@ -268,6 +276,7 @@ class WorkspaceManager:
         }
 
     def detect_zip_files(self, ini_path: str) -> List[str]:
+        """Fonction detect_zip_files."""
         paths = self.resolve_workspace_paths(ini_path)
         src_dir: str = paths["sources_dir"]
         zips: List[str] = []
@@ -398,5 +407,6 @@ class WorkspaceManager:
     def auto_organize_dropped_files(
         self, ini_path: str, force: bool = False
     ) -> Tuple[int, int]:
+        """Fonction auto_organize_dropped_files."""
         moved_c, moved_s, _ = self.scan_workspace_step1(ini_path, force=force)
         return moved_c, moved_s

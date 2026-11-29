@@ -1,6 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
 # Commandes pip à exécuter :
 # pip install pymupdf rapidocr-onnxruntime python-docx odfpy striprtf openpyxl python-pptx
 
+"""Module office_extractors.py."""
 from __future__ import annotations
 import os
 import re
@@ -24,6 +27,7 @@ class OfficeAndDocumentExtractor:
         config: Optional[PipelineConfig] = None,
         enable_ocr: bool = True,
     ) -> None:
+        """Fonction __init__."""
         self.config: Optional[PipelineConfig] = config
         self.enable_ocr: bool = (
             config.enable_ocr if config is not None else enable_ocr
@@ -32,6 +36,7 @@ class OfficeAndDocumentExtractor:
 
     @property
     def ocr_engine(self) -> Optional[RapidOCR]:
+        """Fonction ocr_engine."""
         if not self.enable_ocr:
             return None
         if self._ocr_engine is None:
@@ -61,6 +66,7 @@ class OfficeAndDocumentExtractor:
     def extract_pdf(
         self, pdf_source: Any, display_name: str, is_stream: bool = False
     ) -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_pdf."""
         import pymupdf
 
         doc: Optional[Any] = None
@@ -97,6 +103,7 @@ class OfficeAndDocumentExtractor:
                     pass
 
     def extract_image(self, file_path: str) -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_image."""
         if not self.enable_ocr:
             return None, "OCR désactivé dans config.ini"
         file_name: str = os.path.basename(file_path)
@@ -111,6 +118,7 @@ class OfficeAndDocumentExtractor:
         except Exception as exc:
             return None, f"Erreur OCR image ({exc})"
     def extract_docx(self, file_path: str) -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_docx."""
         from docx import Document as DocxDocument
 
         file_name: str = os.path.basename(file_path)
@@ -130,6 +138,7 @@ class OfficeAndDocumentExtractor:
             return None, f"Erreur extraction DOCX ({exc})"
 
     def extract_odt(self, file_path: str) -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_odt."""
         from odf import teletype
         from odf.opendocument import load as load_odt
         from odf.text import P as OdfP
@@ -150,6 +159,7 @@ class OfficeAndDocumentExtractor:
             return None, f"Erreur extraction ODT ({exc})"
 
     def extract_rtf(self, file_path: str) -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_rtf."""
         from striprtf.striprtf import rtf_to_text
 
         file_name: str = os.path.basename(file_path)
@@ -165,6 +175,7 @@ class OfficeAndDocumentExtractor:
 
     @staticmethod
     def _format_excel_cell(val: Any) -> str:
+        """Fonction _format_excel_cell."""
         if val is None:
             return ""
         if isinstance(val, float) and val.is_integer():
@@ -172,6 +183,7 @@ class OfficeAndDocumentExtractor:
         return str(val).strip()
 
     def extract_xlsx(self, file_path: str) -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_xlsx."""
         import openpyxl
 
         file_name: str = os.path.basename(file_path)
@@ -196,6 +208,7 @@ class OfficeAndDocumentExtractor:
             return None, f"Erreur extraction XLSX ({exc})"
 
     def extract_pptx(self, file_path: str) -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_pptx."""
         from pptx import Presentation
 
         file_name: str = os.path.basename(file_path)
@@ -214,6 +227,7 @@ class OfficeAndDocumentExtractor:
             return None, f"Erreur extraction PPTX ({exc})"
 
     def extract_html(self, file_path: str) -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_html."""
         file_name: str = os.path.basename(file_path)
         try:
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
@@ -226,6 +240,7 @@ class OfficeAndDocumentExtractor:
             return None, f"Erreur extraction HTML ({exc})"
 
     def extract_text_or_markdown(self, file_path: str) -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_text_or_markdown."""
         file_name: str = os.path.basename(file_path)
         try:
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
@@ -238,6 +253,7 @@ class OfficeAndDocumentExtractor:
             return None, f"Erreur lecture texte ({exc})"
 
     def extract_ics(self, file_path: str) -> Tuple[Optional[str], Optional[str]]:
+        """Fonction extract_ics."""
         file_name: str = os.path.basename(file_path)
         try:
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
