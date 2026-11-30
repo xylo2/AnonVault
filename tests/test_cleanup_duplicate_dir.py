@@ -24,6 +24,8 @@ class TestCleanupDuplicateDir(unittest.TestCase):
             os.path.join(ROOT_DIR, "doc_anonymizer", "outlook_extractor.py"),
             os.path.join(ROOT_DIR, "doc_anonymizer", "teams_chat_extractor.py"),
             os.path.join(ROOT_DIR, "doc_anonymizer", "chat_extractors.py"),
+            os.path.join(ROOT_DIR, "tests", "test_text_utils_and_lexicons.py"),
+            os.path.join(ROOT_DIR, "tests", "test_navigation_and_settings.py"),
         )
         for fpath in obsolete_files:
             if os.path.isfile(fpath):

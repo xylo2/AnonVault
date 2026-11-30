@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module text_utils.py."""
 import datetime
@@ -226,7 +225,6 @@ class DocumentTextUtils:
         if m_iso_ym:
             return f"{m_iso_ym.group(1)}-{m_iso_ym.group(2)}"
         return None
-
     @staticmethod
     def normalize_identifier(identifier: str) -> str:
         """Fonction normalize_identifier."""
@@ -260,6 +258,7 @@ class DocumentTextUtils:
     def atomic_write_text(file_path: str, content: str) -> None:
         """Fonction atomic_write_text."""
         SharedCoreUtils.atomic_write_text(file_path, content)
+
     @classmethod
     def _char_to_ocr_regex(cls, ch: str) -> str:
         """Fonction _char_to_ocr_regex."""
@@ -292,7 +291,6 @@ class DocumentTextUtils:
             return f"(?:{body})?" if has_end else body
 
         return _render(trie)
-
     @staticmethod
     def period_from_timestamp(ts: float) -> str:
         """Fonction period_from_timestamp."""
@@ -343,16 +341,16 @@ class DocumentTextUtils:
         """Fonction split_sms_addresses."""
         if not raw_address:
             return []
-        prepared: str = re.sub(r"(?<!^)(?=\+[1-9]\d{7,}|00[1-9]\d{7,})", "~", raw_address.strip())
+        prepared: str = re.sub(r"[;,]+", "~", raw_address.strip())
+        prepared = re.sub(r"(?<!^)(?=\+[1-9]\d{7,}|00[1-9]\d{7,})", "~", prepared)
         tokens: List[str] = [t.strip() for t in prepared.split("~") if t.strip()]
         result: List[str] = []
         for tok in tokens:
             norm: str = cls.normalize_any_phone(tok)
-            val: str = norm if norm else tok
+            val: str = norm if norm else (cls.normalize_identifier(tok) if "@" in tok else tok)
             if val and val not in result:
                 result.append(val)
         return result
-
     @classmethod
     def is_contact_identifier(cls, value: str) -> bool:
         """Fonction is_contact_identifier."""
