@@ -3,7 +3,7 @@ document-extractor @ git+https://github.com/xylo2/DocumentExtractor.git
 text-anonymizer @ git+https://github.com/xylo2/TextAnonymizer.git
 contact-normalizer @ git+https://github.com/xylo2/ContactsNormalizer.git
 audio-transcriber @ git+https://github.com/xylo2/AudioTranscriber.git
-PyMuPDF>=1.24.0
+PyMuPDF>=2.2
 pypdf>=4.0.0
 python-docx>=1.1.0
 openpyxl>=3.1.2
