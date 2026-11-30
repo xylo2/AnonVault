@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module teams_chat_extractor.py."""
 import datetime
@@ -22,6 +21,18 @@ class TeamsChatExtractor:
         self.config: Optional[Any] = config
 
     @staticmethod
+    def is_teams_vtt_file(file_path: str) -> bool:
+        """Vérifie si un fichier .vtt est une transcription WebVTT Teams."""
+        if not file_path or not os.path.isfile(file_path):
+            return False
+        try:
+            with open(file_path, "r", encoding="utf-8", errors="ignore") as f_vtt:
+                head: str = f_vtt.read(4096)
+            return "WEBVTT" in head.upper()
+        except OSError:
+            return False
+
+    @staticmethod
     def _register_discovered_email(
         discovered_emails: Optional[Any],
         email_addr: str,
@@ -37,7 +48,6 @@ class TeamsChatExtractor:
             discovered_emails.add(norm_m)
         elif isinstance(discovered_emails, dict):
             discovered_emails.setdefault(norm_m, display_name or norm_m)
-
     def _clean_teams_html_body(
         self,
         raw_html: str,
@@ -50,7 +60,7 @@ class TeamsChatExtractor:
         extra_mails: List[str] = []
 
         def _repl_at(m: re.Match) -> str:
-            """Fonction _repl_at."""
+            """Remplace une balise <at> en conservant le nom et l'e-mail."""
             attrs: str = m.group(1) or ""
             label: str = m.group(2).strip()
             m_mail = DocumentTextUtils.REGEX_EMAIL.search(attrs)
