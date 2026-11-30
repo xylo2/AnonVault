@@ -12,7 +12,7 @@ from typing import Any, List
 
 
 class GuiIngestMixin:
-    """Gestion de l'ajout de pièces, du glisser-déposer et du pré-scan de l'étape 1."""
+    """Gestion de l'ajout de pièces, du glisser-déposer et du pré-scan."""
 
     controller: Any
     current_ini_var: tk.StringVar
@@ -38,7 +38,8 @@ class GuiIngestMixin:
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
-        folder: str = self.controller.resolve_workspace_paths(ini_path).get(path_key, "")
+        paths_map = self.controller.resolve_workspace_paths(ini_path)
+        folder: str = paths_map.get(path_key, "")
         if folder:
             os.makedirs(folder, exist_ok=True)
             self._open_path_in_os(folder)
@@ -49,29 +50,40 @@ class GuiIngestMixin:
             return
         try:
             import ctypes
-            ctypes.windll.shell32.DragAcceptFiles(int(self.winfo_id()), True)  # type: ignore[attr-defined]
+            hwnd: int = int(self.winfo_id())  # type: ignore[attr-defined]
+            ctypes.windll.shell32.DragAcceptFiles(hwnd, True)
         except Exception:
             pass
-
     def _link_external_files(self) -> None:
-        """Ouvre un sélecteur de fichiers et les référence ou copie dans l'affaire."""
+        """Ouvre un sélecteur de fichiers et les référence ou copie."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
-            messagebox.showwarning("Dossier requis", "Veuillez d'abord ouvrir ou créer un dossier à l'étape 0.")
+            messagebox.showwarning(
+                "Dossier requis",
+                "Veuillez d'abord ouvrir ou créer un dossier à l'étape 0.",
+            )
             return
-        files = filedialog.askopenfilenames(title="Sélectionner des fichiers à ajouter à l'affaire")
+        files = filedialog.askopenfilenames(
+            title="Sélectionner des fichiers à ajouter à l'affaire"
+        )
         if files:
             self._ingest_selected_paths(list(files))
 
     def _link_external_folder(self) -> None:
-        """Ouvre un sélecteur de dossier et le référence ou copie dans l'affaire."""
+        """Ouvre un sélecteur de dossier et le référence ou copie."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
-            messagebox.showwarning("Dossier requis", "Veuillez d'abord ouvrir ou créer un dossier à l'étape 0.")
+            messagebox.showwarning(
+                "Dossier requis",
+                "Veuillez d'abord ouvrir ou créer un dossier à l'étape 0.",
+            )
             return
-        folder = filedialog.askdirectory(title="Sélectionner un dossier de pièces")
+        folder = filedialog.askdirectory(
+            title="Sélectionner un dossier de pièces"
+        )
         if folder:
             self._ingest_selected_paths([folder])
+
     def _open_selected_linked_source(self) -> None:
         """Ouvre dans l'explorateur la source externe sélectionnée."""
         if not hasattr(self, "links_tree"):
@@ -79,9 +91,16 @@ class GuiIngestMixin:
         sel = self.links_tree.selection()  # type: ignore[attr-defined]
         if sel:
             vals = self.links_tree.item(next(iter(sel)), "values")  # type: ignore[attr-defined]
-            if len(vals) >= 4 and vals[3]:
-                target_p: str = str(vals[3])
-                self._open_path_in_os(target_p if os.path.isdir(target_p) else os.path.dirname(target_p))
+            if len(vals) >= 4:
+                _, _, _, raw_target = vals[:4]
+                target_p: str = str(raw_target)
+                if target_p:
+                    dest: str = (
+                        target_p
+                        if os.path.isdir(target_p)
+                        else os.path.dirname(target_p)
+                    )
+                    self._open_path_in_os(dest)
 
     def _remove_selected_linked_source(self) -> None:
         """Retire du dossier la référence externe sélectionnée."""
@@ -91,32 +110,48 @@ class GuiIngestMixin:
         sel = self.links_tree.selection()  # type: ignore[attr-defined]
         if sel:
             vals = self.links_tree.item(next(iter(sel)), "values")  # type: ignore[attr-defined]
-            if len(vals) >= 4 and vals[3]:
-                self.controller.remove_linked_source(ini_path, str(vals[3]))
-                self._prewarm_cache_result = None
-                self._refresh_workspace_counters()  # type: ignore[attr-defined]
-                self.status_var.set("Référence externe retirée.")
-
+            if len(vals) >= 4:
+                _, _, _, raw_target = vals[:4]
+                if raw_target:
+                    self.controller.remove_linked_source(ini_path, str(raw_target))
+                    self._prewarm_cache_result = None
+                    self._refresh_workspace_counters()  # type: ignore[attr-defined]
+                    self.status_var.set("Référence externe retirée.")
     def _ingest_selected_paths(self, paths_list: List[str]) -> None:
-        """Référence ou copie les fichiers/dossiers sélectionnés et lance le pré-scan."""
+        """Référence ou copie les éléments sélectionnés et lance le pré-scan."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path or not paths_list:
             return
-        has_ext: bool = any(self.controller.inspect_storage_location(ini_path, p) for p in paths_list)
-        copy_ext: bool = messagebox.askyesno(
-            "Support externe détecté",
-            "Certains éléments se trouvent sur un support externe ou réseau.\n\n"
-            "Voulez-vous les COPIER dans le dossier du PC (recommandé) ?\n"
-            "Cliquez sur Non pour les référencer sur place.",
-        ) if has_ext else False
-        added_links, copied_local = self.controller.register_or_copy_sources(ini_path, paths_list, copy_external=copy_ext)
+        has_ext: bool = False
+        for target_p in paths_list:
+            is_ext, _ = self.controller.inspect_storage_location(
+                ini_path, target_p
+            )
+            if is_ext:
+                has_ext = True
+                break
+        copy_ext: bool = (
+            messagebox.askyesno(
+                "Support externe détecté",
+                "Certains éléments se trouvent sur un support externe ou réseau.\n\n"
+                "Voulez-vous les COPIER dans le dossier du PC (recommandé) ?\n"
+                "Cliquez sur Non pour les référencer sur place.",
+            )
+            if has_ext
+            else False
+        )
+        added_links, copied_local = self.controller.register_or_copy_sources(
+            ini_path, paths_list, copy_external=copy_ext
+        )
         self._prewarm_cache_result = None
-        self.status_var.set(f"Ajout terminé : {added_links} référence(s), {copied_local} copie(s).")
+        self.status_var.set(
+            f"Ajout terminé : {added_links} référence(s), {copied_local} copie(s)."
+        )
         self._refresh_workspace_counters()  # type: ignore[attr-defined]
         self._trigger_silent_prewarm(force=True)
 
     def _update_step1_bg_label(self, detail: str) -> None:
-        """Met à jour le libellé détaillé de l'étape 1 dans la barre globale."""
+        """Met à jour le libellé de l'étape 1 dans la barre globale."""
         if getattr(self, "_closing", False) or not hasattr(self, "_set_background_task"):
             return
         try:
@@ -132,14 +167,17 @@ class GuiIngestMixin:
         """Calcule la signature courante des sources d'un espace de travail."""
         paths = self.controller.resolve_workspace_paths(ini_path)
         return self.controller.ws_manager.compute_sources_signature(paths)
-
     def _run_step1_scan_worker(self, ini_path: str) -> None:
         """Classe les fichiers déposés et recherche les doublons en arrière-plan."""
         moved_c = moved_s = 0
         dups: List[Any] = []
         try:
-            self._update_step1_bg_label("Étape 1 : classement des carnets, SMS et messageries...")
-            moved_c, moved_s, dups = self.controller.ws_manager.scan_workspace_step1(ini_path)
+            self._update_step1_bg_label(
+                "Étape 1 : classement des carnets, SMS et messageries..."
+            )
+            moved_c, moved_s, dups = (
+                self.controller.ws_manager.scan_workspace_step1(ini_path)
+            )
         except Exception:
             dups = []
         post_sig: str = self._current_workspace_sig(ini_path)
@@ -149,38 +187,55 @@ class GuiIngestMixin:
             self._step1_scanning_ini = ""
             self._prewarm_cache_result = (ini_path, post_sig, moved_c, moved_s, dups)
             self._update_step1_bg_label("")
-            if not getattr(self, "_closing", False) and ini_path == self.current_ini_var.get():
-                if hasattr(self, "_refresh_workspace_counters"):
-                    self._refresh_workspace_counters()  # type: ignore[attr-defined]
+            if (
+                not getattr(self, "_closing", False)
+                and ini_path == self.current_ini_var.get()
+                and hasattr(self, "_refresh_workspace_counters")
+            ):
+                self._refresh_workspace_counters()  # type: ignore[attr-defined]
 
-        if getattr(self, "_sync_docs_tasks", False) and not getattr(self, "_force_async_bg", False):
+        is_sync: bool = getattr(self, "_sync_docs_tasks", False) and not getattr(
+            self, "_force_async_bg", False
+        )
+        if is_sync:
             _finish()
         elif not getattr(self, "_closing", False) and hasattr(self, "after"):
             try:
                 self.after(0, _finish)  # type: ignore[attr-defined]
             except (RuntimeError, tk.TclError):
                 self._step1_scanning_ini = ""
-                self._prewarm_cache_result = (ini_path, post_sig, moved_c, moved_s, dups)
+                self._prewarm_cache_result = (
+                    ini_path, post_sig, moved_c, moved_s, dups
+                )
                 if hasattr(self, "_bg_tasks"):
                     self._bg_tasks.pop("step1_scan", None)  # type: ignore[attr-defined]
 
     def _trigger_silent_prewarm(self, force: bool = False) -> None:
-        """Déclenche l'analyse silencieuse de l'étape 1 sans bloquer l'interface."""
+        """Déclenche l'analyse silencieuse de l'étape 1 sans bloquer l'UI."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path or not os.path.isfile(ini_path):
             return
         cur_sig: str = self._current_workspace_sig(ini_path)
         cached = getattr(self, "_prewarm_cache_result", None)
-        if not force and isinstance(cached, tuple) and len(cached) == 5 and cached[0] == ini_path and cached[1] == cur_sig:
-            return
+        if not force and isinstance(cached, tuple) and len(cached) == 5:
+            c_ini, c_sig, _, _, _ = cached
+            if c_ini == ini_path and c_sig == cur_sig:
+                return
         if not force and getattr(self, "_step1_scanning_ini", "") == ini_path:
             return
         self._step1_scanning_ini = ini_path
-        self._update_step1_bg_label("Étape 1 : analyse des pièces déposées en cours...")
-        if getattr(self, "_sync_docs_tasks", False) and not getattr(self, "_force_async_bg", False):
+        self._update_step1_bg_label(
+            "Étape 1 : analyse des pièces déposées en cours..."
+        )
+        is_sync: bool = getattr(self, "_sync_docs_tasks", False) and not getattr(
+            self, "_force_async_bg", False
+        )
+        if is_sync:
             self._run_step1_scan_worker(ini_path)
             return
-        threading.Thread(target=self._run_step1_scan_worker, args=(ini_path,), daemon=True).start()
+        threading.Thread(
+            target=self._run_step1_scan_worker, args=(ini_path,), daemon=True
+        ).start()
 
     def _advance_from_documents(self) -> None:
         """Passe immédiatement vers Doublons (si détectés) ou Contacts."""
@@ -189,13 +244,16 @@ class GuiIngestMixin:
             return
         cur_sig: str = self._current_workspace_sig(ini_path)
         cached = getattr(self, "_prewarm_cache_result", None)
-        if isinstance(cached, tuple) and len(cached) == 5 and cached[0] == ini_path and cached[1] == cur_sig:
-            dups = list(cached[4])
-        elif getattr(self, "_sync_docs_tasks", False):
+        cache_hit: bool = False
+        dups: List[Any] = []
+        if isinstance(cached, tuple) and len(cached) == 5:
+            c_ini, c_sig, _, _, c_dups = cached
+            if c_ini == ini_path and c_sig == cur_sig:
+                dups = list(c_dups)
+                cache_hit = True
+        if not cache_hit and getattr(self, "_sync_docs_tasks", False):
             _, _, dups = self.controller.ws_manager.scan_workspace_step1(ini_path)
             self._refresh_workspace_counters()  # type: ignore[attr-defined]
-        else:
-            dups = []
         if dups:
             self.duplicate_filter_items = dups
             self._show_page("duplicates")  # type: ignore[attr-defined]

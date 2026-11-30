@@ -60,3 +60,6 @@ docs/*.pdf
 
 # Icônes temporaires de contour de cache Windows
 assets/anonvault_icon_*.ico
+
+todo.txt
+todo.md

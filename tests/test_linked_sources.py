@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
@@ -15,12 +15,13 @@ if ROOT_DIR not in sys.path:
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.dossier_exporter import LawyerDossierExporter
 from doc_anonymizer.gui_controller import AnonymizerGuiController
+from doc_anonymizer.gui_ingest_mixin import GuiIngestMixin
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
 from doc_anonymizer.pipeline_runner import DocAnonymizerPipelineRunner
 
 
 class TestLinkedSourcesReadOnly(unittest.TestCase):
-    """Vérifie que les fichiers référencés ne sont jamais modifiés, renommés ni déplacés."""
+    """Vérifie que les fichiers référencés ne sont jamais modifiés ni déplacés."""
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_linked_ro_")
@@ -35,6 +36,28 @@ class TestLinkedSourcesReadOnly(unittest.TestCase):
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_root, ignore_errors=True)
 
+    def test_local_same_drive_ingest_does_not_prompt_external_dialog(self) -> None:
+        """Vérifie qu'un fichier sur le même disque ne déclenche pas la modale réseau."""
+        ini_path: str = self.ctrl.create_workspace("Dossier_Local_Meme_Disque")
+        local_dir: str = os.path.join(self.tmp_root, "mes_pieces_locales")
+        os.makedirs(local_dir, exist_ok=True)
+        local_file: str = os.path.join(local_dir, "contrat_local.txt")
+        with open(local_file, "w", encoding="utf-8") as f_loc:
+            f_loc.write("Document sur le même disque local.\n")
+
+        dummy_ui = type("DummyIngestUI", (GuiIngestMixin,), {})()
+        dummy_ui.controller = self.ctrl
+        dummy_ui.current_ini_var = type("Var", (), {"get": lambda self: ini_path})()
+        dummy_ui.status_var = type("Var", (), {"set": lambda self, _v: None})()
+        dummy_ui._refresh_workspace_counters = lambda: None
+        dummy_ui._trigger_silent_prewarm = lambda force=False: None
+
+        with patch("doc_anonymizer.gui_ingest_mixin.messagebox.askyesno") as mock_ask:
+            dummy_ui._ingest_selected_paths([local_file])
+            mock_ask.assert_not_called()
+
+        links = self.ctrl.list_linked_sources(ini_path)
+        self.assertEqual(len(links), 1)
     def test_linked_files_and_folders_are_never_modified_or_moved(self) -> None:
         ini_path: str = self.ctrl.create_workspace("Dossier_Liens_RO")
         paths = self.ctrl.resolve_workspace_paths(ini_path)
