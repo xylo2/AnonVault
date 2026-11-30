@@ -67,7 +67,6 @@ class TestExtraCoverage86(unittest.TestCase):
         try:
             app.gate_new_name_var.set("Dossier_Extra_86")
             app._confirm_gate_and_workspace()
-            ini_p: str = app.current_ini_var.get()
 
             with patch.object(app, "_open_path_in_os") as mock_open:
                 app._open_sms_exports_folder()
@@ -98,6 +97,41 @@ class TestExtraCoverage86(unittest.TestCase):
             gw.set_screen_reader_mode(orig_sr)
             gui_anonymizer.ROOT_DIR = orig_root
             shutil.rmtree(tmp_root, ignore_errors=True)
+
+    def test_code_rules_and_deanon_file_io_edge_branches(self) -> None:
+        """Couvre check_code_rules (audit + erreurs + auto-fix) et DeanonFileIO."""
+        import docx
+        from doc_anonymizer.deanon_catalog_loader import DeanonCatalogLoader
+        from doc_anonymizer.deanon_file_io import DeanonFileIO
+        import tools.check_code_rules as ccr
+
+        self.assertEqual(ccr.main([]), 0)
+        with tempfile.TemporaryDirectory(prefix="test_ccr_io_") as tmp_d:
+            bad_py: str = os.path.join(tmp_d, "bad_mod.py")
+            with open(bad_py, "w", encoding="utf-8") as f_b:
+                f_b.write("def no_doc():\n    return 1\n")
+            with patch.object(ccr, "iter_project_python_files", return_value=[bad_py]):
+                self.assertEqual(ccr.main(["--fix-docstrings"]), 1)
+
+            docx_p: str = os.path.join(tmp_d, "retour.docx")
+            doc = docx.Document()
+            doc.add_paragraph("Bonjour Camille D.")
+            tbl = doc.add_table(rows=1, cols=1)
+            tbl.cell(0, 0).text = "Marc L."
+            doc.save(docx_p)
+
+            out_d: str = os.path.join(tmp_d, "nom")
+            rep_fn = lambda s, _p: s.replace("Camille D.", "Camille Dupont").replace("Marc L.", "Marc Lefevre")
+            exp_docx: str = DeanonFileIO.export_deanonymized_file(docx_p, out_d, [], rep_fn)
+            self.assertIn("Camille Dupont", DeanonFileIO.read_document_text(exp_docx))
+            self.assertIn("Marc Lefevre", DeanonFileIO.read_document_text(exp_docx))
+
+            loader = DeanonCatalogLoader({"workspace_root": tmp_d})
+            loader.register_date_candidate("2015-06-14", "Test ISO")
+            loader.register_location_candidate("Bourg-Beta", "Test Lieu")
+            loader.vote_person_candidate("Camille D.", "Camille Dupont (Famille)", "Test", weight=3)
+            self.assertIn("[JOUR_MOIS_MASQUES]/2015", loader.token_to_candidates)
+            self.assertIn("Bourg-Beta", loader.known_locations)
 
 
 if __name__ == "__main__":
