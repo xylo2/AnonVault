@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 import json
 import os
@@ -9,6 +8,7 @@ import sys
 import tempfile
 import tkinter as tk
 import unittest
+from unittest.mock import patch
 import zipfile
 
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -52,6 +52,53 @@ class TestAnonymizerGuiApp(unittest.TestCase):
         self.app.gate_new_name_var.set(name)
         self.app._confirm_gate_and_workspace()
         return self.app.current_ini_var.get()
+    def test_deanon_and_lawyer_pack_end_to_end_gui_flow(self) -> None:
+        """Vérifie la désanonymisation d'un retour IA et l'export Pack Avocat depuis la GUI."""
+        ini_path: str = self._create_and_open_test_workspace("Dossier_Deanon_Avocat_GUI")
+        paths = self.app.controller.resolve_workspace_paths(ini_path)
+
+        with open(paths["mapping_file"], "w", encoding="utf-8") as f_m:
+            json.dump({"Camille Dupont": {"alias": "Camille D.", "real_name": "Camille Dupont"}}, f_m)
+
+        raw_txt: str = os.path.join(paths["transcriptions_dir"], "2024-06", "Documents", "piece_1.txt")
+        os.makedirs(os.path.dirname(raw_txt), exist_ok=True)
+        with open(raw_txt, "w", encoding="utf-8") as f_tr:
+            f_tr.write("Compte rendu nominatif de Camille Dupont.\n")
+
+        ai_reply: str = os.path.join(self.tmp_root, "synthese_ia.txt")
+        with open(ai_reply, "w", encoding="utf-8") as f_ai:
+            f_ai.write("Analyse : Camille D. rencontre Dr X. au sujet du dossier.\n")
+
+        self.app.deanon_files = [ai_reply]
+        self.app._show_page("deanon")
+        self.assertGreaterEqual(len(self.app.deanon_proposals), 2)
+
+        idx_dr = next(i for i, p in enumerate(self.app.deanon_proposals) if p["token"] == "Dr X.")
+        self.app.deanon_tree.selection_set(str(idx_dr))
+        self.app._on_deanon_row_selected()
+        self.app.deanon_edit_val_var.set("Dr Valmont")
+        self.app._apply_deanon_row_edit()
+
+        with patch("doc_anonymizer.gui_audit_export_mixin.messagebox.showinfo"), patch.object(
+            self.app, "_open_path_in_os"
+        ):
+            self.app._export_deanonymized_files()
+
+        nom_file: str = os.path.join(paths["workspace_root"], "retour_ia_nominatif", "synthese_ia_nominatif.txt")
+        self.assertTrue(os.path.isfile(nom_file))
+        with open(nom_file, "r", encoding="utf-8") as f_nom:
+            nom_txt: str = f_nom.read()
+        self.assertIn("Camille Dupont", nom_txt)
+        self.assertIn("Dr Valmont", nom_txt)
+
+        self.app._set_workflow_mode("lawyer", navigate=False)
+        self.app._show_page("export")
+        self.app.lawyer_filter_mode_var.set("all")
+        with patch("doc_anonymizer.gui_audit_export_mixin.messagebox.showinfo"), patch.object(
+            self.app, "_open_path_in_os"
+        ):
+            self.app._export_lawyer_pack()
+        self.assertTrue(os.path.isfile(os.path.join(paths["workspace_root"], "pack_avocat", "Pack_Avocat_Complet.zip")))
     def test_accessibility_keyboard_zoom_persistence_and_screen_reader_mode(self) -> None:
         """Vérifie le zoom texte (Ctrl +/-/0), la persistance et la navigation clavier."""
         ini_path: str = self._create_and_open_test_workspace("Dossier_Accessibilite")
