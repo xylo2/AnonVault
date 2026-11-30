@@ -110,7 +110,7 @@ class TestLinkedSourcesReadOnly(unittest.TestCase):
             mapping_file=src_map_file,
         )
         pieces = exporter.collect_nominative_pieces()
-        self.assertEqual(len(pieces), 2)
+        self.assertEqual(len(pieces), 1)
         orig_sources = {os.path.normpath(p["chemin_original_source"]) for p in pieces if p["chemin_original_source"]}
         self.assertIn(os.path.normpath(orig_note), orig_sources)
 

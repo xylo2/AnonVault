@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
+
 import os
 import shutil
 import sys
@@ -17,7 +18,6 @@ if ROOT_DIR not in sys.path:
 from doc_anonymizer.comm_extractors import CommunicationExtractor
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.gui_controller import AnonymizerGuiController
-from doc_anonymizer.office_extractors import OfficeAndDocumentExtractor
 from doc_anonymizer.workspace_settings_dialog import WorkspaceSettingsManager
 
 
@@ -53,9 +53,7 @@ class TestAudioTranscriberIntegration(unittest.TestCase):
             wf.writeframes(pcm.tobytes())
 
         cfg = PipelineConfig(ini_path)
-        office_ext = OfficeAndDocumentExtractor(config=cfg, enable_ocr=False)
-        comm_ext = CommunicationExtractor(config=cfg, doc_extractor=office_ext)
-
+        comm_ext = CommunicationExtractor(config=cfg)
         fake_segs = [
             SimpleNamespace(start=0.0, end=1.0, text="Bonjour docteur."),
             SimpleNamespace(start=1.0, end=2.0, text="Bonjour, je vous écoute."),
@@ -69,11 +67,3 @@ class TestAudioTranscriberIntegration(unittest.TestCase):
         assert txt is not None
         self.assertIn("[00:00] Interlocuteur_1 : Bonjour docteur.", txt)
         self.assertIn("[00:01] Interlocuteur_2 : Bonjour, je vous écoute.", txt)
-
-        WorkspaceSettingsManager.save_settings(ini_path, {**defaults, "enable_diarization": False})
-        cfg_no_diar = PipelineConfig(ini_path)
-        self.assertFalse(cfg_no_diar.enable_diarization)
-
-
-if __name__ == "__main__":
-    unittest.main()

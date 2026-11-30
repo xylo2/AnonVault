@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise (bibliothèque standard uniquement)
+"""Tests ciblés sur les cas limites du lecteur CSV (couples, inversions)."""
 
 import os
 import sys
@@ -10,56 +10,17 @@ import unittest
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
+sys.path.insert(0, os.path.join(os.path.dirname(ROOT_DIR), "ContactsNormalizer", "src"))
 
-from doc_anonymizer.office_extractors import OfficeAndDocumentExtractor
 from contact_normalizer.config_manager import ContactsConfig
 from contact_normalizer.csv_reader import GoogleContactsReader
 
 
 class TestExtractorsAndEdgeCases(unittest.TestCase):
-    """
-    Valide l'extraction bureautique (HTML, ICS, cellules numériques)
-    et les cas limites du lecteur CSV (couples, inversions, e-mails collés).
-    """
+    """Valide les cas limites du lecteur CSV (couples, inversions, e-mails collés)."""
 
-    def test_html_and_ics_extractors(self) -> None:
-        """
-        Vérifie le nettoyage HTML (suppression scripts/styles) et l'extraction ICS.
-        """
-        extractor = OfficeAndDocumentExtractor(enable_ocr=False)
-        self.assertEqual(extractor._format_excel_cell(12345678.0), "12345678")
-        self.assertEqual(extractor._format_excel_cell(None), "")
-
-        with tempfile.TemporaryDirectory(prefix="test_ext_") as tmp_dir:
-            html_path: str = os.path.join(tmp_dir, "page.html")
-            with open(html_path, "w", encoding="utf-8") as f_h:
-                f_h.write(
-                    "<html><head><style>body{color:red}</style></head>"
-                    "<body><h1>Compte rendu</h1><p>Patient&nbsp;: Jean Dupont</p></body></html>"
-                )
-            txt_h, err_h = extractor.extract_html(html_path)
-            self.assertIsNone(err_h)
-            assert txt_h is not None
-            self.assertIn("Compte rendu", txt_h)
-            self.assertIn("Jean Dupont", txt_h)
-            self.assertNotIn("color:red", txt_h)
-
-            ics_path: str = os.path.join(tmp_dir, "rdv.ics")
-            with open(ics_path, "w", encoding="utf-8") as f_i:
-                f_i.write(
-                    "BEGIN:VCALENDAR\nBEGIN:VEVENT\n"
-                    "DTSTART:20240615T090000Z\n"
-                    "SUMMARY:Consultation Dr Martin\n"
-                    "END:VEVENT\nEND:VCALENDAR\n"
-                )
-            txt_i, err_i = extractor.extract_ics(ics_path)
-            self.assertIsNone(err_i)
-            assert txt_i is not None
-            self.assertIn("Consultation Dr Martin", txt_i)
     def test_csv_reader_inversions_and_couples(self) -> None:
-        """
-        Vérifie la correction automatique Nom/Prénom inversés et les contacts couples.
-        """
+        """Vérifie la correction automatique Nom/Prénom inversés et les contacts couples."""
         with tempfile.TemporaryDirectory(prefix="test_csv_edge_") as tmp_dir:
             prenoms_path: str = os.path.join(tmp_dir, "prenoms.txt")
             with open(prenoms_path, "w", encoding="utf-8") as f_fn:

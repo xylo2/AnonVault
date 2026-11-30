@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Tests métier à forte valeur ajoutée sur messageries, cache, Outlook et Pack Avocat."""
+"""Tests métier sur messageries, cache, Outlook et Pack Avocat."""
 
 import json
 import os
@@ -19,10 +19,9 @@ from doc_anonymizer.chat_filter_manager import ChatFilterManager
 from doc_anonymizer.comm_cache_index import CommunicationExtractionCache
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
+from doc_anonymizer.doc_extractor_bridge import create_document_extractor
 from doc_anonymizer.dossier_exporter import LawyerDossierExporter
 from doc_anonymizer.extraction_runner import DocumentExtractionRunner
-from doc_anonymizer.office_extractors import OfficeAndDocumentExtractor
-from doc_anonymizer.outlook_extractor import OutlookArchiveExtractor
 
 
 class TestBusinessModulesCoverage(unittest.TestCase):
@@ -49,11 +48,8 @@ class TestBusinessModulesCoverage(unittest.TestCase):
                 json.dump({"id": 2, "type": "personal_chat", "name": "Canal TG", "messages": [{"from": "Eve", "date_unixtime": "1700000000", "text": "Info"}]}, f_t)
 
             paths = {
-                "workspace_root": tmp_d,
-                "sources_dir": src_d,
-                "contacts_dir": c_d,
-                "input_contacts_dir": c_d,
-                "mapping_file": os.path.join(c_d, "mapping.json"),
+                "workspace_root": tmp_d, "sources_dir": src_d, "contacts_dir": c_d,
+                "input_contacts_dir": c_d, "mapping_file": os.path.join(c_d, "mapping.json"),
                 "contacts_file": os.path.join(c_d, "contacts.txt"),
                 "selected_extraction_contacts_file": os.path.join(c_d, "sel.txt"),
             }
@@ -65,7 +61,7 @@ class TestBusinessModulesCoverage(unittest.TestCase):
             reloaded = mgr.build_chat_filter_items()
             self.assertEqual(sum(1 for x in reloaded if x["selected"]), 2)
     def test_comm_cache_invalidation_and_strict_chat_whitelist_leak_guard(self) -> None:
-        """Garantit l'invalidation du cache à la modification et zéro fuite hors liste blanche."""
+        """Garantit l'invalidation du cache et zéro fuite hors liste blanche."""
         with tempfile.TemporaryDirectory(prefix="test_cache_leak_") as tmp_d:
             cache = CommunicationExtractionCache(tmp_d)
             sms_file: str = os.path.join(tmp_d, "sms.xml")
@@ -123,7 +119,7 @@ class TestBusinessModulesCoverage(unittest.TestCase):
             self.assertIn("Preuve utile.", extracted_body)
             self.assertNotIn("Message non autorise.", extracted_body)
     def test_outlook_nested_pst_pdf_attachments_and_dossier_fallback(self) -> None:
-        """Vérifie l'extraction récursive PST avec PDF joint et le repli Pack Avocat."""
+        """Vérifie l'extraction PST avec PDF joint et le repli Pack Avocat."""
         pdf_doc = pymupdf.open()
         page = pdf_doc.new_page()
         page.insert_text(
@@ -136,7 +132,6 @@ class TestBusinessModulesCoverage(unittest.TestCase):
         class _FakePstAtt:
             name = "ordonnance_pst.pdf"
             size = len(pdf_bytes)
-
             def read_buffer(self, _sz: int) -> bytes:
                 return pdf_bytes
 
@@ -148,46 +143,38 @@ class TestBusinessModulesCoverage(unittest.TestCase):
             plain_text_body = ""
             html_body = b"<p>Veuillez trouver le certificat medical.</p>"
             number_of_attachments = 1
-
             def get_attachment(self, _idx: int) -> _FakePstAtt:
                 return _FakePstAtt()
 
         class _FakeChildFolder:
             number_of_sub_messages = 1
             number_of_sub_folders = 0
-
             def get_sub_message(self, _idx: int) -> _FakeSubMsg:
                 return _FakeSubMsg()
 
         class _FakeRootFolder:
             number_of_sub_messages = 0
             number_of_sub_folders = 1
-
             def get_sub_folder(self, _idx: int) -> _FakeChildFolder:
                 return _FakeChildFolder()
 
         class _FakePst:
-            def open(self, _p: str) -> None:
-                pass
-
-            def get_root_folder(self) -> _FakeRootFolder:
-                return _FakeRootFolder()
-
-            def close(self) -> None:
-                pass
-
-        off = OfficeAndDocumentExtractor(enable_ocr=False)
-        out_ext = OutlookArchiveExtractor(off)
-        disc: set[str] = set()
-        with mock.patch.dict(sys.modules, {"pypff": types.SimpleNamespace(file=_FakePst)}):
-            by_m, err = out_ext.extract_pst_or_ost("archive.pst", set(), disc)
-        self.assertIsNone(err)
-        self.assertIn("2024-08", by_m)
-        joined: str = "\n".join(by_m["2024-08"])
-        self.assertIn("Veuillez trouver le certificat medical.", joined)
-        self.assertIn("Ordonnance medicale jointe", joined)
+            def open(self, _p: str) -> None: pass
+            def get_root_folder(self) -> _FakeRootFolder: return _FakeRootFolder()
+            def close(self) -> None: pass
 
         with tempfile.TemporaryDirectory(prefix="test_dossier_fb_") as tmp_d:
+            pst_p: str = os.path.join(tmp_d, "archive.pst")
+            with open(pst_p, "wb") as f_p:
+                f_p.write(b"pst")
+            ext = create_document_extractor(enable_ocr=False)
+            with mock.patch.dict(sys.modules, {"pypff": types.SimpleNamespace(file=_FakePst)}):
+                res_pst = ext.extract_file(pst_p)
+            self.assertEqual(next(iter(res_pst.documents)).period, "2024-08")
+            joined: str = next(iter(res_pst.documents)).content
+            self.assertIn("Veuillez trouver le certificat medical.", joined)
+            self.assertIn("Ordonnance medicale jointe", joined)
+
             res_d: str = os.path.join(tmp_d, "results")
             lot_d: str = os.path.join(res_d, "batch_01")
             os.makedirs(lot_d, exist_ok=True)

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 import json
 import os
@@ -9,7 +8,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
@@ -19,9 +18,8 @@ from doc_anonymizer.chat_prescanner import ChatContactPrescanner
 from doc_anonymizer.comm_extractors import CommunicationExtractor
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_rules_loader import ContactRulesLoader
+from doc_anonymizer.doc_extractor_bridge import create_document_extractor
 from doc_anonymizer.manual_contacts_importer import AuditManualContactsImporter
-from doc_anonymizer.office_extractors import OfficeAndDocumentExtractor
-from doc_anonymizer.teams_chat_extractor import TeamsChatExtractor
 sys.path.insert(0, os.path.join(os.path.dirname(ROOT_DIR), "ContactsNormalizer", "src"))
 from contact_normalizer.config_manager import ContactsConfig
 from contact_normalizer.vcard_reader import VCardContactsReader
@@ -69,7 +67,6 @@ class TestBoostCoverage85(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
-
     def test_vcard_reader_quoted_printable_folding_and_org(self) -> None:
         """Couvre VCardContactsReader (lignes dépliées, QUOTED-PRINTABLE, N, FN, ORG, TEL, EMAIL)."""
         vcf_path: str = os.path.join(self.tmp_dir, "input_contacts", "apple_contacts.vcf")
@@ -99,6 +96,7 @@ class TestBoostCoverage85(unittest.TestCase):
         self.assertEqual(mapped.get("+33 6 12 3456 78"), "Camille-Marie Dupont")
         self.assertEqual(mapped.get("contact@cabinet-sante.fr"), "Cabinet AnonVault Lyon")
         self.assertEqual(reader.parse_file(os.path.join(self.tmp_dir, "inexistant.vcf")), [])
+
     def test_manual_contacts_importer_full_flow(self) -> None:
         """Couvre AuditManualContactsImporter (lecture audit, seuils, exclusions, écriture)."""
         os.makedirs(os.path.dirname(self.config.audit_report_file), exist_ok=True)
@@ -127,9 +125,8 @@ class TestBoostCoverage85(unittest.TestCase):
         self.assertIn("Sophie Delacroix = Sophie D.", content)
         self.assertNotIn("Tribunal Lyon", content)
         self.assertNotIn("Claire Rare", content)
-
     def test_chat_prescanner_vtt_sms_eml_and_teams_mentions(self) -> None:
-        """Couvre ChatContactPrescanner (.vtt, .xml, .eml, JSON participants) et TeamsChatExtractor."""
+        """Couvre ChatContactPrescanner (.vtt, .xml, .eml, JSON participants) et DocumentExtractor Teams."""
         src_dir: str = self.config.sources_dir
         with open(os.path.join(src_dir, "reunion.vtt"), "w", encoding="utf-8") as f_vtt:
             f_vtt.write(
@@ -154,27 +151,27 @@ class TestBoostCoverage85(unittest.TestCase):
         self.assertGreaterEqual(added_chats, 2)
         self.assertGreaterEqual(added_emails, 3)
 
-        teams_ext = TeamsChatExtractor(self.config)
-        disc_dict: dict[str, str] = {}
-        payload = [
-            {
-                "messageType": "message",
-                "createdDateTime": "1730000000000",
-                "from": {"user": {"displayName": "Marc Lefevre", "userPrincipalName": "marc@org.fr"}},
-                "content": '<p>Bonjour <at email="claire@org.fr">Claire</at></p>',
-                "attachments": [{"name": "rapport.pdf"}, "annexe.docx"],
-                "mentions": [{"mentioned": {"user": {"email": "sophie@org.fr", "displayName": "Sophie"}}}],
-            }
-        ]
-        rendered = teams_ext.extract_teams_json("flat_teams.json", payload, disc_dict)
-        self.assertTrue(rendered)
-        joined_teams: str = "\n".join(rendered.values())
-        self.assertIn("rapport.pdf", joined_teams)
-        self.assertIn("claire@org.fr", disc_dict)
+        teams_file: str = os.path.join(self.tmp_dir, "flat_teams.json")
+        with open(teams_file, "w", encoding="utf-8") as f_tm:
+            json.dump(
+                [
+                    {
+                        "messageType": "message",
+                        "createdDateTime": "1730000000000",
+                        "from": {"user": {"displayName": "Marc Lefevre", "userPrincipalName": "marc@org.fr"}},
+                        "content": "<p>Bonjour Claire</p>",
+                    }
+                ],
+                f_tm,
+            )
+        ext = create_document_extractor(enable_ocr=False)
+        res_teams = ext.extract_file(teams_file)
+        self.assertIn("Bonjour Claire", next(iter(res_teams.documents)).content)
+        self.assertIn("marc@org.fr", res_teams.discovered_emails)
+
     def test_comm_extractor_audio_and_aup3_with_mock_whisper(self) -> None:
         """Couvre CommunicationExtractor.extract_audio et extract_audacity_aup3 sans modèle réel."""
-        office_ext = OfficeAndDocumentExtractor(config=self.config, enable_ocr=False)
-        comm_ext = CommunicationExtractor(config=self.config, doc_extractor=office_ext)
+        comm_ext = CommunicationExtractor(config=self.config)
 
         fake_seg = MagicMock()
         fake_seg.start = 65.0

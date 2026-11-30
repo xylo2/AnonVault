@@ -1,42 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
+"""Pré-scan rapide des chats, SMS et e-mails via DocumentExtractor."""
 
-"""Module chat_prescanner.py."""
-import email
-import email.header
-import email.utils
-import inspect
 import json
-import mailbox
 import os
 import re
-from types import SimpleNamespace
 import xml.etree.ElementTree as ET
 from typing import Any, Dict, List, Optional, Set, Tuple
-from doc_anonymizer import chat_extractors
-from doc_anonymizer.office_extractors import OfficeAndDocumentExtractor
-from doc_anonymizer.outlook_extractor import OutlookArchiveExtractor
-from doc_anonymizer.teams_chat_extractor import TeamsChatExtractor
+from doc_anonymizer.doc_extractor_bridge import (
+    DocumentExtractor,
+    create_document_extractor,
+)
 from doc_anonymizer.text_utils import DocumentTextUtils
-
-
-def _instantiate_chat_extractor(config: Optional[Any] = None) -> Any:
-    """Instancie dynamiquement MultiPlatformChatExtractor avec une configuration minimale."""
-    cfg_obj: Any = config or SimpleNamespace(
-        known_first_names=set(),
-        excluded_words=set(),
-        masked_locations=set(),
-        surname_collisions=set(),
-    )
-    for attr in dir(chat_extractors):
-        obj = getattr(chat_extractors, attr)
-        if isinstance(obj, type) and hasattr(obj, "extract_json_chat"):
-            sig = inspect.signature(obj.__init__)
-            if len(sig.parameters) > 1:
-                return obj(cfg_obj)
-            return obj()
-    raise ImportError("Aucune classe extract_json_chat trouvée dans chat_extractors.py.")
 
 
 class ChatContactPrescanner:
@@ -46,7 +21,7 @@ class ChatContactPrescanner:
     """
 
     SENDER_LINE_RE = re.compile(
-        r"^\[\d{4}-\d{2}-\d{2}[^\]]*\]\s*DE\s*:\s*([^\r\n(]+)",
+        r"^(?:\[\d{4}-\d{2}-\d{2}[^\]]*\]\s*DE\s*:\s*|\[[^\]]+\]\s*)([^\r\n(:]+)",
         re.MULTILINE,
     )
 
@@ -58,35 +33,15 @@ class ChatContactPrescanner:
         contacts_file: str = "",
         known_first_names: Optional[Set[str]] = None,
     ) -> None:
-        """Fonction __init__."""
+        """Initialise le pré-scanner avec DocumentExtractor sans OCR."""
         self.sources_dir: str = sources_dir
         self.discovered_chats_file: str = discovered_chats_file
         self.discovered_emails_file: str = discovered_emails_file
         self.contacts_file: str = contacts_file
         self.known_first_names: Set[str] = known_first_names or set()
-        dummy_cfg = SimpleNamespace(
-            known_first_names=self.known_first_names,
-            excluded_words=set(),
-            masked_locations=set(),
-            surname_collisions=set(),
+        self.doc_extractor: DocumentExtractor = create_document_extractor(
+            enable_ocr=False
         )
-        self.chat_extractor: Any = _instantiate_chat_extractor(dummy_cfg)
-        self.teams_extractor: TeamsChatExtractor = TeamsChatExtractor(dummy_cfg)
-        self.outlook_extractor: OutlookArchiveExtractor = OutlookArchiveExtractor(
-            OfficeAndDocumentExtractor(enable_ocr=False)
-        )
-    @staticmethod
-    def _decode_mime_header(raw_val: Optional[str]) -> str:
-        """Décode proprement un en-tête MIME RFC 2047."""
-        if not raw_val:
-            return ""
-        parts: List[str] = []
-        for chunk, enc in email.header.decode_header(raw_val):
-            if isinstance(chunk, bytes):
-                parts.append(chunk.decode(enc or "utf-8", errors="replace"))
-            else:
-                parts.append(str(chunk))
-        return "".join(parts).strip()
 
     @staticmethod
     def _load_existing_rules(file_path: str) -> Dict[str, Tuple[str, str]]:
@@ -114,7 +69,6 @@ class ChatContactPrescanner:
         except OSError:
             pass
         return loaded
-
     @classmethod
     def _collect_json_identities(
         cls,
@@ -154,6 +108,30 @@ class ChatContactPrescanner:
         elif isinstance(node, list):
             for elem in node:
                 cls._collect_json_identities(elem, names_out, emails_out)
+
+    def _scan_with_extractor(
+        self,
+        file_path: str,
+        chat_texts: List[str],
+        discovered_emails: Set[str],
+    ) -> None:
+        """Extrait un fichier chat ou courriel via DocumentExtractor."""
+        try:
+            res = self.doc_extractor.extract_file(file_path)
+        except Exception:
+            return
+        for raw_m in res.discovered_emails:
+            clean_m: str = raw_m.split("|", 1)[0].strip()
+            norm_m: str = DocumentTextUtils.normalize_identifier(clean_m)
+            if norm_m and "@" in norm_m:
+                discovered_emails.add(norm_m)
+        for doc in res.documents:
+            chat_texts.append(doc.content)
+            for m_mail in DocumentTextUtils.REGEX_EMAIL.finditer(doc.content):
+                discovered_emails.add(
+                    DocumentTextUtils.normalize_identifier(m_mail.group(0))
+                )
+
     def _scan_json_file(
         self,
         file_path: str,
@@ -161,34 +139,12 @@ class ChatContactPrescanner:
         discovered_emails: Set[str],
     ) -> None:
         """Extrait les participants et e-mails d'un export JSON de chat."""
+        self._scan_with_extractor(file_path, chat_texts, discovered_emails)
         try:
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f_in:
                 payload = json.load(f_in)
         except (OSError, ValueError):
             return
-
-        if self.teams_extractor.is_teams_json_payload(payload):
-            buckets = self.teams_extractor.extract_teams_json(
-                file_path, payload, discovered_emails
-            )
-            chat_texts.extend(buckets.values())
-            return
-
-        target_phones: Dict[str, str] = {}
-        allowed_emails: Set[str] = set()
-        discovered_phones: Set[str] = set()
-        result = self.chat_extractor.extract_json_chat(
-            file_path, target_phones, allowed_emails, discovered_phones, discovered_emails
-        )
-        buckets = result[0] if isinstance(result, tuple) else result
-        if isinstance(buckets, dict):
-            for txt in buckets.values():
-                chat_texts.append(txt)
-                for m_mail in DocumentTextUtils.REGEX_EMAIL.finditer(txt):
-                    discovered_emails.add(
-                        DocumentTextUtils.normalize_identifier(m_mail.group(0))
-                    )
-
         json_names: Set[str] = set()
         self._collect_json_identities(payload, json_names, discovered_emails)
         if json_names:
@@ -197,27 +153,10 @@ class ChatContactPrescanner:
             ]
             chat_texts.append("\n".join(synth_lines))
 
-    def _scan_vtt_file(
-        self,
-        file_path: str,
-        chat_texts: List[str],
-        discovered_emails: Set[str],
-    ) -> None:
-        """Extrait les intervenants et e-mails d'une transcription Teams .vtt."""
-        try:
-            txt, _ = self.teams_extractor.extract_teams_vtt(file_path)
-            if txt:
-                chat_texts.append(txt)
-                for m_mail in DocumentTextUtils.REGEX_EMAIL.finditer(txt):
-                    discovered_emails.add(
-                        DocumentTextUtils.normalize_identifier(m_mail.group(0))
-                    )
-        except OSError:
-            pass
     def _scan_sms_xml_file(
         self, file_path: str, chat_texts: List[str]
     ) -> None:
-        """Fonction _scan_sms_xml_file."""
+        """Extrait les noms de contacts enregistrés dans un export SMS XML."""
         try:
             tree = ET.parse(file_path)
             names: Set[str] = set()
@@ -231,42 +170,10 @@ class ChatContactPrescanner:
         except (ET.ParseError, OSError):
             pass
 
-    def _scan_email_archive(
-        self, file_path: str, ext: str, discovered_emails: Set[str]
-    ) -> None:
-        """Fonction _scan_email_archive."""
-        if ext == ".msg":
-            self.outlook_extractor.extract_msg(file_path, set(), discovered_emails)
-            return
-        if ext in {".pst", ".ost"}:
-            self.outlook_extractor.extract_pst_or_ost(file_path, set(), discovered_emails)
-            return
-        messages: List[email.message.Message] = []
-        try:
-            if ext == ".eml":
-                with open(file_path, "rb") as f_eml:
-                    messages.append(email.message_from_binary_file(f_eml))
-            elif ext == ".mbox":
-                mbox = mailbox.mbox(file_path)
-                try:
-                    for msg in mbox:
-                        messages.append(msg)
-                finally:
-                    mbox.close()
-        except OSError:
-            return
-        for msg in messages:
-            for hdr in ("From", "To", "Cc", "Reply-To"):
-                raw_h: str = self._decode_mime_header(msg.get(hdr))
-                for _, addr in email.utils.getaddresses([raw_h]) if raw_h else []:
-                    norm_m: str = DocumentTextUtils.normalize_identifier(addr)
-                    if norm_m and "@" in norm_m:
-                        discovered_emails.add(norm_m)
-
     def _persist_chats(
         self, chat_texts: List[str], known_contacts: Dict[str, Tuple[str, str]]
     ) -> int:
-        """Fonction _persist_chats."""
+        """Enregistre les nouveaux contacts détectés dans discovered_chat_contacts.txt."""
         if not chat_texts or not self.discovered_chats_file:
             return 0
         existing = self._load_existing_rules(self.discovered_chats_file)
@@ -299,7 +206,7 @@ class ChatContactPrescanner:
     def _persist_emails(
         self, discovered_emails: Set[str], known_contacts: Dict[str, Tuple[str, str]]
     ) -> int:
-        """Fonction _persist_emails."""
+        """Enregistre les nouveaux e-mails détectés dans discovered_email_contacts.txt."""
         if not discovered_emails or not self.discovered_emails_file:
             return 0
         existing = self._load_existing_rules(self.discovered_emails_file)
@@ -319,7 +226,7 @@ class ChatContactPrescanner:
         return added
 
     def prescan_sources(self) -> Tuple[int, int]:
-        """Fonction prescan_sources."""
+        """Parcourt sources_dir pour pré-scanner chats, SMS et courriels."""
         if not self.sources_dir or not os.path.isdir(self.sources_dir):
             return 0, 0
         chat_texts: List[str] = []
@@ -330,11 +237,9 @@ class ChatContactPrescanner:
                 ext: str = os.path.splitext(fname)[-1].lower()
                 if ext == ".json":
                     self._scan_json_file(fpath, chat_texts, discovered_emails)
-                elif ext == ".vtt":
-                    self._scan_vtt_file(fpath, chat_texts, discovered_emails)
+                elif ext == ".vtt" or ext in {".mbox", ".eml", ".msg", ".pst", ".ost"}:
+                    self._scan_with_extractor(fpath, chat_texts, discovered_emails)
                 elif ext == ".xml":
                     self._scan_sms_xml_file(fpath, chat_texts)
-                elif ext in {".mbox", ".eml", ".msg", ".pst", ".ost"}:
-                    self._scan_email_archive(fpath, ext, discovered_emails)
         known_contacts = self._load_existing_rules(self.contacts_file)
         return self._persist_chats(chat_texts, known_contacts), self._persist_emails(discovered_emails, known_contacts)

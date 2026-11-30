@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 import json
 import os
@@ -16,6 +15,7 @@ if ROOT_DIR not in sys.path:
 from doc_anonymizer.anonymization_runner import DocumentAnonymizationRunner
 from doc_anonymizer.chat_prescanner import ChatContactPrescanner
 from doc_anonymizer.config_manager import PipelineConfig
+from doc_anonymizer.doc_extractor_bridge import create_document_extractor
 from doc_anonymizer.gui_controller import AnonymizerGuiController
 from doc_anonymizer.pipeline_runner import DocAnonymizerPipelineRunner
 from tools.restore_transcription_names import TranscriptionNameRestorer
@@ -52,7 +52,7 @@ class TestBugfixesRegression(unittest.TestCase):
         self.assertIn("[LIEU_MASQUE]", masked)
 
     def test_chat_prescanner_json_signature_fix(self) -> None:
-        """Vérifie que _scan_json_file appelle correctement extract_json_chat."""
+        """Vérifie que _scan_json_file extrait participants et e-mails via DocumentExtractor."""
         src_dir = os.path.join(self.tmp_root, "input_documents")
         os.makedirs(src_dir, exist_ok=True)
         with open(os.path.join(src_dir, "messages.json"), "w", encoding="utf-8") as f_js:
@@ -135,8 +135,7 @@ class TestBugfixesRegression(unittest.TestCase):
         self.assertEqual(second_count, 0)
 
     def test_gui_cli_commands_and_text_birth_dates(self) -> None:
-        """Vérifie build_cli_command et le masquage des dates de naissance en lettres."""
-        from doc_anonymizer.teams_chat_extractor import TeamsChatExtractor
+        """Vérifie build_cli_command, le masquage des dates et l'extraction Teams."""
         from doc_anonymizer.text_utils import DocumentTextUtils
 
         ini_path = self.ctrl.create_workspace("Dossier_CLI_Check")
@@ -152,8 +151,11 @@ class TestBugfixesRegression(unittest.TestCase):
 
         self.assertIsNotNone(DocumentTextUtils.REGEX_BIRTH_DATE.search("Né le 31/05/2015"))
         self.assertEqual(DocumentTextUtils.detect_period_in_text("Acte du 31/08/2024"), "2024-08")
-        mk, ts = TeamsChatExtractor._parse_teams_timestamp("2024-10-31T14:05:00Z")
-        self.assertEqual((mk, ts), ("2024-10", "2024-10-31 14:05:00"))
+        ext = create_document_extractor(enable_ocr=False)
+        teams_p: str = os.path.join(self.tmp_root, "teams_ts.json")
+        with open(teams_p, "w", encoding="utf-8") as f_t:
+            json.dump([{"messageType": "message", "createdDateTime": "2024-10-31T14:05:00Z", "imdisplayname": "Utilisateur_A", "content": "<p>Note</p>"}], f_t)
+        self.assertEqual(next(iter(ext.extract_file(teams_p).documents)).period, "2024-10")
 
 
 if __name__ == "__main__":

@@ -1,15 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Module chat_filter_manager.py."""
+"""Détection, inspection et filtrage des exports de messageries via DocumentExtractor."""
+
 import json
 import os
-import re
 import shutil
 from typing import Any, Dict, List, Optional, Set
-from doc_anonymizer.chat_extractors import MultiPlatformChatExtractor
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
+from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
-from doc_anonymizer.teams_chat_extractor import TeamsChatExtractor
 from doc_anonymizer.text_utils import DocumentTextUtils
 
 
@@ -32,42 +31,18 @@ class ChatFilterManager:
 
     @staticmethod
     def is_chat_export_file(file_path: str) -> bool:
-        """Vérifie si un fichier est un export de messagerie pris en charge."""
-        if not os.path.isfile(file_path):
-            return False
-        fname: str = os.path.basename(file_path)
-        low_fn: str = fname.lower()
-        _, ext = os.path.splitext(low_fn)
-        if fname.startswith(".") or low_fn in {"user_info.json", "group_info.json"}:
-            return False
-        if ext == ".vtt":
-            return TeamsChatExtractor.is_teams_vtt_file(file_path)
-        if ext in {".html", ".htm"}:
-            try:
-                with open(file_path, "r", encoding="utf-8", errors="ignore") as f_h:
-                    return MultiPlatformChatExtractor.is_messenger_html_file(file_path, f_h.read(65536))
-            except OSError:
-                return False
-        if ext in {".txt", ".md", ".csv", ".log"}:
-            try:
-                with open(file_path, "r", encoding="utf-8", errors="ignore") as f_t:
-                    return MultiPlatformChatExtractor.is_whatsapp_text_file(f_t.read(16384))
-            except OSError:
-                return False
-        if ext != ".json":
-            return False
-        try:
-            with open(file_path, "r", encoding="utf-8", errors="ignore") as f_j:
-                data = json.load(f_j)
-        except (OSError, ValueError, json.JSONDecodeError):
-            return False
-        return (
-            MultiPlatformChatExtractor.is_google_chat_file(file_path, data)
-            or MultiPlatformChatExtractor.is_instagram_json_file(file_path, data)
-            or MultiPlatformChatExtractor.is_discord_json_file(file_path, data)
-            or MultiPlatformChatExtractor.is_telegram_json_file(file_path, data)
-            or MultiPlatformChatExtractor.is_signal_json_file(file_path, data)
-        )
+        """Vérifie si un fichier est un export de messagerie via DocumentExtractor."""
+        return DocumentExtractor.inspect_chat_file(file_path) is not None
+
+    @staticmethod
+    def _inspect_chat_metadata(file_path: str) -> Dict[str, Any]:
+        """Extrait plateforme, titre, participants et volume via DocumentExtractor."""
+        meta = DocumentExtractor.inspect_chat_file(file_path)
+        if meta is not None:
+            return meta
+        stem, _ = os.path.splitext(os.path.basename(file_path))
+        return {"platform": "Messagerie", "title": stem, "participants": [], "count": 0}
+
     def find_all_chat_files(self) -> List[str]:
         """Liste tous les exports de messageries (internes et référencés)."""
         found: List[str] = []
@@ -124,113 +99,6 @@ class ChatFilterManager:
                 except OSError:
                     continue
         return moved
-    @staticmethod
-    def _inspect_chat_metadata(file_path: str) -> Dict[str, Any]:
-        """Extrait plateforme, titre, participants et volume d'un export chat."""
-        fname: str = os.path.basename(file_path)
-        parent_name: str = os.path.basename(os.path.dirname(file_path))
-        stem, ext_raw = os.path.splitext(fname)
-        ext: str = ext_raw.lower()
-        platform: str = "Messagerie"
-        title: str = (
-            parent_name
-            if fname.lower() in {"messages.json", "message_1.json", "message_1.html", "_chat.txt"}
-            and parent_name and parent_name.lower() != "chat_exports"
-            else stem
-        )
-        participants: List[str] = []
-        msg_count: int = 0
-
-        def _add_p(raw_val: Any) -> None:
-            """Ajoute un participant unique à la liste."""
-            s: str = str(raw_val or "").strip()
-            if s and s not in participants:
-                participants.append(s)
-
-        if ext == ".vtt":
-            platform = "Microsoft Teams"
-            try:
-                with open(file_path, "r", encoding="utf-8", errors="ignore") as f_v:
-                    for line in f_v:
-                        m_v = re.match(r"<v\s+([^>]+)>", line.strip())
-                        if m_v:
-                            _add_p(m_v.group(1))
-                            msg_count += 1
-            except OSError:
-                pass
-            return {"platform": platform, "title": title, "participants": participants, "count": max(1, msg_count)}
-
-        if ext in {".html", ".htm"}:
-            platform = "Messenger"
-            try:
-                with open(file_path, "r", encoding="utf-8", errors="ignore") as f_h:
-                    raw_h: str = f_h.read(131072)
-                m_t = re.search(r"<title[^>]*>(.*?)</title>", raw_h, re.IGNORECASE | re.DOTALL)
-                if m_t:
-                    title = re.sub(r"<[^>]+>", "", m_t.group(1)).strip() or title
-            except OSError:
-                pass
-            return {"platform": platform, "title": title, "participants": participants, "count": max(1, msg_count)}
-
-        if ext in {".txt", ".md", ".csv", ".log"}:
-            platform = "WhatsApp"
-            try:
-                with open(file_path, "r", encoding="utf-8", errors="ignore") as f_t:
-                    for line in f_t:
-                        clean_l: str = line.replace("\u202f", " ").replace("\xa0", " ").lstrip("\u200e\u200f\ufeff").rstrip()
-                        m_wa = MultiPlatformChatExtractor.RE_WHATSAPP_LINE.match(clean_l)
-                        if m_wa:
-                            _add_p(m_wa.group(3))
-                            msg_count += 1
-            except OSError:
-                pass
-            return {"platform": platform, "title": title, "participants": participants, "count": max(1, msg_count)}
-
-        try:
-            with open(file_path, "r", encoding="utf-8", errors="ignore") as f_j:
-                data = json.load(f_j)
-        except (OSError, ValueError, json.JSONDecodeError):
-            return {"platform": platform, "title": title, "participants": participants, "count": 0}
-        if MultiPlatformChatExtractor.is_google_chat_file(file_path, data):
-            platform = "Google Chat"
-        elif MultiPlatformChatExtractor.is_instagram_json_file(file_path, data):
-            platform = "Instagram"
-        elif MultiPlatformChatExtractor.is_discord_json_file(file_path, data):
-            platform = "Discord"
-        elif MultiPlatformChatExtractor.is_telegram_json_file(file_path, data):
-            platform = "Telegram"
-        elif MultiPlatformChatExtractor.is_signal_json_file(file_path, data):
-            platform = "Signal"
-
-        if isinstance(data, dict):
-            title = str(data.get("channelName") or data.get("displayName") or data.get("name") or data.get("title") or title)
-            for p_item in data.get("participants", []) if isinstance(data.get("participants"), list) else []:
-                _add_p(p_item.get("name") or p_item.get("title") if isinstance(p_item, dict) else p_item)
-            msgs: List[Any] = []
-            for key in ("messages", "entries", "items"):
-                if isinstance(data.get(key), list):
-                    msgs = list(data[key])
-                    break
-            if not msgs and isinstance(data.get("conversations"), list):
-                for conv in data["conversations"]:
-                    if isinstance(conv, dict):
-                        title = str(conv.get("name") or conv.get("title") or title)
-                        for m_item in conv.get("members", []) if isinstance(conv.get("members"), list) else []:
-                            _add_p(m_item.get("name") if isinstance(m_item, dict) else m_item)
-                        for key in ("messages", "entries", "items"):
-                            if isinstance(conv.get(key), list):
-                                msgs.extend(conv[key])
-            msg_count = len(msgs)
-            for m in msgs[:200]:
-                if not isinstance(m, dict):
-                    continue
-                raw_c = m.get("creator") or m.get("sender_name") or m.get("from") or m.get("author") or m.get("sender") or m.get("sourceName")
-                if isinstance(raw_c, dict):
-                    u_obj = raw_c.get("user") if isinstance(raw_c.get("user"), dict) else raw_c
-                    _add_p(u_obj.get("displayName") or u_obj.get("name") or u_obj.get("email") or u_obj.get("phone"))
-                elif raw_c:
-                    _add_p(raw_c)
-        return {"platform": platform, "title": title, "participants": participants, "count": max(1, msg_count)}
 
     def _compute_chat_files_signature(self, chat_files: List[str]) -> List[List[Any]]:
         """Calcule la signature [chemin, taille, mtime_ns] des fichiers de messagerie."""

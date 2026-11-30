@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Module extraction_helpers.py."""
+"""Chargement des listes blanches et génération des rapports d'extraction."""
+
 import json
 import os
 import re
@@ -14,7 +15,7 @@ class ExtractionFilterLoader:
     """Charge les listes blanches de contacts/chats et normalise les numéros."""
 
     def __init__(self, config: PipelineConfig) -> None:
-        """Fonction __init__."""
+        """Initialise le chargeur de filtres avec la configuration active."""
         self.config: PipelineConfig = config
 
     @staticmethod
@@ -31,9 +32,7 @@ class ExtractionFilterLoader:
 
     def load_filter_paths_list(self) -> List[str]:
         """Retourne la liste des fichiers de contacts utilisés pour le filtrage."""
-        sel_file: str = getattr(
-            self.config, "selected_extraction_contacts_file", ""
-        )
+        sel_file: str = getattr(self.config, "selected_extraction_contacts_file", "")
         if sel_file and os.path.exists(sel_file):
             return [sel_file, self.config.manual_contacts_file]
         return [
@@ -44,9 +43,7 @@ class ExtractionFilterLoader:
         ]
     def load_allowed_chat_names(self) -> Optional[Set[str]]:
         """Retourne les noms autorisés depuis whitelist_contacts.json, ou None si absent."""
-        contacts_dir: str = os.path.dirname(
-            os.path.abspath(self.config.contacts_file)
-        )
+        contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
         wl_file: str = os.path.join(contacts_dir, "whitelist_contacts.json")
         if not os.path.isfile(wl_file):
             return None
@@ -68,9 +65,7 @@ class ExtractionFilterLoader:
 
     def load_allowed_chat_titles(self) -> Optional[Set[str]]:
         """Retourne les titres de conversations autorisés, ou None si absent."""
-        contacts_dir: str = os.path.dirname(
-            os.path.abspath(self.config.contacts_file)
-        )
+        contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
         wl_chat_file: str = os.path.join(contacts_dir, "whitelist_chats.json")
         if not os.path.isfile(wl_chat_file):
             return None
@@ -86,22 +81,20 @@ class ExtractionFilterLoader:
         except (OSError, json.JSONDecodeError):
             pass
         return allowed_titles
+
     def is_chat_file_allowed_by_whitelist(
         self, file_path: str, allowed_titles: Optional[Set[str]]
     ) -> bool:
         """Vérifie si une conversation de chat est autorisée par whitelist_chats.json."""
         if allowed_titles is None:
             return True
-        from doc_anonymizer.chat_filter_manager import ChatFilterManager
+        from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
 
-        meta = ChatFilterManager._inspect_chat_metadata(file_path)
+        meta = DocumentExtractor.inspect_chat_file(file_path)
         if not meta:
             return True
-        norm_title: str = DocumentTextUtils.normalize_word(
-            str(meta.get("title") or "")
-        )
+        norm_title: str = DocumentTextUtils.normalize_word(str(meta.get("title") or ""))
         return norm_title in allowed_titles
-
     def load_all_filter_contacts(self) -> Tuple[Dict[str, str], Set[str]]:
         """Charge tous les numéros et e-mails retenus pour le filtrage."""
         target_phones: Dict[str, str] = {}
@@ -139,7 +132,7 @@ class ExtractionReportWriter:
     IGNORED_SUFFIXES: Tuple[str, ...] = ("chat." + "google.com", "://" + "google.com")
 
     def __init__(self, config: PipelineConfig) -> None:
-        """Fonction __init__."""
+        """Initialise le rédacteur de rapports d'extraction."""
         self.config: PipelineConfig = config
 
     @classmethod
@@ -162,6 +155,7 @@ class ExtractionReportWriter:
                     np: str = ExtractionFilterLoader.normalize_any_phone(s)
                     if np:
                         phones_out.add(np)
+
     def finalize_reports(
         self,
         discovered_phones: Set[str],
@@ -186,38 +180,23 @@ class ExtractionReportWriter:
                 clean_emails.add(ne)
 
         if self.config.all_sms_numbers_file:
-            self._merge_existing_lines(
-                self.config.all_sms_numbers_file, clean_phones, clean_emails
-            )
-            os.makedirs(
-                os.path.dirname(os.path.abspath(self.config.all_sms_numbers_file)),
-                exist_ok=True,
-            )
+            self._merge_existing_lines(self.config.all_sms_numbers_file, clean_phones, clean_emails)
+            os.makedirs(os.path.dirname(os.path.abspath(self.config.all_sms_numbers_file)), exist_ok=True)
             DocumentTextUtils.atomic_write_text(
                 self.config.all_sms_numbers_file,
-                "# NUMÉROS DÉTECTÉS\n"
-                + "".join(f"{p}\n" for p in sorted(clean_phones)),
+                "# NUMÉROS DÉTECTÉS\n" + "".join(f"{p}\n" for p in sorted(clean_phones)),
             )
 
         if self.config.all_emails_file:
-            self._merge_existing_lines(
-                self.config.all_emails_file, clean_phones, clean_emails
-            )
-            os.makedirs(
-                os.path.dirname(os.path.abspath(self.config.all_emails_file)),
-                exist_ok=True,
-            )
+            self._merge_existing_lines(self.config.all_emails_file, clean_phones, clean_emails)
+            os.makedirs(os.path.dirname(os.path.abspath(self.config.all_emails_file)), exist_ok=True)
             DocumentTextUtils.atomic_write_text(
                 self.config.all_emails_file,
-                "# E-MAILS DÉTECTÉS\n"
-                + "".join(f"{e}\n" for e in sorted(clean_emails)),
+                "# E-MAILS DÉTECTÉS\n" + "".join(f"{e}\n" for e in sorted(clean_emails)),
             )
 
         if self.config.extraction_report_file:
-            os.makedirs(
-                os.path.dirname(os.path.abspath(self.config.extraction_report_file)),
-                exist_ok=True,
-            )
+            os.makedirs(os.path.dirname(os.path.abspath(self.config.extraction_report_file)), exist_ok=True)
             body: str = "\n".join(warnings) if warnings else "Aucune anomalie détectée."
             DocumentTextUtils.atomic_write_text(
                 self.config.extraction_report_file,

@@ -1,37 +1,19 @@
-# Interface graphique moderne
-customtkinter>=5.2.2
-
-# Traitement d'images, OCR hors-ligne et PDF
-Pillow>=10.3.0
-pymupdf>=1.24.0
-rapidocr-onnxruntime>=1.3.0
-pytesseract>=0.3.13
-numpy>=1.26.0
-scipy>=1.11.1,<1.16; python_version < "3.11"
-scipy>=1.16.0,<1.18; python_version == "3.11"
-scipy>=1.18.1; python_version >= "3.12"
-
-# Documents bureautiques (Word, OpenDocument, RTF, Excel, PowerPoint)
-python-docx>=1.2.0
+# Dépendances de base (GUI & extraction documentaire hors-ligne)
+document-extractor @ git+https://github.com/xylo2/DocumentExtractor.git
+text-anonymizer @ git+https://github.com/xylo2/TextAnonymizer.git
+contact-normalizer @ git+https://github.com/xylo2/ContactsNormalizer.git
+audio-transcriber @ git+https://github.com/xylo2/AudioTranscriber.git
+PyMuPDF>=1.24.0
+pypdf>=4.0.0
+python-docx>=1.1.0
+openpyxl>=3.1.2
+python-pptx>=0.6.23
 odfpy>=1.4.1
 striprtf>=0.0.26
-openpyxl>=3.1.2
-xlrd>=2.0.1
-python-pptx>=0.6.23
-
-# Messageries Outlook (.msg, .pst, .ost)
 extract-msg>=0.48.0
-libpff-python>=20261030
-
-# Normalisation et anonymisation de carnets de contacts (.csv / .vcf)
-git+https://github.com/xylo2/ContactsNormalizer.git
-
-# Moteur autonome d'anonymisation de texte et réversibilité
-git+https://github.com/xylo2/TextAnonymizer.git
-
-# Transcription audio/vidéo locale et diarisation multi-interlocuteurs
-git+https://github.com/xylo2/AudioTranscriber.git
-faster-whisper>=1.0.3
-
-# Qualité et couverture des tests
-coverage>=7.6.0
+rapidocr-onnxruntime>=1.3.16
+onnxruntime>=1.17.0
+Pillow>=10.0.0
+rapidfuzz>=3.6.0
+faster-whisper>=1.0.0
+huggingface-hub>=0.23.0

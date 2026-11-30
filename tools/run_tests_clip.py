@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Exécute la réparation d'URLs, les règles de code et les tests parallèles."""
+"""Exécute les règles de code, les tests parallèles et le contrôle de couverture."""
 
 import argparse
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
@@ -12,9 +12,9 @@ import re
 import sys
 import tempfile
 import time
+from typing import Any, List, Optional, Set, Tuple
 import unittest
 import warnings
-from typing import Any, List, Optional, Set, Tuple
 
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
@@ -23,23 +23,21 @@ sys.modules.setdefault("tools.run_tests_clip", sys.modules[__name__])
 
 HEAVY_MODULES: Tuple[str, ...] = (
     "tests.test_gui_app",
-    "tests.test_end_to_end_workflows",
+    "tests.test_todo_workflow_improvements",
     "tests.test_prewarm_step1_cache",
     "tests.test_detected_bugs_fixes",
     "tests.test_tree_column_customization",
     "tests.test_gui_ergonomics",
-    "tests.test_new_gui_and_masker_coverage",
-    "tests.test_duplicate_files",
-    "tests.test_additional_coverage",
-    "tests.test_chat_table_and_manual_editor",
-    "tests.test_min_messages_filter",
     "tests.test_app_icon_generator",
 )
+
+
 def _extract_test_id(label: str) -> str:
     """Extrait 'pkg.mod.Class.method' depuis 'method (pkg.mod.Class)'."""
     clean: str = label.strip()
     if " (timeout" in clean:
-        clean = clean.split(" (timeout", 1)[0].strip()
+        clean, _ = clean.split(" (timeout", 1)
+        clean = clean.strip()
     match = re.match(r"^([^\s(]+)\s*\(([^)]+)\)", clean)
     cand: str = (
         f"{match.group(2).strip()}.{match.group(1).strip()}"
@@ -64,8 +62,6 @@ def _parse_failed(raw_cli: str) -> List[str]:
         except json.JSONDecodeError:
             pass
     return [t for p in raw.split("|") if (t := _extract_test_id(p))]
-
-
 def _build_cov(data_file: Optional[str] = None) -> Optional[Any]:
     """Construit l'instance coverage.Coverage en lisant pyproject.toml."""
     try:
@@ -84,6 +80,8 @@ def _build_cov(data_file: Optional[str] = None) -> Optional[Any]:
     if data_file:
         kw["data_file"] = data_file
     return coverage.Coverage(**kw)
+
+
 def _run_target_worker(
     tgt: str, cov_dir: Optional[str]
 ) -> Tuple[str, bool, int, float, str, Optional[str]]:
@@ -118,6 +116,8 @@ def _run_target_worker(
     )
     ok: bool = res.wasSuccessful() and not cw
     return tgt, ok, res.testsRun, time.perf_counter() - tm, out_s, cov_file
+
+
 def compact_error_report(raw_output: str) -> str:
     """Compacte une sortie unittest en conservant erreurs et warnings."""
     out: List[str] = []
@@ -167,8 +167,6 @@ def compact_error_report(raw_output: str) -> str:
     if ran_ln:
         out.append(f"{ran_ln} | {st_ln}" if st_ln else ran_ln)
     return "\n".join(out)
-
-
 def format_coverage_details(cov: Any, total_tests: int) -> Tuple[float, List[str]]:
     """Calcule la couverture globale et liste les modules en dessous de 85 %."""
     buf = io.StringIO()
@@ -194,6 +192,8 @@ def format_coverage_details(cov: Any, total_tests: int) -> Tuple[float, List[str
         summary.append("Modules < 85.0% :")
         summary.extend(low_modules)
     return pct, summary
+
+
 def extract_coverage_section(raw_output: str) -> str:
     """Extrait le bilan de couverture et les modules incomplets (< 100 %)."""
     lines: List[str] = []
