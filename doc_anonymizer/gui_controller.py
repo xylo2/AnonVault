@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Set, Tuple
 from doc_anonymizer.audit_review_service import AuditReviewService
 from doc_anonymizer.chat_filter_manager import ChatFilterManager
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
+from doc_anonymizer.contact_grouping_service import ContactGroupingService
 from doc_anonymizer.deanonymizer import DocumentDeanonymizer
 from doc_anonymizer.duplicate_files_manager import DuplicateFilesManager
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
@@ -67,7 +68,6 @@ class AnonymizerGuiController:
             "3) Liste exacte des fichiers sources les plus probants (# SOURCE TRANSCRIPTION : ...).",
         ),
     ]
-
     def __init__(self, root_dir: str) -> None:
         """Fonction __init__."""
         self.root_dir: str = os.path.abspath(root_dir)
@@ -103,6 +103,7 @@ class AnonymizerGuiController:
     def _contact_importer(self, ini_path: str) -> ContactCatalogImporter:
         """Fonction _contact_importer."""
         return ContactCatalogImporter(self.resolve_workspace_paths(ini_path), ini_path)
+
     def _sms_manager(self, ini_path: str) -> SmsFilterManager:
         """Fonction _sms_manager."""
         return SmsFilterManager(self.resolve_workspace_paths(ini_path), self._contact_importer(ini_path))
@@ -114,7 +115,6 @@ class AnonymizerGuiController:
     def _duplicates_manager(self, ini_path: str) -> DuplicateFilesManager:
         """Fonction _duplicates_manager."""
         return DuplicateFilesManager(self.resolve_workspace_paths(ini_path))
-
     def load_duplicate_file_items(self, ini_path: str) -> List[Dict[str, Any]]:
         """Fonction load_duplicate_file_items."""
         return self._duplicates_manager(ini_path).find_duplicate_items()
@@ -155,6 +155,7 @@ class AnonymizerGuiController:
         if removed:
             self._contact_importer(ini_path).sync_active_catalog_sources()
         return removed
+
     def import_contacts_csv(self, ini_path: str, source_file: str) -> str:
         """Fonction import_contacts_csv."""
         return self._contact_importer(ini_path).import_contact_file(source_file)
@@ -171,6 +172,19 @@ class AnonymizerGuiController:
         """Fonction save_contact_filter_selection."""
         return self._contact_importer(ini_path).save_filter_selection(items)
 
+    def merge_contact_items(
+        self, ini_path: str, selected_items: List[Dict[str, Any]], target_name: str, all_items: List[Dict[str, Any]]
+    ) -> str:
+        """Fusionne plusieurs contacts sous une identité unifiée."""
+        svc = ContactGroupingService(self.resolve_workspace_paths(ini_path))
+        return svc.merge_contact_items(selected_items, target_name, all_items)
+
+    def split_contact_item(
+        self, ini_path: str, item: Dict[str, Any], all_items: List[Dict[str, Any]]
+    ) -> int:
+        """Défusionne un contact multi-coordonnées en fiches distinctes."""
+        svc = ContactGroupingService(self.resolve_workspace_paths(ini_path))
+        return svc.split_contact_item(item, all_items)
     def list_sms_export_files(self, ini_path: str) -> List[str]:
         """Fonction list_sms_export_files."""
         return self._sms_manager(ini_path).list_export_files()

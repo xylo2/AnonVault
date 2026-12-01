@@ -74,7 +74,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         """Construit l'écran étape 2 (séparation visuelle Filtres vs Actions)."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["setup"]
-        card_c = make_card(page, title="Étape 2 — Vérifier les carnets détectés et les contacts à anonymiser", subtitle="Double-clic : À trier -> Garder -> Mis de côté. Clic droit, Maj/Ctrl+Clic ou Ctrl+A pour un lot.", accent_color=UI_COLORS["primary"])
+        card_c = make_card(page, title="Étape 2 — Vérifier les carnets détectés et les contacts à anonymiser", subtitle="Double-clic : À trier -> Garder -> Mis de côté. Clic droit, Maj/Ctrl+Clic, Espace+Flèches ou Ctrl+A.", accent_color=UI_COLORS["primary"])
         top_c = tk.Frame(card_c, bg=UI_COLORS["card"])
         top_c.pack(fill="x", pady=(0, 6))
         self.contact_filter_summary_var = tk.StringVar(value="0 contact(s).")
@@ -88,7 +88,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         lbl_f_c.pack(side="left", padx=(0, 6))
         register_scalable_font(lbl_f_c, "Segoe UI", 8, "bold")
         self.contact_filter_view_var = tk.StringVar(value="Tous")
-        self.tabs_contact_view = CleanSegmentedTabs(row_filters, [("Tous (0)", "Tous"), ("À trier (0)", "À trier"), ("Gardés (0)", "Gardés"), ("Mis de côté (0)", "Mis de côté")], self.contact_filter_view_var, command=lambda _v: self._on_contact_view_changed())  # type: ignore[attr-defined]
+        self.tabs_contact_view = CleanSegmentedTabs(row_filters, [("Tous (0)", "Tous"), ("À trier (0)", "À trier"), ("Gardés (0)", "Gardés"), ("Mis de côté (0)", "Mis de côté"), ("Fusionnés (0)", "Fusionnés")], self.contact_filter_view_var, command=lambda _v: self._on_contact_view_changed())  # type: ignore[attr-defined]
         self.tabs_contact_view.pack(side="left", padx=(0, 8))
         self.contact_domain_var = tk.StringVar(value="Tous domaines")
         self.combo_contact_domain = make_modern_dropdown(row_filters, self.contact_domain_var, ["Tous domaines"], width=165, command=lambda _v: self._on_contact_view_changed())  # type: ignore[attr-defined]
@@ -107,11 +107,13 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         lbl_act_c = tk.Label(bar_actions, text="Actions :", bg=UI_COLORS["card_alt"], fg=UI_COLORS["text"], font=("Segoe UI", scaled_size(8), "bold"))
         lbl_act_c.pack(side="left", padx=(0, 6))
         register_scalable_font(lbl_act_c, "Segoe UI", 8, "bold")
-        make_styled_button(bar_actions, text="✓ Garder la sélection", command=lambda: self._apply_contact_decision_batch("keep"), variant="primary").pack(side="left", padx=(0, 4))  # type: ignore[attr-defined]
-        make_styled_button(bar_actions, text="✕ Mettre de côté", command=lambda: self._apply_contact_decision_batch("ignore"), variant="danger_soft").pack(side="left", padx=(0, 4))  # type: ignore[attr-defined]
-        make_styled_button(bar_actions, text="↺ Remettre à trier", command=lambda: self._apply_contact_decision_batch("undecided"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]
+        make_styled_button(bar_actions, text="✓ Garder", command=lambda: self._apply_contact_decision_batch("keep"), variant="primary").pack(side="left", padx=(0, 4))  # type: ignore[attr-defined]
+        make_styled_button(bar_actions, text="✕ Écarter", command=lambda: self._apply_contact_decision_batch("ignore"), variant="danger_soft").pack(side="left", padx=(0, 4))  # type: ignore[attr-defined]
+        make_styled_button(bar_actions, text="↺ À trier", command=lambda: self._apply_contact_decision_batch("undecided"), variant="secondary").pack(side="left", padx=(0, 6))  # type: ignore[attr-defined]
+        make_styled_button(bar_actions, text="⇄ Fusionner", command=self._merge_selected_contacts_ui, variant="secondary").pack(side="left", padx=(0, 4))  # type: ignore[attr-defined]
+        make_styled_button(bar_actions, text="⑂ Défusionner", command=self._split_selected_contact_ui, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
         self.contacts_filter_tree, self.contact_page_info_var, self.btn_contact_prev_page, self.btn_contact_next_page = self._build_tree_and_pager(card_c, ("keep", "alias", "domain", "phones", "emails", "count"), (("keep", "STATUT", 95, "center", lambda: self._sort_contacts_by_column("keep")), ("alias", "CONTACT", 155, "w", lambda: self._sort_contacts_by_column("alias")), ("domain", "DOMAINE", 125, "w", lambda: self._sort_contacts_by_column("domain")), ("phones", "TÉLÉPHONE", 120, "w", lambda: self._sort_contacts_by_column("phones")), ("emails", "EMAIL", 155, "w", lambda: self._sort_contacts_by_column("emails")), ("count", "MESSAGES", 80, "center", lambda: self._sort_contacts_by_column("count"))), self._toggle_contact_row_by_id, self._toggle_selected_contact_filter, lambda: self._change_contact_page(-1), lambda: self._change_contact_page(1), selectmode="extended")  # type: ignore[attr-defined]
-        TreeviewTableHelper.bind_row_context_menu(self.contacts_filter_tree, lambda sel: [(f"✓ Garder la sélection ({len(sel)})", lambda: self._apply_contact_decision_batch("keep")), (f"✕ Mettre de côté ({len(sel)})", lambda: self._apply_contact_decision_batch("ignore")), (f"↺ Remettre à trier ({len(sel)})", lambda: self._apply_contact_decision_batch("undecided"))])  # type: ignore[attr-defined]
+        TreeviewTableHelper.bind_row_context_menu(self.contacts_filter_tree, lambda sel: [(f"✓ Garder ({len(sel)})", lambda: self._apply_contact_decision_batch("keep")), (f"✕ Mettre de côté ({len(sel)})", lambda: self._apply_contact_decision_batch("ignore")), (f"↺ Remettre à trier ({len(sel)})", lambda: self._apply_contact_decision_batch("undecided")), None, (f"⇄ Fusionner la sélection ({len(sel)})", self._merge_selected_contacts_ui), ("⑂ Défusionner ce contact", self._split_selected_contact_ui)])  # type: ignore[attr-defined]
         nav_c = tk.Frame(page, bg=UI_COLORS["bg"])
         nav_c.pack(fill="x", pady=(6, 0))
         make_styled_button(nav_c, text="<- Retour (Étape 1)", command=self._go_back_from_setup, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
