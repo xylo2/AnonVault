@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
 """Module gui_deanon_page_mixin.py."""
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict
+from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from doc_anonymizer.gui_widgets import (
     UI_COLORS,
     make_card,
@@ -21,7 +21,7 @@ class GuiDeanonPageMixin:
     pages: Dict[str, Any]
 
     def _build_page_deanonymize(self) -> None:
-        """Fonction _build_page_deanonymize."""
+        """Construit l'écran de désanonymisation avec sélection multiple et clic droit."""
         parent = self.pages["deanon"]
         top = make_card(
             parent,
@@ -57,14 +57,14 @@ class GuiDeanonPageMixin:
         cols = ("apply", "token", "proposed", "status", "count", "context")
         self.deanon_tree = ttk.Treeview(
             table_card, columns=cols, show="headings",
-            selectmode="browse", style="Modern.Treeview", height=6,
+            selectmode="extended", style="Modern.Treeview", height=6,
         )
         self.deanon_tree.tag_configure("kept", background="#ecfdf5", foreground="#065f46")
         self.deanon_tree.tag_configure("ignored", background="#fef2f2", foreground="#991b1b")
         headers = (
-            ("apply", "ACTIF", 75), ("token", "TERME ANONYME", 170),
-            ("proposed", "REMPLACEMENT", 190), ("status", "STATUT", 150),
-            ("count", "OCC.", 60), ("context", "EXTRAIT", 220),
+            ("apply", "ACTIF", 75), ("token", "TERME ANONYME", 160),
+            ("proposed", "REMPLACEMENT", 180), ("status", "STATUT", 145),
+            ("count", "OCC.", 55), ("context", "EXTRAIT", 210),
         )
         for col_id, lbl, w in headers:
             self.deanon_tree.heading(col_id, text=lbl)
@@ -75,16 +75,23 @@ class GuiDeanonPageMixin:
         sb.pack(side="right", fill="y")
         self.deanon_tree.bind("<<TreeviewSelect>>", self._on_deanon_row_selected)  # type: ignore[attr-defined]
         self.deanon_tree.bind("<Double-1>", lambda _e: self._toggle_deanon_row_apply())  # type: ignore[attr-defined]
+        self.deanon_tree.bind("<space>", lambda _e: self._toggle_deanon_row_apply())  # type: ignore[attr-defined]
+        TreeviewTableHelper.bind_row_context_menu(
+            self.deanon_tree,
+            lambda sel: [
+                (f"Activer / Désactiver ({len(sel)})", self._toggle_deanon_row_apply),  # type: ignore[attr-defined]
+            ],
+        )
 
         edit_card = make_card(parent, title="Ajuster la correspondance sélectionnée")
         edit_row = tk.Frame(edit_card, bg=UI_COLORS["card"])
         edit_row.pack(fill="x")
         self.deanon_edit_val_var = tk.StringVar()
-        make_modern_entry(edit_row, self.deanon_edit_val_var, width=210).pack(side="left", padx=(0, 8))
+        make_modern_entry(edit_row, self.deanon_edit_val_var, width=200).pack(side="left", padx=(0, 8))
         self.deanon_alt_var = tk.StringVar(value="Aucun choix probable")
         self.combo_deanon_alts = make_modern_dropdown(
             edit_row, self.deanon_alt_var, ["Aucun choix probable"],
-            width=210, command=lambda _v: self._on_deanon_alt_picked(),  # type: ignore[attr-defined]
+            width=200, command=lambda _v: self._on_deanon_alt_picked(),  # type: ignore[attr-defined]
         )
         self.combo_deanon_alts.pack(side="left", padx=(0, 8))
         make_styled_button(

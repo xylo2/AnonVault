@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Tests de sélection multiple (Maj/Ctrl+Clic, Ctrl+A) et actions par lot sur les tableaux."""
+"""Tests de sélection multiple, actions par lot et menus contextuels clic droit."""
 
 import os
 import shutil
@@ -8,6 +8,7 @@ import sys
 import tempfile
 import tkinter as tk
 import unittest
+from unittest.mock import patch
 
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
@@ -17,7 +18,7 @@ import gui_anonymizer
 
 
 class TestMultiRowSelectionActions(unittest.TestCase):
-    """Vérifie la sélection multiple et les actions par lot sur les tableaux GUI."""
+    """Vérifie la sélection multiple, les actions par lot et le clic droit sur les tableaux."""
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_multi_sel_")
@@ -44,8 +45,8 @@ class TestMultiRowSelectionActions(unittest.TestCase):
                 pass
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-    def test_shift_and_ctrl_click_do_not_toggle_row_on_step2(self) -> None:
-        """Vérifie que Maj+Clic et Ctrl+Clic préservent la sélection sans basculer la ligne."""
+    def test_shift_ctrl_click_and_right_click_context_menu(self) -> None:
+        """Vérifie Maj/Ctrl+Clic et l'ouverture du menu contextuel clic droit sur les lignes."""
         self.app.gate_new_name_var.set("Dossier_Shift_Ctrl_Click")
         self.app._confirm_gate_and_workspace()
         self.app._show_page("setup")
@@ -65,21 +66,19 @@ class TestMultiRowSelectionActions(unittest.TestCase):
             tree.event_generate("<ButtonRelease-1>", x=cx, y=cy, state=0x0001)
             tree.event_generate("<ButtonPress-1>", x=cx, y=cy, state=0x0004)
             tree.event_generate("<ButtonRelease-1>", x=cx, y=cy, state=0x0004)
+            with patch.object(tk.Menu, "tk_popup") as mock_popup:
+                tree.event_generate("<Button-3>", x=cx, y=cy)
+                mock_popup.assert_called_once()
+                menu_obj = getattr(tree, "_active_row_menu", None)
+                self.assertIsNotNone(menu_obj)
+                assert menu_obj is not None
+                menu_obj.invoke(1)
+        else:
+            tree.selection_set(["1"])
+            self.app._apply_contact_decision_batch("ignore")
         self.assertEqual(
             [it["decision"] for it in self.app.contact_filter_items],
-            ["undecided", "undecided", "undecided"],
-        )
-        tree.selection_set(["0", "1"])
-        self.app._apply_contact_decision_batch("ignore")
-        self.assertEqual(
-            [it["decision"] for it in self.app.contact_filter_items],
-            ["ignore", "ignore", "undecided"],
-        )
-        tree.selection_set(["0", "1"])
-        self.app._apply_contact_decision_batch("undecided")
-        self.assertEqual(
-            [it["decision"] for it in self.app.contact_filter_items],
-            ["undecided", "undecided", "undecided"],
+            ["undecided", "ignore", "undecided"],
         )
 
     def test_multi_row_batch_actions_across_tables(self) -> None:

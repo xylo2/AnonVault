@@ -21,12 +21,12 @@ class GuiDuplicatesPageMixin:
     controller: Any
 
     def _build_page_duplicates(self) -> None:
-        """Construit la carte d'actions et le tableau des doublons."""
+        """Construit la carte d'actions (sur 2 rangées) et le tableau des doublons."""
         parent = self.pages["duplicates"]
         top = make_card(
             parent,
             title="Fichiers identiques détectés (doublons binaires stricts)",
-            subtitle="Clic : basculer (Vert = garder, Rouge = ignorer). Maj/Ctrl+Clic ou Ctrl+A pour classer un lot.",
+            subtitle="Clic : basculer (Vert = garder, Rouge = ignorer). Maj/Ctrl+Clic, Ctrl+A ou clic droit pour classer un lot.",
             accent_color="#d97706",
         )
         self.dup_filter_summary_var = tk.StringVar(value="0 doublon(s).")
@@ -35,40 +35,43 @@ class GuiDuplicatesPageMixin:
             bg=UI_COLORS["card"], fg="#1d4ed8", font=("Segoe UI", 8, "bold"),
         ).pack(anchor="w", pady=(0, 6))
 
-        bar = tk.Frame(top, bg=UI_COLORS["card"])
-        bar.pack(fill="x")
+        bar_folder = tk.Frame(top, bg=UI_COLORS["card"])
+        bar_folder.pack(fill="x", pady=(0, 6))
         tk.Label(
-            bar, text="Dossier :", bg=UI_COLORS["card"],
+            bar_folder, text="Dossier :", bg=UI_COLORS["card"],
             fg=UI_COLORS["text"], font=("Segoe UI", 8, "bold"),
         ).pack(side="left", padx=(0, 6))
         self.dup_priority_folder_var = tk.StringVar(value="Aucun sous-dossier")
         self.combo_dup_folder = make_modern_dropdown(
-            bar, self.dup_priority_folder_var, ["Aucun sous-dossier"], width=170
+            bar_folder, self.dup_priority_folder_var, ["Aucun sous-dossier"], width=190
         )
         self.combo_dup_folder.pack(side="left", padx=(0, 6))
         make_styled_button(
-            bar, text="Garder en priorité",
+            bar_folder, text="Garder en priorité",
             command=self._prioritize_duplicate_folder,  # type: ignore[attr-defined]
             variant="primary",
         ).pack(side="left", padx=(0, 6))
         make_styled_button(
-            bar, text="Ignorer ce dossier",
+            bar_folder, text="Ignorer ce dossier",
             command=self._ignore_duplicate_folder,  # type: ignore[attr-defined]
             variant="danger_soft",
-        ).pack(side="left", padx=(0, 6))
+        ).pack(side="left")
+
+        bar_sel = tk.Frame(top, bg=UI_COLORS["card"])
+        bar_sel.pack(fill="x")
         make_styled_button(
-            bar, text="✕ Ignorer sélection",
+            bar_sel, text="1 copie / groupe",
+            command=self._reset_default_duplicates_selection,  # type: ignore[attr-defined]
+            variant="secondary",
+        ).pack(side="left")
+        make_styled_button(
+            bar_sel, text="✕ Ignorer sélection",
             command=lambda: self._set_selected_duplicates_state(False),  # type: ignore[attr-defined]
             variant="danger_soft",
         ).pack(side="right")
         make_styled_button(
-            bar, text="✓ Garder sélection",
+            bar_sel, text="✓ Garder sélection",
             command=lambda: self._set_selected_duplicates_state(True),  # type: ignore[attr-defined]
-            variant="secondary",
-        ).pack(side="right", padx=(0, 6))
-        make_styled_button(
-            bar, text="1 copie / groupe",
-            command=self._reset_default_duplicates_selection,  # type: ignore[attr-defined]
             variant="secondary",
         ).pack(side="right", padx=(0, 6))
         table_card = tk.Frame(
@@ -83,11 +86,11 @@ class GuiDuplicatesPageMixin:
             selectmode="extended", style="Modern.Treeview", height=8,
         )
         headers = (
-            ("keep", "STATUT", 100),
-            ("group", "GROUPE", 100),
-            ("filename", "FICHIER", 220),
-            ("size", "TAILLE", 85),
-            ("path", "EMPLACEMENT (ABRÉGÉ)", 330),
+            ("keep", "STATUT", 95),
+            ("group", "GROUPE", 95),
+            ("filename", "FICHIER", 200),
+            ("size", "TAILLE", 80),
+            ("path", "EMPLACEMENT (ABRÉGÉ)", 310),
         )
         for col_id, lbl, w in headers:
             self.duplicate_filter_tree.heading(col_id, text=lbl)
@@ -103,6 +106,15 @@ class GuiDuplicatesPageMixin:
         TreeviewTableHelper.bind_trackpad_safe_toggle(
             self.duplicate_filter_tree,
             self._toggle_duplicate_row_by_id,  # type: ignore[attr-defined]
+        )
+        TreeviewTableHelper.bind_row_context_menu(
+            self.duplicate_filter_tree,
+            lambda sel: [
+                (f"✓ Garder ({len(sel)})", lambda: self._set_selected_duplicates_state(True)),  # type: ignore[attr-defined]
+                (f"✕ Ignorer ({len(sel)})", lambda: self._set_selected_duplicates_state(False)),  # type: ignore[attr-defined]
+                None,
+                ("Conserver 1 copie par groupe", self._reset_default_duplicates_selection),  # type: ignore[attr-defined]
+            ],
         )
         self.duplicate_filter_tree.bind(
             "<space>", self._toggle_selected_duplicate_filter  # type: ignore[attr-defined]

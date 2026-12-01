@@ -4,6 +4,7 @@
 import tkinter as tk
 from typing import Any, Dict
 from doc_anonymizer import gui_widgets as _gw
+from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from doc_anonymizer.gui_widgets import (
     CleanSegmentedTabs, HAS_CTK, UI_COLORS, ctk, make_card,
     make_modern_dropdown, make_modern_entry, make_styled_button,
@@ -17,7 +18,7 @@ class GuiChatFilterPageMixin:
     pages: Dict[str, Any]
 
     def _build_page_chats(self) -> None:
-        """Fonction _build_page_chats."""
+        """Construit l'écran étape 4 (barre sur 2 lignes + menu clic droit)."""
         use_ctk: bool = bool(
             HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE
         )
@@ -47,11 +48,11 @@ class GuiChatFilterPageMixin:
         )
         lbl_cs.pack(anchor="w", pady=(2, 6))
         register_scalable_font(lbl_cs, "Segoe UI", 9, "bold")
-        bar_ch = tk.Frame(card_ch, bg=UI_COLORS["card"])
-        bar_ch.pack(fill="x", pady=(0, 6))
+        row_tabs_ch = tk.Frame(card_ch, bg=UI_COLORS["card"])
+        row_tabs_ch.pack(fill="x", pady=(0, 6))
         self.chat_filter_view_var = tk.StringVar(value="Tous")
         self.tabs_chat_view = CleanSegmentedTabs(
-            bar_ch,
+            row_tabs_ch,
             [
                 ("Tous (0)", "Tous"),
                 ("Gardées (0)", "Gardées"),
@@ -60,7 +61,18 @@ class GuiChatFilterPageMixin:
             self.chat_filter_view_var,
             command=lambda _v: self._on_chat_view_changed(),  # type: ignore[attr-defined]
         )
-        self.tabs_chat_view.pack(side="left", padx=(0, 8))
+        self.tabs_chat_view.pack(side="left")
+        make_styled_button(
+            row_tabs_ch, text="Tout décocher",
+            command=lambda: self._set_all_chats_selected(False), variant="secondary",  # type: ignore[attr-defined]
+        ).pack(side="right")
+        make_styled_button(
+            row_tabs_ch, text="Tout cocher",
+            command=lambda: self._set_all_chats_selected(True), variant="secondary",  # type: ignore[attr-defined]
+        ).pack(side="right", padx=(0, 4))
+
+        bar_ch = tk.Frame(card_ch, bg=UI_COLORS["card"])
+        bar_ch.pack(fill="x", pady=(0, 6))
         self.chat_min_msg_var = tk.StringVar(value="Tous msgs")
         self.combo_chat_min_msg = make_modern_dropdown(
             bar_ch,
@@ -73,21 +85,13 @@ class GuiChatFilterPageMixin:
         self.chat_filter_search_var = tk.StringVar()
         self.ent_chat_search = make_modern_entry(
             bar_ch, textvariable=self.chat_filter_search_var,
-            width=150, placeholder="Rechercher...",
+            width=190, placeholder="Rechercher...",
         )
-        self.ent_chat_search.pack(side="left", padx=(0, 6))
+        self.ent_chat_search.pack(side="left", fill="x", expand=True)
         for seq in ("<KeyRelease>", "<FocusOut>", "<<Paste>>", "<Control-v>", "<Control-V>"):
             self.ent_chat_search.bind(
                 seq, lambda _e: self.after_idle(self._on_chat_search_typed), add="+"  # type: ignore[attr-defined]
             )
-        make_styled_button(
-            bar_ch, text="Tout cocher",
-            command=lambda: self._set_all_chats_selected(True), variant="secondary",  # type: ignore[attr-defined]
-        ).pack(side="left", padx=(0, 4))
-        make_styled_button(
-            bar_ch, text="Tout décocher",
-            command=lambda: self._set_all_chats_selected(False), variant="secondary",  # type: ignore[attr-defined]
-        ).pack(side="left")
 
         (
             self.chat_filter_tree,
@@ -98,16 +102,23 @@ class GuiChatFilterPageMixin:
             card_ch,
             columns=("keep", "platform", "conversation", "participants", "count"),
             headers=(
-                ("keep", "STATUT", 105, "center", lambda: self._sort_chats_by_column("keep")),  # type: ignore[attr-defined]
-                ("platform", "PLATEFORME", 130, "w", lambda: self._sort_chats_by_column("platform")),  # type: ignore[attr-defined]
-                ("conversation", "CONVERSATION", 210, "w", lambda: self._sort_chats_by_column("conversation")),  # type: ignore[attr-defined]
-                ("participants", "PARTICIPANTS", 210, "w", lambda: self._sort_chats_by_column("participants")),  # type: ignore[attr-defined]
-                ("count", "MESSAGES", 95, "center", lambda: self._sort_chats_by_column("count")),  # type: ignore[attr-defined]
+                ("keep", "STATUT", 95, "center", lambda: self._sort_chats_by_column("keep")),  # type: ignore[attr-defined]
+                ("platform", "PLATEFORME", 120, "w", lambda: self._sort_chats_by_column("platform")),  # type: ignore[attr-defined]
+                ("conversation", "CONVERSATION", 195, "w", lambda: self._sort_chats_by_column("conversation")),  # type: ignore[attr-defined]
+                ("participants", "PARTICIPANTS", 195, "w", lambda: self._sort_chats_by_column("participants")),  # type: ignore[attr-defined]
+                ("count", "MESSAGES", 85, "center", lambda: self._sort_chats_by_column("count")),  # type: ignore[attr-defined]
             ),
             on_toggle_row=self._toggle_chat_row_by_id,  # type: ignore[attr-defined]
             on_space=self._toggle_selected_chat_filter,  # type: ignore[attr-defined]
             on_prev=lambda: self._change_chat_page(-1),  # type: ignore[attr-defined]
             on_next=lambda: self._change_chat_page(1),  # type: ignore[attr-defined]
+        )
+        TreeviewTableHelper.bind_row_context_menu(
+            self.chat_filter_tree,
+            lambda sel: [
+                (f"✓ Garder ({len(sel)})", lambda: self._set_all_chats_selected(True)),  # type: ignore[attr-defined]
+                (f"✕ Ignorer ({len(sel)})", lambda: self._set_all_chats_selected(False)),  # type: ignore[attr-defined]
+            ],
         )
 
         nav_ch = tk.Frame(page, bg=UI_COLORS["bg"])

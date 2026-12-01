@@ -9,6 +9,7 @@ from doc_anonymizer import gui_widgets as _gw
 from doc_anonymizer.gui_deanon_page_mixin import GuiDeanonPageMixin
 from doc_anonymizer.gui_duplicates_page import GuiDuplicatesPageMixin
 from doc_anonymizer.gui_export_page_mixin import GuiExportPageMixin
+from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from doc_anonymizer.gui_widgets import (
     HAS_CTK, UI_COLORS, ctk, make_card, make_modern_entry,
     make_stat_tile, make_styled_button,
@@ -180,7 +181,7 @@ class GuiSecondaryPagesMixin(
         top = make_card(
             parent,
             title="Contrôle qualité humain — Vérifier les noms propres restants",
-            subtitle="Entrée = Avant/Après, M = Masquer, I = Ignorer (Maj/Ctrl+Clic ou Ctrl+A pour traiter un lot).",
+            subtitle="Entrée = Avant/Après, M = Masquer, I = Ignorer (Maj/Ctrl+Clic, Ctrl+A ou clic droit).",
             accent_color="#2563eb",
         )
         bar = tk.Frame(top, bg=UI_COLORS["card"])
@@ -196,8 +197,8 @@ class GuiSecondaryPagesMixin(
         self.audit_tree.heading("candidate", text="NOM DÉTECTÉ DANS LES TEXTES")
         self.audit_tree.heading("alias", text="REMPLACEMENT PROPOSÉ")
         self.audit_tree.column("occ", width=70, anchor="center")
-        self.audit_tree.column("candidate", width=330)
-        self.audit_tree.column("alias", width=330)
+        self.audit_tree.column("candidate", width=310)
+        self.audit_tree.column("alias", width=310)
         sb = ttk.Scrollbar(table_card, orient="vertical", command=self.audit_tree.yview)
         self.audit_tree.configure(yscrollcommand=sb.set)
         self.audit_tree.pack(side="left", fill="both", expand=True)
@@ -212,6 +213,15 @@ class GuiSecondaryPagesMixin(
         self.audit_tree.bind("<Delete>", lambda _e: self._exclude_selected_audit())  # type: ignore[attr-defined]
         self.audit_tree.bind("<Control-a>", self._select_all_audit_rows)  # type: ignore[attr-defined]
         self.audit_tree.bind("<Control-A>", self._select_all_audit_rows)  # type: ignore[attr-defined]
+        TreeviewTableHelper.bind_row_context_menu(
+            self.audit_tree,
+            lambda sel: [
+                ("Voir dans le document (Avant / Après)", self._open_before_after_preview),  # type: ignore[attr-defined]
+                None,
+                (f"Masquer la sélection ({len(sel)})", self._approve_selected_audit),  # type: ignore[attr-defined]
+                (f"Ignorer comme faux positif ({len(sel)})", self._exclude_selected_audit),  # type: ignore[attr-defined]
+            ],
+        )
         act_card = make_card(parent, title="Décision rapide sur la sélection")
         act_row = tk.Frame(act_card, bg=UI_COLORS["card"])
         act_row.pack(fill="x")

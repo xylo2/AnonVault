@@ -3,8 +3,9 @@
 
 """Module gui_table_helpers.py."""
 import time
+import tkinter as tk
 from tkinter import ttk
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from doc_anonymizer.contact_csv_importer import normalize_phone_identifier
 from doc_anonymizer.gui_tree_columns import TreeviewColumnLayoutManager
 
@@ -58,6 +59,44 @@ class TreeviewTableHelper:
                     seen_norms.add(norm_p)
                     phones.append(cls.format_phone_display(norm_p))
         return "  •  ".join(phones), "  •  ".join(emails)
+    @staticmethod
+    def bind_row_context_menu(
+        tree: ttk.Treeview,
+        actions_builder: Callable[[Tuple[str, ...]], List[Optional[Tuple[str, Callable[[], Any]]]]],
+    ) -> None:
+        """Associe un menu contextuel clic droit (<Button-3>) sur les lignes du tableau."""
+
+        def _on_right_click(event: Any) -> Optional[str]:
+            """Ouvre le menu contextuel des actions disponibles sur la sélection."""
+            if tree.identify_region(event.x, event.y) == "heading":
+                return None
+            row_id: str = tree.identify_row(event.y)
+            if not row_id:
+                return None
+            current_sel: Tuple[str, ...] = tuple(tree.selection())
+            if row_id not in current_sel:
+                tree.selection_set((row_id,))
+                tree.focus(row_id)
+                current_sel = (row_id,)
+            items = actions_builder(current_sel)
+            if not items:
+                return "break"
+            menu = tk.Menu(tree, tearoff=0)
+            for entry in items:
+                if entry is None:
+                    menu.add_separator()
+                else:
+                    lbl, cb = entry
+                    menu.add_command(label=lbl, command=cb)
+            setattr(tree, "_active_row_menu", menu)
+            try:
+                menu.tk_popup(int(event.x_root), int(event.y_root))
+            except tk.TclError:
+                pass
+            return "break"
+
+        tree.bind("<Button-3>", _on_right_click, add="+")
+
     @staticmethod
     def bind_trackpad_safe_toggle(
         tree: ttk.Treeview, on_toggle_row: Callable[[str], None]

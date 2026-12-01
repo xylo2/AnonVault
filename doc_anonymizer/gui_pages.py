@@ -8,6 +8,7 @@ from typing import Any, Dict
 from doc_anonymizer import gui_widgets as _gw
 from doc_anonymizer.gui_pages_filters import GuiPagesFiltersMixin
 from doc_anonymizer.gui_pages_secondary import GuiSecondaryPagesMixin
+from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from doc_anonymizer.gui_widgets import (
     HAS_CTK, UI_COLORS, ctk, make_card, make_modern_dropdown,
     make_modern_entry, make_styled_button, register_scalable_font,
@@ -122,6 +123,7 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
         self.ent_gate_new = self.entry_gate_new
         self.entry_gate_new.pack(anchor="w")
         self.entry_gate_new.bind("<Return>", lambda _e: self._confirm_gate_and_workspace())  # type: ignore[attr-defined]
+
         actions = tk.Frame(page, bg=UI_COLORS["bg"])
         actions.pack(fill="x", pady=(6, 0))
         make_styled_button(
@@ -143,7 +145,6 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
                 command=self._confirm_gate_and_workspace, variant="success",  # type: ignore[attr-defined]
             )
             self.btn_accept_gate.pack(side="right")
-
     def _build_page_documents(self) -> None:
         """Fonction _build_page_documents."""
         use_ctk: bool = bool(
@@ -171,6 +172,7 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
         make_styled_button(btn_row, text="+ Ajouter un dossier", command=self._link_external_folder, variant="secondary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
         make_styled_button(btn_row, text="Ouvrir le dossier interne", command=lambda: self._open_workspace_folder("sources_dir"), variant="secondary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
         make_styled_button(btn_row, text="Guide des exports...", command=self._show_export_guide_popup, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
+
         self.docs_busy_var = tk.StringVar(value="")
         self.docs_busy_frame = tk.Frame(
             card_d, bg="#eff6ff", highlightbackground="#93c5fd",
@@ -189,7 +191,7 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
 
         lbl_lnk = tk.Label(
             card_d,
-            text="Emplacements externes référencés (Maj/Ctrl+Clic ou Ctrl+A pour sélectionner plusieurs lignes) :",
+            text="Emplacements externes référencés (Maj/Ctrl+Clic, Ctrl+A ou clic droit) :",
             bg=UI_COLORS["card"], fg=UI_COLORS["muted"],
             font=("Segoe UI", scaled_size(9), "bold"),
         )
@@ -225,6 +227,13 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
         self.links_tree.bind("<Delete>", lambda _e: self._remove_selected_linked_source())  # type: ignore[attr-defined]
         self.links_tree.bind("<Control-a>", self._select_all_linked_sources)  # type: ignore[attr-defined]
         self.links_tree.bind("<Control-A>", self._select_all_linked_sources)  # type: ignore[attr-defined]
+        TreeviewTableHelper.bind_row_context_menu(
+            self.links_tree,
+            lambda sel: [
+                (f"Ouvrir dans l'explorateur ({len(sel)})", self._open_selected_linked_source),  # type: ignore[attr-defined]
+                (f"✕ Retirer des références ({len(sel)})", self._remove_selected_linked_source),  # type: ignore[attr-defined]
+            ],
+        )
 
         lnk_bar = tk.Frame(card_d, bg=UI_COLORS["card"])
         lnk_bar.pack(fill="x", pady=(6, 0))
