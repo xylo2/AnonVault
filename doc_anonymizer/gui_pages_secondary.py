@@ -64,7 +64,6 @@ class GuiSecondaryPagesMixin(
                 command=lambda: self._set_workflow_mode("ia", navigate=True),  # type: ignore[attr-defined]
                 variant="primary",
             ).pack(anchor="w", padx=18, pady=(0, 16))
-
             right = ctk.CTkFrame(
                 grid, fg_color="#ffffff", border_width=2,
                 border_color="#059669", corner_radius=14,
@@ -174,13 +173,14 @@ class GuiSecondaryPagesMixin(
         make_styled_button(nav_row, text="<- Retour (Choisir l'objectif)", command=lambda: self._show_page("mode"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]
         self.btn_after_run_next = make_styled_button(nav_row, text="Étape suivante ->", command=self._go_to_step_after_run, variant="primary")  # type: ignore[attr-defined]
         self.btn_after_run_next.pack(side="right")
+
     def _build_page_audit(self) -> None:
         """Construit l'écran de contrôle qualité humain des noms résiduels."""
         parent = self.pages["audit"]
         top = make_card(
             parent,
             title="Contrôle qualité humain — Vérifier les noms propres restants",
-            subtitle="Entrée = Avant/Après, M = Masquer, I = Ignorer.",
+            subtitle="Entrée = Avant/Après, M = Masquer, I = Ignorer (Maj/Ctrl+Clic ou Ctrl+A pour traiter un lot).",
             accent_color="#2563eb",
         )
         bar = tk.Frame(top, bg=UI_COLORS["card"])
@@ -191,7 +191,7 @@ class GuiSecondaryPagesMixin(
         make_styled_button(bar, text="Actualiser", command=self._refresh_audit_list, variant="secondary").pack(side="right")  # type: ignore[attr-defined]
         table_card = tk.Frame(parent, bg=UI_COLORS["card"], highlightbackground=UI_COLORS["border"], highlightthickness=1, padx=4, pady=4)
         table_card.pack(fill="both", expand=True, pady=(0, 10))
-        self.audit_tree = ttk.Treeview(table_card, columns=("occ", "candidate", "alias"), show="headings", selectmode="browse", style="Modern.Treeview", height=7)
+        self.audit_tree = ttk.Treeview(table_card, columns=("occ", "candidate", "alias"), show="headings", selectmode="extended", style="Modern.Treeview", height=7)
         self.audit_tree.heading("occ", text="OCC.")
         self.audit_tree.heading("candidate", text="NOM DÉTECTÉ DANS LES TEXTES")
         self.audit_tree.heading("alias", text="REMPLACEMENT PROPOSÉ")
@@ -210,14 +210,16 @@ class GuiSecondaryPagesMixin(
         self.audit_tree.bind("i", lambda _e: self._exclude_selected_audit())  # type: ignore[attr-defined]
         self.audit_tree.bind("I", lambda _e: self._exclude_selected_audit())  # type: ignore[attr-defined]
         self.audit_tree.bind("<Delete>", lambda _e: self._exclude_selected_audit())  # type: ignore[attr-defined]
-        act_card = make_card(parent, title="Décision rapide sur la ligne sélectionnée")
+        self.audit_tree.bind("<Control-a>", self._select_all_audit_rows)  # type: ignore[attr-defined]
+        self.audit_tree.bind("<Control-A>", self._select_all_audit_rows)  # type: ignore[attr-defined]
+        act_card = make_card(parent, title="Décision rapide sur la sélection")
         act_row = tk.Frame(act_card, bg=UI_COLORS["card"])
         act_row.pack(fill="x")
         tk.Label(act_row, text="Remplacer par :", bg=UI_COLORS["card"], fg=UI_COLORS["text"], font=("Segoe UI", 9, "bold")).pack(side="left", padx=(0, 8))
         self.audit_alias_edit_var = tk.StringVar()
         make_modern_entry(act_row, self.audit_alias_edit_var, width=220).pack(side="left", padx=(0, 10))
-        make_styled_button(act_row, text="Masquer ce nom", command=self._approve_selected_audit, variant="primary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
-        make_styled_button(act_row, text="Ignorer (faux positif)", command=self._exclude_selected_audit, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
+        make_styled_button(act_row, text="Masquer la sélection", command=self._approve_selected_audit, variant="primary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
+        make_styled_button(act_row, text="Ignorer (faux positifs)", command=self._exclude_selected_audit, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
         nav_row = tk.Frame(parent, bg=UI_COLORS["bg"])
         nav_row.pack(fill="x", pady=(2, 0))
         make_styled_button(nav_row, text="<- Retour (Traitement)", command=lambda: self._show_page("run"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]

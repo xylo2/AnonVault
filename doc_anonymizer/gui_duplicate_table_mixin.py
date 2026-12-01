@@ -88,6 +88,13 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
         if var.get() not in options:
             var.set(next(iter(options)))
 
+    def _select_all_duplicates(self, _event: object = None) -> str:
+        """Sélectionne toutes les lignes de doublons (Ctrl+A)."""
+        children = self.duplicate_filter_tree.get_children()  # type: ignore[attr-defined]
+        if children:
+            self.duplicate_filter_tree.selection_set(children)  # type: ignore[attr-defined]
+        return "break"
+
     def _toggle_duplicate_row_by_id(self, row_id: str) -> None:
         """Bascule la sélection d'une ligne de doublon identifiée par son index."""
         items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
@@ -101,10 +108,37 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
                 )
 
     def _toggle_selected_duplicate_filter(self, _event: object = None) -> None:
-        """Bascule la sélection de la ligne active au clavier."""
+        """Bascule en lot toutes les lignes de doublons sélectionnées au clavier."""
         sel = self.duplicate_filter_tree.selection()  # type: ignore[attr-defined]
-        if sel:
-            self._toggle_duplicate_row_by_id(next(iter(sel)))
+        items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
+        changed: bool = False
+        for iid in sel:
+            if str(iid).isdigit() and 0 <= int(iid) < len(items_list):
+                idx: int = int(iid)
+                items_list[idx]["selected"] = not bool(items_list[idx].get("selected"))
+                changed = True
+        if changed:
+            self._render_duplicate_filter_tree()
+            self.duplicate_filter_tree.selection_remove(  # type: ignore[attr-defined]
+                self.duplicate_filter_tree.selection()  # type: ignore[attr-defined]
+            )
+
+    def _set_selected_duplicates_state(self, selected: bool) -> None:
+        """Applique l'état garder/ignorer aux lignes sélectionnées dans le tableau."""
+        sel = self.duplicate_filter_tree.selection()  # type: ignore[attr-defined]
+        items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
+        changed: int = 0
+        for iid in sel:
+            if str(iid).isdigit() and 0 <= int(iid) < len(items_list):
+                items_list[int(iid)]["selected"] = selected
+                changed += 1
+        if changed > 0:
+            self._render_duplicate_filter_tree()
+            self.duplicate_filter_tree.selection_remove(  # type: ignore[attr-defined]
+                self.duplicate_filter_tree.selection()  # type: ignore[attr-defined]
+            )
+            lbl: str = "conservé(s)" if selected else "ignoré(s)"
+            self.status_var.set(f"{changed} doublon(s) marqué(s) comme {lbl}.")
 
     def _reset_default_duplicates_selection(self) -> None:
         """Conserve par défaut le premier fichier de chaque groupe de doublons."""

@@ -43,6 +43,7 @@ class GuiIngestMixin:
         if folder:
             os.makedirs(folder, exist_ok=True)
             self._open_path_in_os(folder)
+
     def _enable_windows_drag_and_drop(self) -> None:
         """Active la réception de fichiers glissés-déposés sous Windows."""
         if os.name != "nt" or getattr(self, "_closing", False):
@@ -83,13 +84,21 @@ class GuiIngestMixin:
         )
         if folder:
             self._ingest_selected_paths([folder])
+    def _select_all_linked_sources(self, _event: object = None) -> str:
+        """Sélectionne toutes les références externes affichées dans links_tree (Ctrl+A)."""
+        if hasattr(self, "links_tree"):
+            children = self.links_tree.get_children()  # type: ignore[attr-defined]
+            if children:
+                self.links_tree.selection_set(children)  # type: ignore[attr-defined]
+        return "break"
+
     def _open_selected_linked_source(self) -> None:
-        """Ouvre dans l'explorateur la source externe sélectionnée."""
+        """Ouvre dans l'explorateur chaque source externe sélectionnée."""
         if not hasattr(self, "links_tree"):
             return
-        sel = self.links_tree.selection()  # type: ignore[attr-defined]
-        if sel:
-            vals = self.links_tree.item(next(iter(sel)), "values")  # type: ignore[attr-defined]
+        opened_dirs: set[str] = set()
+        for iid in self.links_tree.selection():  # type: ignore[attr-defined]
+            vals = self.links_tree.item(iid, "values")  # type: ignore[attr-defined]
             if len(vals) >= 4:
                 _, _, _, raw_target = vals[:4]
                 target_p: str = str(raw_target)
@@ -99,24 +108,26 @@ class GuiIngestMixin:
                         if os.path.isdir(target_p)
                         else os.path.dirname(target_p)
                     )
-                    self._open_path_in_os(dest)
+                    if dest not in opened_dirs:
+                        opened_dirs.add(dest)
+                        self._open_path_in_os(dest)
 
     def _remove_selected_linked_source(self) -> None:
-        """Retire du dossier la référence externe sélectionnée."""
+        """Retire du dossier toutes les références externes sélectionnées."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path or not hasattr(self, "links_tree"):
             return
-        sel = self.links_tree.selection()  # type: ignore[attr-defined]
-        if sel:
-            vals = self.links_tree.item(next(iter(sel)), "values")  # type: ignore[attr-defined]
+        removed_count: int = 0
+        for iid in list(self.links_tree.selection()):  # type: ignore[attr-defined]
+            vals = self.links_tree.item(iid, "values")  # type: ignore[attr-defined]
             if len(vals) >= 4:
                 _, _, _, raw_target = vals[:4]
-                if raw_target:
-                    self.controller.remove_linked_source(ini_path, str(raw_target))
-                    self._prewarm_cache_result = None
-                    self._refresh_workspace_counters()  # type: ignore[attr-defined]
-                    self.status_var.set("Référence externe retirée.")
-
+                if raw_target and self.controller.remove_linked_source(ini_path, str(raw_target)):
+                    removed_count += 1
+        if removed_count > 0:
+            self._prewarm_cache_result = None
+            self._refresh_workspace_counters()  # type: ignore[attr-defined]
+            self.status_var.set(f"{removed_count} référence(s) externe(s) retirée(s).")
     def _ingest_selected_paths(self, paths_list: List[str]) -> None:
         """Référence ou copie les éléments sélectionnés et lance le pré-scan."""
         ini_path: str = self.current_ini_var.get()
@@ -147,6 +158,7 @@ class GuiIngestMixin:
         )
         self._refresh_workspace_counters()  # type: ignore[attr-defined]
         self._trigger_silent_prewarm(force=True)
+
     def _update_step1_bg_label(self, detail: str, token: int = 0) -> None:
         """Met à jour la barre globale d'arrière-plan si le jeton est actif."""
         if getattr(self, "_closing", False):
@@ -173,7 +185,6 @@ class GuiIngestMixin:
         """Calcule la signature courante des sources d'un espace de travail."""
         paths = self.controller.resolve_workspace_paths(ini_path)
         return self.controller.ws_manager.compute_sources_signature(paths)
-
     def _run_step1_scan_worker(self, ini_path: str, token: int = 0) -> None:
         """Classe les fichiers déposés et recherche les doublons en arrière-plan."""
         moved_c = moved_s = 0
@@ -211,6 +222,7 @@ class GuiIngestMixin:
                 self.duplicate_filter_items = dups
                 if hasattr(self, "_render_duplicate_filter_tree"):
                     self._render_duplicate_filter_tree()  # type: ignore[attr-defined]
+
         is_sync: bool = getattr(self, "_sync_docs_tasks", False) and not getattr(
             self, "_force_async_bg", False
         )

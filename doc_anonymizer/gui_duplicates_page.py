@@ -26,7 +26,7 @@ class GuiDuplicatesPageMixin:
         top = make_card(
             parent,
             title="Fichiers identiques détectés (doublons binaires stricts)",
-            subtitle="Cliquez sur une ligne pour basculer (Vert = garder, Rouge = ignorer). Survolez une ligne pour voir le chemin complet.",
+            subtitle="Clic : basculer (Vert = garder, Rouge = ignorer). Maj/Ctrl+Clic ou Ctrl+A pour classer un lot.",
             accent_color="#d97706",
         )
         self.dup_filter_summary_var = tk.StringVar(value="0 doublon(s).")
@@ -43,7 +43,7 @@ class GuiDuplicatesPageMixin:
         ).pack(side="left", padx=(0, 6))
         self.dup_priority_folder_var = tk.StringVar(value="Aucun sous-dossier")
         self.combo_dup_folder = make_modern_dropdown(
-            bar, self.dup_priority_folder_var, ["Aucun sous-dossier"], width=180
+            bar, self.dup_priority_folder_var, ["Aucun sous-dossier"], width=170
         )
         self.combo_dup_folder.pack(side="left", padx=(0, 6))
         make_styled_button(
@@ -57,10 +57,20 @@ class GuiDuplicatesPageMixin:
             variant="danger_soft",
         ).pack(side="left", padx=(0, 6))
         make_styled_button(
+            bar, text="✕ Ignorer sélection",
+            command=lambda: self._set_selected_duplicates_state(False),  # type: ignore[attr-defined]
+            variant="danger_soft",
+        ).pack(side="right")
+        make_styled_button(
+            bar, text="✓ Garder sélection",
+            command=lambda: self._set_selected_duplicates_state(True),  # type: ignore[attr-defined]
+            variant="secondary",
+        ).pack(side="right", padx=(0, 6))
+        make_styled_button(
             bar, text="1 copie / groupe",
             command=self._reset_default_duplicates_selection,  # type: ignore[attr-defined]
             variant="secondary",
-        ).pack(side="right")
+        ).pack(side="right", padx=(0, 6))
         table_card = tk.Frame(
             parent, bg=UI_COLORS["card"],
             highlightbackground=UI_COLORS["border"],
@@ -70,7 +80,7 @@ class GuiDuplicatesPageMixin:
         cols = ("keep", "group", "filename", "size", "path")
         self.duplicate_filter_tree = ttk.Treeview(
             table_card, columns=cols, show="headings",
-            selectmode="browse", style="Modern.Treeview", height=8,
+            selectmode="extended", style="Modern.Treeview", height=8,
         )
         headers = (
             ("keep", "STATUT", 100),
@@ -96,6 +106,12 @@ class GuiDuplicatesPageMixin:
         )
         self.duplicate_filter_tree.bind(
             "<space>", self._toggle_selected_duplicate_filter  # type: ignore[attr-defined]
+        )
+        self.duplicate_filter_tree.bind(
+            "<Control-a>", self._select_all_duplicates  # type: ignore[attr-defined]
+        )
+        self.duplicate_filter_tree.bind(
+            "<Control-A>", self._select_all_duplicates  # type: ignore[attr-defined]
         )
         self._bind_duplicate_hover_tooltip()  # type: ignore[attr-defined]
 

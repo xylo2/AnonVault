@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
 """Module gui_pages.py."""
 import tkinter as tk
@@ -123,7 +122,6 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
         self.ent_gate_new = self.entry_gate_new
         self.entry_gate_new.pack(anchor="w")
         self.entry_gate_new.bind("<Return>", lambda _e: self._confirm_gate_and_workspace())  # type: ignore[attr-defined]
-
         actions = tk.Frame(page, bg=UI_COLORS["bg"])
         actions.pack(fill="x", pady=(6, 0))
         make_styled_button(
@@ -145,6 +143,7 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
                 command=self._confirm_gate_and_workspace, variant="success",  # type: ignore[attr-defined]
             )
             self.btn_accept_gate.pack(side="right")
+
     def _build_page_documents(self) -> None:
         """Fonction _build_page_documents."""
         use_ctk: bool = bool(
@@ -172,7 +171,6 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
         make_styled_button(btn_row, text="+ Ajouter un dossier", command=self._link_external_folder, variant="secondary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
         make_styled_button(btn_row, text="Ouvrir le dossier interne", command=lambda: self._open_workspace_folder("sources_dir"), variant="secondary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
         make_styled_button(btn_row, text="Guide des exports...", command=self._show_export_guide_popup, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
-
         self.docs_busy_var = tk.StringVar(value="")
         self.docs_busy_frame = tk.Frame(
             card_d, bg="#eff6ff", highlightbackground="#93c5fd",
@@ -191,7 +189,7 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
 
         lbl_lnk = tk.Label(
             card_d,
-            text="Emplacements externes référencés (lus sur place sans copie — double-clic pour ouvrir) :",
+            text="Emplacements externes référencés (Maj/Ctrl+Clic ou Ctrl+A pour sélectionner plusieurs lignes) :",
             bg=UI_COLORS["card"], fg=UI_COLORS["muted"],
             font=("Segoe UI", scaled_size(9), "bold"),
         )
@@ -206,7 +204,7 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
         cols = ("status", "storage", "name", "path")
         self.links_tree = ttk.Treeview(
             tree_box, columns=cols, show="headings",
-            selectmode="browse", style="Modern.Treeview", height=6,
+            selectmode="extended", style="Modern.Treeview", height=6,
         )
         for cid, title_c, w_c, anc in (
             ("status", "ÉTAT", 95, "center"),
@@ -225,11 +223,13 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
         self.links_tree.pack(side="left", fill="both", expand=True)
         self.links_tree.bind("<Double-1>", lambda _e: self._open_selected_linked_source())  # type: ignore[attr-defined]
         self.links_tree.bind("<Delete>", lambda _e: self._remove_selected_linked_source())  # type: ignore[attr-defined]
+        self.links_tree.bind("<Control-a>", self._select_all_linked_sources)  # type: ignore[attr-defined]
+        self.links_tree.bind("<Control-A>", self._select_all_linked_sources)  # type: ignore[attr-defined]
 
         lnk_bar = tk.Frame(card_d, bg=UI_COLORS["card"])
         lnk_bar.pack(fill="x", pady=(6, 0))
-        make_styled_button(lnk_bar, text="Ouvrir l'emplacement sélectionné", command=self._open_selected_linked_source, variant="secondary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
-        make_styled_button(lnk_bar, text="Retirer la référence", command=self._remove_selected_linked_source, variant="danger_soft").pack(side="left")  # type: ignore[attr-defined]
+        make_styled_button(lnk_bar, text="Ouvrir la sélection", command=self._open_selected_linked_source, variant="secondary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
+        make_styled_button(lnk_bar, text="Retirer la sélection", command=self._remove_selected_linked_source, variant="danger_soft").pack(side="left")  # type: ignore[attr-defined]
 
         self.zip_warning_var = tk.StringVar(value="")
         self.lbl_zip_warning = tk.Label(
