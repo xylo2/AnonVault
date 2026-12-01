@@ -73,6 +73,7 @@ def _build_md_replacements() -> List[Tuple[str, str]]:
     return [
         (f"[![Tests Ubuntu & Windows]({gh})]({gh})", f"[![Tests Ubuntu & Windows]({ci_b})]({ci_u})"),
         (f"url: {gh}\n", f"url: {gd_u}\n"),
+        (f"[DocumentExtractor]({gh})", f"[DocumentExtractor]({_u('', 'github.com', '/xylo2/DocumentExtractor')})"),
         (f"[TextAnonymizer]({gh})", f"[TextAnonymizer]({_u('', 'github.com', '/xylo2/TextAnonymizer')})"),
         (f"[ContactsNormalizer]({gh})", f"[ContactsNormalizer]({_u('', 'github.com', '/xylo2/ContactsNormalizer')})"),
         (f"[AudioTranscriber]({gh})", f"[AudioTranscriber]({_u('', 'github.com', '/xylo2/AudioTranscriber')})"),
@@ -112,8 +113,6 @@ def _build_md_replacements() -> List[Tuple[str, str]]:
         (f"[Mon Compte Microsoft 365]({ms})", f"[Mon Compte Microsoft 365]({_u('myaccount', 'microsoft.com')})"),
         (f"[Microsoft Teams]({ms})", f"[Microsoft Teams]({_u('teams', 'microsoft.com')})"),
     ]
-
-
 def fix_markdown_docs(base_dir: str) -> List[str]:
     """Restaure tous les sous-domaines/chemins dans README.md, docs/ et .github/."""
     replacements = _build_md_replacements()

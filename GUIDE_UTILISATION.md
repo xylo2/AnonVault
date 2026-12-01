@@ -23,10 +23,12 @@ pour une IA ou générer un recueil chronologique nominatif pour votre avocat,
    ouvrez un dossier existant ou créez un nouveau dossier isolé (ex. `Dossier_Test_2026`).
 2. **Étape 1 — Déposer mes pièces** : glissez-déposez vos fichiers ou dossiers sur la
    fenêtre (référencés **en lecture seule** ; copie proposée sur clé USB/disque externe).
+   Retirer un carnet CSV/vCard purge automatiquement ses contacts exclusifs à l'étape 2.
 3. **Étape 1 bis — Doublons détectés** : sélectionnez l'exemplaire à conserver (vert)
    et les doublons à ignorer (rouge). Vos originaux ne sont jamais supprimés.
 4. **Étape 2 — Carnets & Contacts** : vérifiez les contacts détectés (`.csv` / `.vcf`)
-   et basculez entre **Garder (vert)** et **Mis de côté (rouge)**.
+   et basculez entre **À trier (conservé par défaut)**, **Garder (vert)** et **Mis de
+   côté (rouge)** (`Ctrl+A` ou `Maj/Ctrl+Clic` pour classer par lot).
 5. **Étape 3 — Exports SMS & Numéros** : filtrez vos correspondants SMS et écartez les
    numéros courts automatiques en un clic.
 6. **Étape 4 — Messageries & Chats** : sélectionnez uniquement les conversations utiles

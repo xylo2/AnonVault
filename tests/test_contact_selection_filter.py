@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 import tempfile
+import tkinter as tk
 import unittest
 
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -14,10 +15,11 @@ if ROOT_DIR not in sys.path:
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.gui_controller import AnonymizerGuiController
 from doc_anonymizer.pipeline_runner import DocAnonymizerPipelineRunner
+import gui_anonymizer
 
 
 class TestContactSelectionFilter(unittest.TestCase):
-    """Vérifie le chargement multi-CSV, la purge après retrait d'un carnet et les SMS."""
+    """Vérifie le chargement multi-CSV, la purge après retrait d'un carnet (CLI/GUI) et les SMS."""
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_contact_sel_")
@@ -31,6 +33,63 @@ class TestContactSelectionFilter(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+    def test_gui_remove_linked_csv_refreshes_step2_tree(self) -> None:
+        """Vérifie le flux GUI complet : Étape 1 -> Étape 2 -> retrait CSV -> Étape 2 purgée."""
+        orig_root: str = gui_anonymizer.ROOT_DIR
+        gui_anonymizer.ROOT_DIR = self.tmp_root
+        try:
+            app = gui_anonymizer.AnonymizerGuiApp()
+            app.withdraw()
+            app._sync_docs_tasks = True  # type: ignore[attr-defined]
+        except tk.TclError as exc:
+            gui_anonymizer.ROOT_DIR = orig_root
+            self.skipTest(f"Environnement headless : {exc}")
+
+        try:
+            app.gate_new_name_var.set("Dossier_GUI_Retrait_CSV")
+            app._confirm_gate_and_workspace()
+            ini_path: str = app.current_ini_var.get()
+
+            ext_dir: str = os.path.join(self.tmp_root, "carnets_gui")
+            os.makedirs(ext_dir, exist_ok=True)
+            csv_1: str = os.path.join(ext_dir, "carnet_a.csv")
+            with open(csv_1, "w", encoding="utf-8") as f_c1:
+                f_c1.write(
+                    "First Name,Last Name,E-mail 1 - Value\n"
+                    "Camille,Dupont,camille.dupont@exemple.fr\n"
+                    "Marc,Lefevre,marc.lefevre@exemple.fr\n"
+                )
+            csv_2: str = os.path.join(ext_dir, "carnet_b.csv")
+            with open(csv_2, "w", encoding="utf-8") as f_c2:
+                f_c2.write(
+                    "First Name,Last Name,E-mail 1 - Value\n"
+                    "Camille,Dupont,camille.dupont@exemple.fr\n"
+                    "Sophie,Martin,sophie.martin@exemple.fr\n"
+                )
+
+            app.controller.register_or_copy_sources(ini_path, [csv_1, csv_2], copy_external=False)
+            app._show_page("setup")
+            self.assertEqual(len(app.contacts_filter_tree.get_children()), 3)
+            app._toggle_contact_row_by_id("0")
+            app._persist_contact_filter_now()
+
+            app._show_page("documents")
+            target_iid: str = next(
+                iid for iid in app.links_tree.get_children()
+                if "carnet_b.csv" in str(app.links_tree.item(iid, "values"))
+            )
+            app.links_tree.selection_set(target_iid)
+            app._remove_selected_linked_source()
+
+            app._show_page("setup")
+            rows_values = [tuple(app.contacts_filter_tree.item(iid, "values")) for iid in app.contacts_filter_tree.get_children()]
+            visible_names = {str(alias_v) for _, alias_v, *_ in rows_values}
+            self.assertEqual(visible_names, {"Camille Dupont", "Marc Lefevre"})
+            camille_status: str = next(str(st_v) for st_v, alias_v, *_ in rows_values if str(alias_v) == "Camille Dupont")
+            self.assertEqual(camille_status, "✓ Garder")
+        finally:
+            app.destroy()
+            gui_anonymizer.ROOT_DIR = orig_root
     def test_removing_csv_purges_exclusive_contacts_and_keeps_shared_ones(self) -> None:
         """Vérifie la purge des contacts exclusifs au CSV retiré tout en gardant les communs."""
         ini_path: str = self.ctrl.create_workspace("Affaire_Retrait_CSV")
