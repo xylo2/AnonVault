@@ -1,5 +1,7 @@
 # AnonVault — Pièces protégées
 
+[![Tests Ubuntu & Windows](https://github.com/xylo2/AnonVault/actions/workflows/ci.yml/badge.svg)](https://github.com/xylo2/AnonVault/actions/workflows/ci.yml)
+
 Application **100 % locale et hors-ligne** (Windows & Linux) permettant de rassembler,
 filtrer, anonymiser ou classer chronologiquement des pièces confidentielles (documents,
 images OCR, audios/vidéos transcrits avec distinction des interlocuteurs, carnets de
@@ -16,31 +18,28 @@ obligatoire avant tout partage*).
 1. Double-cliquez sur **`Lancer_Anonymiseur.bat`** (détecte automatiquement `.venv` ou
    `venv` et ouvre l'interface sans console en arrière-plan).
 2. Ou en ligne de commande :
-   ```powershell
-   python -m venv .venv
-   .venv\Scripts\activate
-   pip install -r requirements.txt
-   python gui_anonymizer.py
-   ```
+
+       python -m venv .venv
+       .venv\Scripts\activate
+       pip install -r requirements.txt
+       python gui_anonymizer.py
 
 ### Sous Linux (Ubuntu, Debian, Linux Mint, Fedora)
 1. Installez le paquet système Tkinter (et optionnellement Tesseract OCR / FFmpeg) :
-   ```bash
-   sudo apt update
-   sudo apt install python3-tk tesseract-ocr tesseract-ocr-fra ffmpeg
-   ```
-2. Créez l'environnement virtuel et installez les dépendances Python :
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
-3. Rendez le lanceur exécutable et démarrez l'application :
-   ```bash
-   chmod +x Lancer_Anonymiseur.sh
-   ./Lancer_Anonymiseur.sh
-   ```
 
+       sudo apt update
+       sudo apt install python3-tk tesseract-ocr tesseract-ocr-fra ffmpeg
+
+2. Créez l'environnement virtuel et installez les dépendances Python :
+
+       python3 -m venv .venv
+       source .venv/bin/activate
+       pip install -r requirements.txt
+
+3. Rendez le lanceur exécutable et démarrez l'application :
+
+       chmod +x Lancer_Anonymiseur.sh
+       ./Lancer_Anonymiseur.sh
 ---
 
 ## 2. Fonctionnalités principales & Librairies externes
@@ -69,5 +68,4 @@ obligatoire avant tout partage*).
 
 ## 3. Tests unitaires
 
-```bash
-python tools/run_tests_clip.py
+    python tools/run_tests_clip.py
