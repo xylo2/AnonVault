@@ -26,7 +26,7 @@ class GuiDuplicatesPageMixin:
         top = make_card(
             parent,
             title="Fichiers identiques détectés (doublons binaires stricts)",
-            subtitle="Clic : basculer (Vert = garder, Rouge = ignorer). Maj/Ctrl+Clic, Ctrl+A ou clic droit pour classer un lot.",
+            subtitle="Double-clic : basculer (Vert = garder, Rouge = ignorer). Clic droit, Maj/Ctrl+Clic ou Ctrl+A pour un lot.",
             accent_color="#d97706",
         )
         self.dup_filter_summary_var = tk.StringVar(value="0 doublon(s).")

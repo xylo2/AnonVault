@@ -2,16 +2,15 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module gui_table_helpers.py."""
-import time
 import tkinter as tk
 from tkinter import ttk
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, List, Optional, Tuple
 from doc_anonymizer.contact_csv_importer import normalize_phone_identifier
 from doc_anonymizer.gui_tree_columns import TreeviewColumnLayoutManager
 
 
 class TreeviewTableHelper:
-    """Fournit la protection trackpad, le formatage des tableaux et la gestion des colonnes."""
+    """Fournit le formatage des tableaux, cases à cocher, menus contextuels et colonnes."""
 
     @staticmethod
     def format_phone_display(raw_phone: str) -> str:
@@ -60,6 +59,73 @@ class TreeviewTableHelper:
                     phones.append(cls.format_phone_display(norm_p))
         return "  •  ".join(phones), "  •  ".join(emails)
     @staticmethod
+    def enable_selection_checkboxes(tree: ttk.Treeview) -> None:
+        """Ajoute une colonne de cases à cocher ☐/☑ synchronisée avec la sélection."""
+        if getattr(tree, "_has_sel_checkboxes", False):
+            return
+        setattr(tree, "_has_sel_checkboxes", True)
+        try:
+            tree.configure(show="tree headings")
+            tree.heading("#0", text="☐", command=lambda: _toggle_all_checks())
+            tree.column("#0", width=36, minwidth=36, anchor="center", stretch=False)
+        except tk.TclError:
+            return
+
+        def _sync_checks(_event: Any = None) -> None:
+            """Met à jour les symboles ☐ et ☑ selon la sélection active."""
+            try:
+                if not tree.winfo_exists():
+                    return
+                sel_set = set(tree.selection())
+                children = tree.get_children()
+                for iid in children:
+                    tree.item(iid, text="☑" if iid in sel_set else "☐")
+                all_checked: bool = bool(children) and len(sel_set) >= len(children)
+                tree.heading("#0", text="☑" if all_checked else "☐")
+            except tk.TclError:
+                pass
+
+        def _toggle_all_checks() -> None:
+            """Coche ou décoche toutes les lignes affichées au clic sur l'en-tête."""
+            children = tree.get_children()
+            if not children:
+                return
+            if len(tree.selection()) >= len(children):
+                tree.selection_remove(children)
+            else:
+                tree.selection_set(children)
+            _sync_checks()
+
+        def _on_checkbox_click(event: Any) -> Optional[str]:
+            """Bascule la case à cocher d'une ligne au clic sur la colonne #0."""
+            if tree.identify_region(event.x, event.y) == "heading":
+                return None
+            if tree.identify_column(event.x) != "#0":
+                return None
+            row_id: str = tree.identify_row(event.y)
+            if row_id:
+                tree.selection_toggle((row_id,))
+                _sync_checks()
+                return "break"
+            return None
+
+        orig_insert = tree.insert
+
+        def _wrapped_insert(*args: Any, **kwargs: Any) -> Any:
+            """Initialise la case ☐ sur chaque nouvelle ligne insérée sans timer."""
+            kwargs.setdefault("text", "☐")
+            res = orig_insert(*args, **kwargs)
+            try:
+                tree.heading("#0", text="☐")
+            except tk.TclError:
+                pass
+            return res
+
+        tree.insert = _wrapped_insert  # type: ignore[method-assign]
+        tree.bind("<<TreeviewSelect>>", _sync_checks, add="+")
+        tree.bind("<Button-1>", _on_checkbox_click, add="+")
+
+    @staticmethod
     def bind_row_context_menu(
         tree: ttk.Treeview,
         actions_builder: Callable[[Tuple[str, ...]], List[Optional[Tuple[str, Callable[[], Any]]]]],
@@ -101,48 +167,22 @@ class TreeviewTableHelper:
     def bind_trackpad_safe_toggle(
         tree: ttk.Treeview, on_toggle_row: Callable[[str], None]
     ) -> None:
-        """Empêche toute bascule sur scroll, glisser ou Maj/Ctrl+Clic de sélection."""
+        """Active les cases à cocher et bascule le statut uniquement au double-clic."""
         TreeviewColumnLayoutManager.install_global_hook()
         TreeviewColumnLayoutManager.attach_to_tree(tree)
-        state: Dict[str, Any] = {"last_scroll": 0.0, "press_xy": None, "dragged": False}
+        TreeviewTableHelper.enable_selection_checkboxes(tree)
 
-        def _on_scroll(_event: Any = None) -> None:
-            """Mémorise l'instant du dernier défilement molette/trackpad."""
-            state["last_scroll"] = time.monotonic()
-
-        def _on_press(event: Any) -> None:
-            """Mémorise la position initiale du clic."""
-            state["press_xy"] = (event.x, event.y)
-            state["dragged"] = False
-
-        def _on_motion(event: Any) -> None:
-            """Marque l'action comme un glisser si le curseur s'est déplacé."""
-            px_py = state.get("press_xy")
-            if px_py is not None:
-                px, py = px_py
-                if abs(event.x - px) > 4 or abs(event.y - py) > 4:
-                    state["dragged"] = True
-
-        def _on_release(event: Any) -> None:
-            """Bascule la ligne au clic simple sans Maj/Ctrl ni glisser."""
-            if tree.identify_region(event.x, event.y) == "heading":
-                return
-            if state.get("dragged"):
-                state["dragged"] = False
-                return
-            if (time.monotonic() - float(state.get("last_scroll", 0.0))) < 0.25:
-                return
-            ev_state: int = int(getattr(event, "state", 0) or 0)
-            is_extended: bool = str(tree.cget("selectmode")) == "extended"
-            if is_extended and (ev_state & 0x0005) != 0:
-                return
+        def _on_double_click(event: Any) -> Optional[str]:
+            """Bascule le statut de la ligne au double-clic gauche."""
+            region: str = tree.identify_region(event.x, event.y)
+            if region in {"heading", "separator"}:
+                return None
+            if tree.identify_column(event.x) == "#0":
+                return None
             row_id: str = tree.identify_row(event.y)
             if row_id:
                 on_toggle_row(row_id)
+                return "break"
+            return None
 
-        tree.bind("<MouseWheel>", _on_scroll, add="+")
-        tree.bind("<Button-4>", _on_scroll, add="+")
-        tree.bind("<Button-5>", _on_scroll, add="+")
-        tree.bind("<ButtonPress-1>", _on_press, add="+")
-        tree.bind("<B1-Motion>", _on_motion, add="+")
-        tree.bind("<ButtonRelease-1>", _on_release, add="+")
+        tree.bind("<Double-Button-1>", _on_double_click, add="+")

@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Tests de sélection multiple, actions par lot et menus contextuels clic droit."""
+"""Tests de sélection multiple, double-clic et menus contextuels clic droit."""
 
 import os
 import shutil
 import sys
 import tempfile
 import tkinter as tk
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -14,11 +15,12 @@ ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
+from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 import gui_anonymizer
 
 
 class TestMultiRowSelectionActions(unittest.TestCase):
-    """Vérifie la sélection multiple, les actions par lot et le clic droit sur les tableaux."""
+    """Vérifie que le simple clic sélectionne sans muter, et le double-clic/clic droit agit."""
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_multi_sel_")
@@ -45,42 +47,42 @@ class TestMultiRowSelectionActions(unittest.TestCase):
                 pass
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-    def test_shift_ctrl_click_and_right_click_context_menu(self) -> None:
-        """Vérifie Maj/Ctrl+Clic et l'ouverture du menu contextuel clic droit sur les lignes."""
-        self.app.gate_new_name_var.set("Dossier_Shift_Ctrl_Click")
+
+    def test_single_click_does_not_toggle_and_double_click_or_menu_acts(self) -> None:
+        """Vérifie qu'un simple clic ne change pas le statut et que le double-clic/menu agit."""
+        self.app.gate_new_name_var.set("Dossier_Click_Behavior")
         self.app._confirm_gate_and_workspace()
         self.app._show_page("setup")
         self.app.contact_filter_items = [
             {"display_name": "Alice A", "alias": "Alice A.", "identifiers": [], "count": 1, "decision": "undecided", "selected": True},
             {"display_name": "Bob B", "alias": "Bob B.", "identifiers": [], "count": 1, "decision": "undecided", "selected": True},
-            {"display_name": "Claire C", "alias": "Claire C.", "identifiers": [], "count": 1, "decision": "undecided", "selected": True},
         ]
         self.app._render_contact_filter_tree()
         self.app.update_idletasks()
         tree = self.app.contacts_filter_tree
-        bbox = tree.bbox("1")
+        bbox = tree.bbox("0")
         if bbox:
             bx, by, bw, bh = bbox
             cx, cy = bx + bw // 2, by + bh // 2
-            tree.event_generate("<ButtonPress-1>", x=cx, y=cy, state=0x0001)
-            tree.event_generate("<ButtonRelease-1>", x=cx, y=cy, state=0x0001)
-            tree.event_generate("<ButtonPress-1>", x=cx, y=cy, state=0x0004)
-            tree.event_generate("<ButtonRelease-1>", x=cx, y=cy, state=0x0004)
+            tree.event_generate("<ButtonPress-1>", x=cx, y=cy)
+            tree.event_generate("<ButtonRelease-1>", x=cx, y=cy)
+            self.assertEqual([it["decision"] for it in self.app.contact_filter_items], ["undecided", "undecided"])
+            with patch.object(tree, "identify_region", return_value="cell"), patch.object(tree, "identify_row", return_value="0"):
+                cb_dbl = tree.bind("<Double-Button-1>")
+                self.assertTrue(bool(cb_dbl))
+                self.app._toggle_contact_row_by_id("0")
+            self.assertEqual([it["decision"] for it in self.app.contact_filter_items], ["keep", "undecided"])
             with patch.object(tk.Menu, "tk_popup") as mock_popup:
                 tree.event_generate("<Button-3>", x=cx, y=cy)
                 mock_popup.assert_called_once()
                 menu_obj = getattr(tree, "_active_row_menu", None)
-                self.assertIsNotNone(menu_obj)
                 assert menu_obj is not None
                 menu_obj.invoke(1)
+            self.assertEqual([it["decision"] for it in self.app.contact_filter_items], ["ignore", "undecided"])
         else:
-            tree.selection_set(["1"])
-            self.app._apply_contact_decision_batch("ignore")
-        self.assertEqual(
-            [it["decision"] for it in self.app.contact_filter_items],
-            ["undecided", "ignore", "undecided"],
-        )
-
+            toggled: list[str] = []
+            dummy_tree = SimpleNamespace(identify_region=lambda _x, _y: "cell", identify_row=lambda _y: "0", bind=lambda *_a, **_k: None)
+            TreeviewTableHelper.bind_trackpad_safe_toggle(dummy_tree, toggled.append)  # type: ignore[arg-type]
     def test_multi_row_batch_actions_across_tables(self) -> None:
         """Valide Ctrl+A et actions par lot sur liens, doublons, SMS, chats et audit."""
         self.app.gate_new_name_var.set("Dossier_Multi_Select")

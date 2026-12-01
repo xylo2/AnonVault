@@ -18,7 +18,7 @@ class GuiChatFilterPageMixin:
     pages: Dict[str, Any]
 
     def _build_page_chats(self) -> None:
-        """Construit l'écran étape 4 (barre sur 2 lignes + menu clic droit)."""
+        """Construit l'écran étape 4 (séparation visuelle Filtres vs Actions)."""
         use_ctk: bool = bool(
             HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE
         )
@@ -26,7 +26,7 @@ class GuiChatFilterPageMixin:
         card_ch = make_card(
             page,
             title="Étape 4 — Vérifier les exports de messageries et sélectionner les conversations",
-            subtitle="Vos exports Google Chat, Teams, WhatsApp, Messenger et Signal sont détectés automatiquement.",
+            subtitle="Double-clic : basculer. Clic droit, Maj/Ctrl+Clic ou Ctrl+A pour traiter un lot.",
             accent_color=UI_COLORS["primary"],
         )
         self.chat_files_summary_var = tk.StringVar(
@@ -50,6 +50,12 @@ class GuiChatFilterPageMixin:
         register_scalable_font(lbl_cs, "Segoe UI", 9, "bold")
         row_tabs_ch = tk.Frame(card_ch, bg=UI_COLORS["card"])
         row_tabs_ch.pack(fill="x", pady=(0, 6))
+        lbl_f_ch = tk.Label(
+            row_tabs_ch, text="Afficher :", bg=UI_COLORS["card"],
+            fg=UI_COLORS["muted"], font=("Segoe UI", scaled_size(8), "bold"),
+        )
+        lbl_f_ch.pack(side="left", padx=(0, 6))
+        register_scalable_font(lbl_f_ch, "Segoe UI", 8, "bold")
         self.chat_filter_view_var = tk.StringVar(value="Tous")
         self.tabs_chat_view = CleanSegmentedTabs(
             row_tabs_ch,
@@ -61,37 +67,47 @@ class GuiChatFilterPageMixin:
             self.chat_filter_view_var,
             command=lambda _v: self._on_chat_view_changed(),  # type: ignore[attr-defined]
         )
-        self.tabs_chat_view.pack(side="left")
-        make_styled_button(
-            row_tabs_ch, text="Tout décocher",
-            command=lambda: self._set_all_chats_selected(False), variant="secondary",  # type: ignore[attr-defined]
-        ).pack(side="right")
-        make_styled_button(
-            row_tabs_ch, text="Tout cocher",
-            command=lambda: self._set_all_chats_selected(True), variant="secondary",  # type: ignore[attr-defined]
-        ).pack(side="right", padx=(0, 4))
-
-        bar_ch = tk.Frame(card_ch, bg=UI_COLORS["card"])
-        bar_ch.pack(fill="x", pady=(0, 6))
+        self.tabs_chat_view.pack(side="left", padx=(0, 8))
         self.chat_min_msg_var = tk.StringVar(value="Tous msgs")
         self.combo_chat_min_msg = make_modern_dropdown(
-            bar_ch,
+            row_tabs_ch,
             self.chat_min_msg_var,
             ["Tous msgs", "≥ 2 msgs", "≥ 5 msgs", "≥ 10 msgs", "≥ 50 msgs"],
-            width=120,
+            width=115,
             command=lambda _v: self._on_chat_view_changed(),  # type: ignore[attr-defined]
         )
-        self.combo_chat_min_msg.pack(side="left", padx=(0, 6))
+        self.combo_chat_min_msg.pack(side="left")
+
+        bar_ch = tk.Frame(
+            card_ch, bg=UI_COLORS["card_alt"],
+            highlightbackground=UI_COLORS["border"], highlightthickness=1,
+            padx=8, pady=5,
+        )
+        bar_ch.pack(fill="x", pady=(0, 6))
         self.chat_filter_search_var = tk.StringVar()
         self.ent_chat_search = make_modern_entry(
             bar_ch, textvariable=self.chat_filter_search_var,
-            width=190, placeholder="Rechercher...",
+            width=180, placeholder="Rechercher...",
         )
-        self.ent_chat_search.pack(side="left", fill="x", expand=True)
+        self.ent_chat_search.pack(side="left", fill="x", expand=True, padx=(0, 10))
         for seq in ("<KeyRelease>", "<FocusOut>", "<<Paste>>", "<Control-v>", "<Control-V>"):
             self.ent_chat_search.bind(
                 seq, lambda _e: self.after_idle(self._on_chat_search_typed), add="+"  # type: ignore[attr-defined]
             )
+        lbl_act_ch = tk.Label(
+            bar_ch, text="Actions :", bg=UI_COLORS["card_alt"],
+            fg=UI_COLORS["text"], font=("Segoe UI", scaled_size(8), "bold"),
+        )
+        lbl_act_ch.pack(side="left", padx=(0, 6))
+        register_scalable_font(lbl_act_ch, "Segoe UI", 8, "bold")
+        make_styled_button(
+            bar_ch, text="✓ Garder la sélection",
+            command=lambda: self._set_all_chats_selected(True), variant="primary",  # type: ignore[attr-defined]
+        ).pack(side="left", padx=(0, 4))
+        make_styled_button(
+            bar_ch, text="✕ Ignorer la sélection",
+            command=lambda: self._set_all_chats_selected(False), variant="danger_soft",  # type: ignore[attr-defined]
+        ).pack(side="left")
 
         (
             self.chat_filter_tree,
@@ -116,8 +132,8 @@ class GuiChatFilterPageMixin:
         TreeviewTableHelper.bind_row_context_menu(
             self.chat_filter_tree,
             lambda sel: [
-                (f"✓ Garder ({len(sel)})", lambda: self._set_all_chats_selected(True)),  # type: ignore[attr-defined]
-                (f"✕ Ignorer ({len(sel)})", lambda: self._set_all_chats_selected(False)),  # type: ignore[attr-defined]
+                (f"✓ Garder la sélection ({len(sel)})", lambda: self._set_all_chats_selected(True)),  # type: ignore[attr-defined]
+                (f"✕ Ignorer la sélection ({len(sel)})", lambda: self._set_all_chats_selected(False)),  # type: ignore[attr-defined]
             ],
         )
 

@@ -75,13 +75,13 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         btn_prev.pack(side="right")
         return tree, info_var, btn_prev, btn_next
     def _build_page_setup(self) -> None:
-        """Construit l'écran étape 2 (barre sur 2 lignes + menu clic droit)."""
+        """Construit l'écran étape 2 (séparation visuelle Filtres vs Actions)."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["setup"]
         card_c = make_card(
             page,
             title="Étape 2 — Vérifier les carnets détectés et les contacts à anonymiser",
-            subtitle="Clic : À trier -> Garder -> Mis de côté. Maj/Ctrl+Clic, Ctrl+A ou clic droit pour classer un lot.",
+            subtitle="Double-clic : À trier -> Garder -> Mis de côté. Clic droit, Maj/Ctrl+Clic ou Ctrl+A pour un lot.",
             accent_color=UI_COLORS["primary"],
         )
         top_c = tk.Frame(card_c, bg=UI_COLORS["card"])
@@ -99,11 +99,17 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
             command=self._open_manual_contacts_editor, variant="secondary",  # type: ignore[attr-defined]
         ).pack(side="right")
 
-        row_tabs = tk.Frame(card_c, bg=UI_COLORS["card"])
-        row_tabs.pack(fill="x", pady=(0, 6))
+        row_filters = tk.Frame(card_c, bg=UI_COLORS["card"])
+        row_filters.pack(fill="x", pady=(0, 6))
+        lbl_f_c = tk.Label(
+            row_filters, text="Afficher :", bg=UI_COLORS["card"],
+            fg=UI_COLORS["muted"], font=("Segoe UI", scaled_size(8), "bold"),
+        )
+        lbl_f_c.pack(side="left", padx=(0, 6))
+        register_scalable_font(lbl_f_c, "Segoe UI", 8, "bold")
         self.contact_filter_view_var = tk.StringVar(value="Tous")
         self.tabs_contact_view = CleanSegmentedTabs(
-            row_tabs,
+            row_filters,
             [
                 ("Tous (0)", "Tous"), ("À trier (0)", "À trier"),
                 ("Gardés (0)", "Gardés"), ("Mis de côté (0)", "Mis de côté"),
@@ -111,43 +117,53 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
             self.contact_filter_view_var,
             command=lambda _v: self._on_contact_view_changed(),  # type: ignore[attr-defined]
         )
-        self.tabs_contact_view.pack(side="left")
-        make_styled_button(
-            row_tabs, text="✕ Mis de côté",
-            command=lambda: self._apply_contact_decision_batch("ignore"), variant="danger_soft",  # type: ignore[attr-defined]
-        ).pack(side="right")
-        make_styled_button(
-            row_tabs, text="✓ Garder",
-            command=lambda: self._apply_contact_decision_batch("keep"), variant="secondary",  # type: ignore[attr-defined]
-        ).pack(side="right", padx=(0, 4))
-        make_styled_button(
-            row_tabs, text="? À trier",
-            command=lambda: self._apply_contact_decision_batch("undecided"), variant="secondary",  # type: ignore[attr-defined]
-        ).pack(side="right", padx=(0, 4))
-
-        bar_c = tk.Frame(card_c, bg=UI_COLORS["card"])
-        bar_c.pack(fill="x", pady=(0, 6))
+        self.tabs_contact_view.pack(side="left", padx=(0, 8))
         self.contact_domain_var = tk.StringVar(value="Tous domaines")
         self.combo_contact_domain = make_modern_dropdown(
-            bar_c, self.contact_domain_var, ["Tous domaines"],
-            width=185, command=lambda _v: self._on_contact_view_changed(),  # type: ignore[attr-defined]
+            row_filters, self.contact_domain_var, ["Tous domaines"],
+            width=165, command=lambda _v: self._on_contact_view_changed(),  # type: ignore[attr-defined]
         )
         self.combo_contact_domain.pack(side="left", padx=(0, 6))
         self.contact_min_msg_var = tk.StringVar(value="Tous msgs")
         self.combo_contact_min_msg = make_modern_dropdown(
-            bar_c, self.contact_min_msg_var,
+            row_filters, self.contact_min_msg_var,
             ["Tous msgs", "≥ 2 msgs", "≥ 5 msgs", "≥ 10 msgs", "≥ 50 msgs"],
-            width=120, command=lambda _v: self._on_contact_view_changed(),  # type: ignore[attr-defined]
+            width=110, command=lambda _v: self._on_contact_view_changed(),  # type: ignore[attr-defined]
         )
-        self.combo_contact_min_msg.pack(side="left", padx=(0, 6))
+        self.combo_contact_min_msg.pack(side="left")
+
+        bar_actions = tk.Frame(
+            card_c, bg=UI_COLORS["card_alt"],
+            highlightbackground=UI_COLORS["border"], highlightthickness=1,
+            padx=8, pady=5,
+        )
+        bar_actions.pack(fill="x", pady=(0, 6))
         self.contact_filter_search_var = tk.StringVar()
         self.ent_contact_search = make_modern_entry(
-            bar_c, textvariable=self.contact_filter_search_var,
-            width=190, placeholder="Rechercher...",
+            bar_actions, textvariable=self.contact_filter_search_var,
+            width=180, placeholder="Rechercher...",
         )
-        self.ent_contact_search.pack(side="left", fill="x", expand=True)
+        self.ent_contact_search.pack(side="left", fill="x", expand=True, padx=(0, 10))
         for seq in ("<KeyRelease>", "<FocusOut>", "<<Paste>>", "<Control-v>", "<Control-V>"):
             self.ent_contact_search.bind(seq, lambda _e: self.after_idle(self._on_contact_search_typed), add="+")  # type: ignore[attr-defined]
+        lbl_act_c = tk.Label(
+            bar_actions, text="Actions :", bg=UI_COLORS["card_alt"],
+            fg=UI_COLORS["text"], font=("Segoe UI", scaled_size(8), "bold"),
+        )
+        lbl_act_c.pack(side="left", padx=(0, 6))
+        register_scalable_font(lbl_act_c, "Segoe UI", 8, "bold")
+        make_styled_button(
+            bar_actions, text="✓ Garder la sélection",
+            command=lambda: self._apply_contact_decision_batch("keep"), variant="primary",  # type: ignore[attr-defined]
+        ).pack(side="left", padx=(0, 4))
+        make_styled_button(
+            bar_actions, text="✕ Mettre de côté",
+            command=lambda: self._apply_contact_decision_batch("ignore"), variant="danger_soft",  # type: ignore[attr-defined]
+        ).pack(side="left", padx=(0, 4))
+        make_styled_button(
+            bar_actions, text="↺ Remettre à trier",
+            command=lambda: self._apply_contact_decision_batch("undecided"), variant="secondary",  # type: ignore[attr-defined]
+        ).pack(side="left")
         self.contacts_filter_tree, self.contact_page_info_var, self.btn_contact_prev_page, self.btn_contact_next_page = self._build_tree_and_pager(
             card_c, ("keep", "alias", "domain", "phones", "emails", "count"),
             (
@@ -164,9 +180,9 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         TreeviewTableHelper.bind_row_context_menu(
             self.contacts_filter_tree,
             lambda sel: [
-                (f"✓ Garder ({len(sel)})", lambda: self._apply_contact_decision_batch("keep")),  # type: ignore[attr-defined]
+                (f"✓ Garder la sélection ({len(sel)})", lambda: self._apply_contact_decision_batch("keep")),  # type: ignore[attr-defined]
                 (f"✕ Mettre de côté ({len(sel)})", lambda: self._apply_contact_decision_batch("ignore")),  # type: ignore[attr-defined]
-                (f"? Remettre à trier ({len(sel)})", lambda: self._apply_contact_decision_batch("undecided")),  # type: ignore[attr-defined]
+                (f"↺ Remettre à trier ({len(sel)})", lambda: self._apply_contact_decision_batch("undecided")),  # type: ignore[attr-defined]
             ],
         )
         nav_c = tk.Frame(page, bg=UI_COLORS["bg"])
@@ -180,10 +196,10 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
             make_styled_button(nav_c, text="Étape suivante : Exports SMS ->", command=self._save_contact_filter_and_continue, variant="primary").pack(side="right")  # type: ignore[attr-defined]
 
     def _build_page_sms(self) -> None:
-        """Construit l'écran étape 3 (barre sur 2 lignes + menu clic droit)."""
+        """Construit l'écran étape 3 (séparation visuelle Filtres vs Actions)."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["sms"]
-        card_s = make_card(page, title="Étape 3 — Vérifier les exports SMS détectés et filtrer les numéros", subtitle="Clic : basculer. Maj/Ctrl+Clic, Ctrl+A ou clic droit pour traiter un lot.", accent_color=UI_COLORS["primary"])
+        card_s = make_card(page, title="Étape 3 — Vérifier les exports SMS détectés et filtrer les numéros", subtitle="Double-clic : basculer. Clic droit, Maj/Ctrl+Clic ou Ctrl+A pour un lot.", accent_color=UI_COLORS["primary"])
         self.sms_files_summary_var = tk.StringVar(value="Exports SMS (.xml) détectés : aucun.")
         lbl_f = tk.Label(card_s, textvariable=self.sms_files_summary_var, bg=UI_COLORS["card"], fg=UI_COLORS["muted"], font=("Segoe UI", scaled_size(8)))
         lbl_f.pack(anchor="w")
@@ -194,27 +210,34 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         register_scalable_font(lbl_s, "Segoe UI", 9, "bold")
         row_tabs_s = tk.Frame(card_s, bg=UI_COLORS["card"])
         row_tabs_s.pack(fill="x", pady=(0, 6))
+        lbl_f_s = tk.Label(row_tabs_s, text="Afficher :", bg=UI_COLORS["card"], fg=UI_COLORS["muted"], font=("Segoe UI", scaled_size(8), "bold"))
+        lbl_f_s.pack(side="left", padx=(0, 6))
+        register_scalable_font(lbl_f_s, "Segoe UI", 8, "bold")
         self.sms_filter_view_var = tk.StringVar(value="Tous")
         self.tabs_sms_view = CleanSegmentedTabs(row_tabs_s, [("Tous (0)", "Tous"), ("Gardés (0)", "Gardés"), ("Mis de côté (0)", "Mis de côté"), ("Numéros courts (0)", "Numéros courts")], self.sms_filter_view_var, command=lambda _v: self._on_sms_view_changed())  # type: ignore[attr-defined]
-        self.tabs_sms_view.pack(side="left")
-        make_styled_button(row_tabs_s, text="Exclure courts", command=self._deselect_short_sms_numbers, variant="secondary").pack(side="right")  # type: ignore[attr-defined]
-        make_styled_button(row_tabs_s, text="Tout cocher", command=lambda: self._set_all_sms_numbers_selected(True), variant="secondary").pack(side="right", padx=(0, 4))  # type: ignore[attr-defined]
-        bar_s = tk.Frame(card_s, bg=UI_COLORS["card"])
-        bar_s.pack(fill="x", pady=(0, 6))
+        self.tabs_sms_view.pack(side="left", padx=(0, 8))
         self.sms_min_msg_var = tk.StringVar(value="Tous msgs")
-        self.combo_sms_min_msg = make_modern_dropdown(bar_s, self.sms_min_msg_var, ["Tous msgs", "≥ 2 msgs", "≥ 5 msgs", "≥ 10 msgs", "≥ 50 msgs"], width=120, command=lambda _v: self._on_sms_view_changed())  # type: ignore[attr-defined]
-        self.combo_sms_min_msg.pack(side="left", padx=(0, 6))
+        self.combo_sms_min_msg = make_modern_dropdown(row_tabs_s, self.sms_min_msg_var, ["Tous msgs", "≥ 2 msgs", "≥ 5 msgs", "≥ 10 msgs", "≥ 50 msgs"], width=115, command=lambda _v: self._on_sms_view_changed())  # type: ignore[attr-defined]
+        self.combo_sms_min_msg.pack(side="left")
+        bar_s = tk.Frame(card_s, bg=UI_COLORS["card_alt"], highlightbackground=UI_COLORS["border"], highlightthickness=1, padx=8, pady=5)
+        bar_s.pack(fill="x", pady=(0, 6))
         self.sms_filter_search_var = tk.StringVar()
-        self.ent_sms_search = make_modern_entry(bar_s, textvariable=self.sms_filter_search_var, width=190, placeholder="Rechercher...")
-        self.ent_sms_search.pack(side="left", fill="x", expand=True)
+        self.ent_sms_search = make_modern_entry(bar_s, textvariable=self.sms_filter_search_var, width=180, placeholder="Rechercher...")
+        self.ent_sms_search.pack(side="left", fill="x", expand=True, padx=(0, 10))
         for seq in ("<KeyRelease>", "<FocusOut>", "<<Paste>>", "<Control-v>", "<Control-V>"):
             self.ent_sms_search.bind(seq, lambda _e: self.after_idle(self._on_sms_search_typed), add="+")  # type: ignore[attr-defined]
+        lbl_act_s = tk.Label(bar_s, text="Actions :", bg=UI_COLORS["card_alt"], fg=UI_COLORS["text"], font=("Segoe UI", scaled_size(8), "bold"))
+        lbl_act_s.pack(side="left", padx=(0, 6))
+        register_scalable_font(lbl_act_s, "Segoe UI", 8, "bold")
+        make_styled_button(bar_s, text="✓ Garder la sélection", command=lambda: self._set_all_sms_numbers_selected(True), variant="primary").pack(side="left", padx=(0, 4))  # type: ignore[attr-defined]
+        make_styled_button(bar_s, text="✕ Exclure la sélection", command=lambda: self._set_all_sms_numbers_selected(False), variant="danger_soft").pack(side="left", padx=(0, 4))  # type: ignore[attr-defined]
+        make_styled_button(bar_s, text="Exclure courts", command=self._deselect_short_sms_numbers, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
         self.sms_filter_tree, self.sms_page_info_var, self.btn_sms_prev_page, self.btn_sms_next_page = self._build_tree_and_pager(card_s, ("keep", "phone", "name", "count"), (("keep", "STATUT", 95, "center", lambda: self._sort_sms_by_column("keep")), ("phone", "NUMÉRO DE TÉLÉPHONE", 165, "w", lambda: self._sort_sms_by_column("phone")), ("name", "CONTACT ASSOCIÉ", 240, "w", lambda: self._sort_sms_by_column("name")), ("count", "MESSAGES", 90, "center", lambda: self._sort_sms_by_column("count"))), self._toggle_sms_row_by_id, self._toggle_selected_sms_filter, lambda: self._change_sms_page(-1), lambda: self._change_sms_page(1))  # type: ignore[attr-defined]
         TreeviewTableHelper.bind_row_context_menu(
             self.sms_filter_tree,
             lambda sel: [
-                (f"✓ Garder ({len(sel)})", lambda: self._set_all_sms_numbers_selected(True)),  # type: ignore[attr-defined]
-                (f"✕ Supprimer ({len(sel)})", lambda: self._set_all_sms_numbers_selected(False)),  # type: ignore[attr-defined]
+                (f"✓ Garder la sélection ({len(sel)})", lambda: self._set_all_sms_numbers_selected(True)),  # type: ignore[attr-defined]
+                (f"✕ Exclure la sélection ({len(sel)})", lambda: self._set_all_sms_numbers_selected(False)),  # type: ignore[attr-defined]
                 None,
                 ("Exclure tous les numéros courts", self._deselect_short_sms_numbers),  # type: ignore[attr-defined]
             ],
