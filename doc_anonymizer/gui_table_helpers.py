@@ -62,22 +62,22 @@ class TreeviewTableHelper:
     def bind_trackpad_safe_toggle(
         tree: ttk.Treeview, on_toggle_row: Callable[[str], None]
     ) -> None:
-        """Empêche toute sélection involontaire au scroll/glisser et active les colonnes."""
+        """Empêche toute bascule sur scroll, glisser ou Maj/Ctrl+Clic de sélection."""
         TreeviewColumnLayoutManager.install_global_hook()
         TreeviewColumnLayoutManager.attach_to_tree(tree)
         state: Dict[str, Any] = {"last_scroll": 0.0, "press_xy": None, "dragged": False}
 
         def _on_scroll(_event: Any = None) -> None:
-            """Fonction _on_scroll."""
+            """Mémorise l'instant du dernier défilement molette/trackpad."""
             state["last_scroll"] = time.monotonic()
 
         def _on_press(event: Any) -> None:
-            """Fonction _on_press."""
+            """Mémorise la position initiale du clic."""
             state["press_xy"] = (event.x, event.y)
             state["dragged"] = False
 
         def _on_motion(event: Any) -> None:
-            """Fonction _on_motion."""
+            """Marque l'action comme un glisser si le curseur s'est déplacé."""
             px_py = state.get("press_xy")
             if px_py is not None:
                 px, py = px_py
@@ -85,13 +85,17 @@ class TreeviewTableHelper:
                     state["dragged"] = True
 
         def _on_release(event: Any) -> None:
-            """Fonction _on_release."""
+            """Bascule la ligne au clic simple sans Maj/Ctrl ni glisser."""
             if tree.identify_region(event.x, event.y) == "heading":
                 return
             if state.get("dragged"):
                 state["dragged"] = False
                 return
             if (time.monotonic() - float(state.get("last_scroll", 0.0))) < 0.25:
+                return
+            ev_state: int = int(getattr(event, "state", 0) or 0)
+            is_extended: bool = str(tree.cget("selectmode")) == "extended"
+            if is_extended and (ev_state & 0x0005) != 0:
                 return
             row_id: str = tree.identify_row(event.y)
             if row_id:

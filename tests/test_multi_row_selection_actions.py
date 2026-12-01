@@ -44,6 +44,43 @@ class TestMultiRowSelectionActions(unittest.TestCase):
                 pass
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+    def test_shift_and_ctrl_click_do_not_toggle_row_on_step2(self) -> None:
+        """Vérifie que Maj+Clic et Ctrl+Clic préservent la sélection sans basculer la ligne."""
+        self.app.gate_new_name_var.set("Dossier_Shift_Ctrl_Click")
+        self.app._confirm_gate_and_workspace()
+        self.app._show_page("setup")
+        self.app.contact_filter_items = [
+            {"display_name": "Alice A", "alias": "Alice A.", "identifiers": [], "count": 1, "decision": "undecided", "selected": True},
+            {"display_name": "Bob B", "alias": "Bob B.", "identifiers": [], "count": 1, "decision": "undecided", "selected": True},
+            {"display_name": "Claire C", "alias": "Claire C.", "identifiers": [], "count": 1, "decision": "undecided", "selected": True},
+        ]
+        self.app._render_contact_filter_tree()
+        self.app.update_idletasks()
+        tree = self.app.contacts_filter_tree
+        bbox = tree.bbox("1")
+        if bbox:
+            bx, by, bw, bh = bbox
+            cx, cy = bx + bw // 2, by + bh // 2
+            tree.event_generate("<ButtonPress-1>", x=cx, y=cy, state=0x0001)
+            tree.event_generate("<ButtonRelease-1>", x=cx, y=cy, state=0x0001)
+            tree.event_generate("<ButtonPress-1>", x=cx, y=cy, state=0x0004)
+            tree.event_generate("<ButtonRelease-1>", x=cx, y=cy, state=0x0004)
+        self.assertEqual(
+            [it["decision"] for it in self.app.contact_filter_items],
+            ["undecided", "undecided", "undecided"],
+        )
+        tree.selection_set(["0", "1"])
+        self.app._apply_contact_decision_batch("ignore")
+        self.assertEqual(
+            [it["decision"] for it in self.app.contact_filter_items],
+            ["ignore", "ignore", "undecided"],
+        )
+        tree.selection_set(["0", "1"])
+        self.app._apply_contact_decision_batch("undecided")
+        self.assertEqual(
+            [it["decision"] for it in self.app.contact_filter_items],
+            ["undecided", "undecided", "undecided"],
+        )
 
     def test_multi_row_batch_actions_across_tables(self) -> None:
         """Valide Ctrl+A et actions par lot sur liens, doublons, SMS, chats et audit."""
