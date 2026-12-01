@@ -70,6 +70,14 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         btn_prev.pack(side="right")
         return tree, info_var, btn_prev, btn_next
 
+    def _open_manual_contacts_editor(self) -> None:
+        """Initialise et ouvre le fichier des règles manuelles du dossier actif."""
+        ini_path: str = getattr(self, "current_ini_var", tk.StringVar()).get()
+        if not ini_path:
+            return
+        man_path: str = self.controller.ensure_manual_contacts_file(ini_path)  # type: ignore[attr-defined]
+        self._open_path_in_os(man_path)  # type: ignore[attr-defined]
+
     def _build_page_setup(self) -> None:
         """Construit l'écran étape 2 (séparation visuelle Filtres vs Actions)."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
@@ -81,7 +89,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         lbl_sum = tk.Label(top_c, textvariable=self.contact_filter_summary_var, bg=UI_COLORS["card"], fg="#1d4ed8", font=("Segoe UI", scaled_size(9), "bold"))
         lbl_sum.pack(side="left")
         register_scalable_font(lbl_sum, "Segoe UI", 9, "bold")
-        make_styled_button(top_c, text="Règles manuelles...", command=self._open_manual_contacts_editor, variant="secondary").pack(side="right")  # type: ignore[attr-defined]
+        make_styled_button(top_c, text="Règles manuelles...", command=self._open_manual_contacts_editor, variant="secondary").pack(side="right")
         row_filters = tk.Frame(card_c, bg=UI_COLORS["card"])
         row_filters.pack(fill="x", pady=(0, 6))
         lbl_f_c = tk.Label(row_filters, text="Afficher :", bg=UI_COLORS["card"], fg=UI_COLORS["muted"], font=("Segoe UI", scaled_size(8), "bold"))
@@ -118,11 +126,11 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         nav_c.pack(fill="x", pady=(6, 0))
         make_styled_button(nav_c, text="<- Retour (Étape 1)", command=self._go_back_from_setup, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
         if use_ctk:
-            btn_next_c = ctk.CTkButton(nav_c, text="Étape suivante : Exports SMS ->", command=self._save_contact_filter_and_continue, fg_color=UI_COLORS["primary"], hover_color=UI_COLORS["primary_hover"], text_color="#ffffff", corner_radius=10, height=40, font=("Segoe UI", scaled_size(11), "bold"))  # type: ignore[attr-defined]
+            btn_next_c = ctk.CTkButton(nav_c, text="Étape suivante : Export contacts (opt.) ->", command=self._save_contact_filter_and_continue, fg_color=UI_COLORS["primary"], hover_color=UI_COLORS["primary_hover"], text_color="#ffffff", corner_radius=10, height=40, font=("Segoe UI", scaled_size(11), "bold"))  # type: ignore[attr-defined]
             register_scalable_font(btn_next_c, "Segoe UI", 11, "bold")
             btn_next_c.pack(side="right")
         else:
-            make_styled_button(nav_c, text="Étape suivante : Exports SMS ->", command=self._save_contact_filter_and_continue, variant="primary").pack(side="right")  # type: ignore[attr-defined]
+            make_styled_button(nav_c, text="Étape suivante : Export contacts (opt.) ->", command=self._save_contact_filter_and_continue, variant="primary").pack(side="right")  # type: ignore[attr-defined]
     def _build_page_sms(self) -> None:
         """Construit l'écran étape 3 (séparation visuelle Filtres vs Actions)."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
@@ -165,7 +173,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         TreeviewTableHelper.bind_row_context_menu(self.sms_filter_tree, lambda sel: [(f"✓ Garder la sélection ({len(sel)})", lambda: self._set_all_sms_numbers_selected(True)), (f"✕ Exclure la sélection ({len(sel)})", lambda: self._set_all_sms_numbers_selected(False)), None, ("Exclure tous les numéros courts", self._deselect_short_sms_numbers)])  # type: ignore[attr-defined]
         nav_s = tk.Frame(page, bg=UI_COLORS["bg"])
         nav_s.pack(fill="x", pady=(6, 0))
-        make_styled_button(nav_s, text="<- Retour (Étape 2)", command=lambda: self._show_page("setup"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]
+        make_styled_button(nav_s, text="<- Retour (Export contacts)", command=lambda: self._show_page("contacts_export"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]
         if use_ctk:
             btn_next_s = ctk.CTkButton(nav_s, text="Étape suivante : Messageries & Chats ->", command=self._save_sms_filter_and_continue, fg_color=UI_COLORS["primary"], hover_color=UI_COLORS["primary_hover"], text_color="#ffffff", corner_radius=10, height=40, font=("Segoe UI", scaled_size(11), "bold"))  # type: ignore[attr-defined]
             register_scalable_font(btn_next_s, "Segoe UI", 11, "bold")

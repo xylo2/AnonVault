@@ -352,6 +352,6 @@ class GuiTablesMixin(GuiSmsTableMixin, GuiChatTableMixin, GuiDuplicateTableMixin
         self.status_var.set(f"Contact défusionné en {total_split} fiche(s) distincte(s).")
 
     def _save_contact_filter_and_continue(self) -> None:
-        """Enregistre la sélection contacts et passe à l'étape 3 (SMS)."""
+        """Enregistre la sélection contacts et passe à l'étape 2 bis (export facultatif)."""
         self._persist_contact_filter_now()
-        self._show_page("sms")  # type: ignore[attr-defined]
+        self._show_page("contacts_export")  # type: ignore[attr-defined]

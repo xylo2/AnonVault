@@ -172,6 +172,14 @@ class AnonymizerGuiController:
         """Fonction save_contact_filter_selection."""
         return self._contact_importer(ini_path).save_filter_selection(items)
 
+    def export_clean_contacts_roster(
+        self, ini_path: str, items: List[Dict[str, Any]], output_path: str, format_label: str, scope: str = "both"
+    ) -> int:
+        """Exporte un carnet de contacts nettoyé selon le périmètre et le format choisis."""
+        from doc_anonymizer.clean_contacts_exporter import CleanContactsRosterExporter
+
+        return CleanContactsRosterExporter.export_to_file(ini_path, items, output_path, format_label, scope=scope)
+
     def merge_contact_items(
         self, ini_path: str, selected_items: List[Dict[str, Any]], target_name: str, all_items: List[Dict[str, Any]]
     ) -> str:

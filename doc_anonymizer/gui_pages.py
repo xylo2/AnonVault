@@ -6,6 +6,8 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict
 from doc_anonymizer import gui_widgets as _gw
+from doc_anonymizer.gui_contacts_export_page import GuiContactsExportPageMixin
+from doc_anonymizer.gui_gate_mixin import GuiGateMixin
 from doc_anonymizer.gui_pages_filters import GuiPagesFiltersMixin
 from doc_anonymizer.gui_pages_secondary import GuiSecondaryPagesMixin
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
@@ -16,7 +18,7 @@ from doc_anonymizer.gui_widgets import (
 )
 
 
-class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
+class GuiPagesMixin(GuiGateMixin, GuiPagesFiltersMixin, GuiContactsExportPageMixin, GuiSecondaryPagesMixin):
     """Construit les écrans d'accueil (0) et de dépôt des pièces (1)."""
 
     pages: Dict[str, Any]
@@ -72,7 +74,7 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
         self.entry_gate_new.bind("<Return>", lambda _e: self._confirm_gate_and_workspace())  # type: ignore[attr-defined]
         actions = tk.Frame(page, bg=UI_COLORS["bg"])
         actions.pack(fill="x", pady=(6, 0))
-        make_styled_button(actions, text="Je refuse et je quitte l'application", command=self._quit_politely, variant="danger_soft").pack(side="left")  # type: ignore[attr-defined]
+        make_styled_button(actions, text="Je refuse et je quitte l'application", command=self._on_close_requested, variant="danger_soft").pack(side="left")  # type: ignore[attr-defined]
         if use_ctk:
             self.btn_accept_gate = ctk.CTkButton(actions, text="J'ai compris, je relirai les fichiers — Continuer ->", command=self._confirm_gate_and_workspace, fg_color=UI_COLORS["success"], hover_color=UI_COLORS["success_hover"], text_color="#ffffff", corner_radius=10, height=40, font=("Segoe UI", scaled_size(11), "bold"))  # type: ignore[attr-defined]
             register_scalable_font(self.btn_accept_gate, "Segoe UI", 11, "bold")
@@ -81,135 +83,80 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
             self.btn_accept_gate = make_styled_button(actions, text="J'ai compris, je relirai les fichiers — Continuer ->", command=self._confirm_gate_and_workspace, variant="success")  # type: ignore[attr-defined]
             self.btn_accept_gate.pack(side="right")
     def _build_page_documents(self) -> None:
-        """Fonction _build_page_documents."""
-        use_ctk: bool = bool(
-            HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE
-        )
+        """Construit l'écran étape 1 (dépôt et référencement des pièces)."""
+        use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["documents"]
-        card_d = make_card(
-            page,
-            title="Étape 1 — Déposer ou référencer toutes vos pièces",
-            subtitle="Glissez vos fichiers/dossiers ici ou utilisez les boutons ci-dessous (lecture seule sans copie sur PC, copie proposée sur clé USB).",
-            accent_color=UI_COLORS["primary"],
-        )
-        self.docs_summary_var = tk.StringVar(value="Pièces de l'affaire : 0 fichier(s).")
-        lbl_sum = tk.Label(
-            card_d, textvariable=self.docs_summary_var,
-            bg=UI_COLORS["card"], fg=UI_COLORS["text"],
-            font=("Segoe UI", scaled_size(10), "bold"),
-        )
-        lbl_sum.pack(anchor="w", pady=(0, 8))
-        register_scalable_font(lbl_sum, "Segoe UI", 10, "bold")
-
-        btn_row = tk.Frame(card_d, bg=UI_COLORS["card"])
-        btn_row.pack(fill="x", pady=(0, 8))
-        make_styled_button(btn_row, text="+ Ajouter des fichiers", command=self._link_external_files, variant="primary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
-        make_styled_button(btn_row, text="+ Ajouter un dossier", command=self._link_external_folder, variant="secondary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
-        make_styled_button(btn_row, text="Ouvrir le dossier interne", command=lambda: self._open_workspace_folder("sources_dir"), variant="secondary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
-        make_styled_button(btn_row, text="Guide des exports...", command=self._show_export_guide_popup, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
-
-        self.docs_busy_var = tk.StringVar(value="")
-        self.docs_busy_frame = tk.Frame(
-            card_d, bg="#eff6ff", highlightbackground="#93c5fd",
-            highlightthickness=1, padx=10, pady=6,
-        )
-        self.docs_busy_bar = ttk.Progressbar(
-            self.docs_busy_frame, mode="indeterminate", length=200
-        )
-        self.docs_busy_bar.pack(side="left", padx=(0, 10))
-        lbl_busy = tk.Label(
-            self.docs_busy_frame, textvariable=self.docs_busy_var,
-            bg="#eff6ff", fg="#1e3a8a", font=("Segoe UI", scaled_size(9), "bold"),
-        )
-        lbl_busy.pack(side="left")
-        register_scalable_font(lbl_busy, "Segoe UI", 9, "bold")
-
-        lbl_lnk = tk.Label(
-            card_d,
-            text="Emplacements externes référencés (Maj/Ctrl+Clic, Ctrl+A ou clic droit) :",
-            bg=UI_COLORS["card"], fg=UI_COLORS["muted"],
-            font=("Segoe UI", scaled_size(9), "bold"),
-        )
-        lbl_lnk.pack(anchor="w", pady=(4, 4))
-        register_scalable_font(lbl_lnk, "Segoe UI", 9, "bold")
-
-        tree_box = tk.Frame(
-            card_d, bg=UI_COLORS["card"],
-            highlightbackground=UI_COLORS["border"], highlightthickness=1,
-        )
-        tree_box.pack(fill="both", expand=True)
-        cols = ("status", "storage", "name", "path")
-        self.links_tree = ttk.Treeview(
-            tree_box, columns=cols, show="headings",
-            selectmode="extended", style="Modern.Treeview", height=6,
-        )
-        for cid, title_c, w_c, anc in (
-            ("status", "ÉTAT", 95, "center"),
-            ("storage", "SUPPORT", 145, "w"),
-            ("name", "DOSSIER / FICHIER", 220, "w"),
-            ("path", "EMPLACEMENT COMPLET", 420, "w"),
-        ):
-            self.links_tree.heading(cid, text=title_c)
-            self.links_tree.column(cid, width=w_c, minwidth=70, anchor=anc, stretch=(cid == "path"))  # type: ignore[arg-type]
-
-        sb_y = ttk.Scrollbar(tree_box, orient="vertical", command=self.links_tree.yview)
-        sb_x = ttk.Scrollbar(tree_box, orient="horizontal", command=self.links_tree.xview)
-        self.links_tree.configure(yscrollcommand=sb_y.set, xscrollcommand=sb_x.set)
-        sb_y.pack(side="right", fill="y")
-        sb_x.pack(side="bottom", fill="x")
+        card = make_card(page, title="Étape 1 — Déposer ou référencer vos pièces (lecture seule sans copie)", subtitle="Glissez-déposez ou ajoutez fichiers/dossiers : PDF, Word, Excel, SMS (.xml), WhatsApp, images, audios, carnets.", accent_color=UI_COLORS["primary"])
+        btn_row = tk.Frame(card, bg=UI_COLORS["card"])
+        btn_row.pack(fill="x", pady=(0, 6))
+        make_styled_button(btn_row, text="Ajouter des fichiers...", command=self._link_external_files, variant="primary").pack(side="left", padx=(0, 6))  # type: ignore[attr-defined]
+        make_styled_button(btn_row, text="Ajouter un dossier...", command=self._link_external_folder, variant="secondary").pack(side="left", padx=(0, 6))  # type: ignore[attr-defined]
+        make_styled_button(btn_row, text="Retirer la sélection", command=self._remove_selected_linked_source, variant="danger_soft").pack(side="left", padx=(0, 6))  # type: ignore[attr-defined]
+        make_styled_button(btn_row, text="Ouvrir le dossier", command=lambda: self._open_workspace_folder("sources_dir"), variant="secondary").pack(side="right")  # type: ignore[attr-defined]
+        self.docs_summary_var = tk.StringVar(value="Aucune pièce ajoutée pour le moment.")
+        lbl_d = tk.Label(card, textvariable=self.docs_summary_var, bg=UI_COLORS["card"], fg="#1d4ed8", font=("Segoe UI", scaled_size(9), "bold"))
+        lbl_d.pack(anchor="w", pady=(0, 4))
+        register_scalable_font(lbl_d, "Segoe UI", 9, "bold")
+        self.zip_warning_var = tk.StringVar(value="")
+        self.lbl_zip_warning = tk.Label(card, textvariable=self.zip_warning_var, bg=UI_COLORS["warning_bg"], fg=UI_COLORS["warning_fg"], font=("Segoe UI", scaled_size(8), "bold"), padx=10, pady=5, anchor="w", justify="left")
+        box = tk.Frame(card, bg=UI_COLORS["card"], highlightbackground=UI_COLORS["border"], highlightthickness=1)
+        box.pack(fill="both", expand=True, pady=(2, 0))
+        self.links_tree = ttk.Treeview(box, columns=("type", "storage", "name", "path"), show="headings", selectmode="extended", style="Modern.Treeview", height=7)
+        for cid, lbl, w, anc in (("type", "TYPE", 90, "center"), ("storage", "SUPPORT", 110, "center"), ("name", "FICHIER OU DOSSIER", 220, "w"), ("path", "EMPLACEMENT SOURCE", 300, "w")):
+            self.links_tree.heading(cid, text=lbl)
+            self.links_tree.column(cid, width=w, anchor=anc)  # type: ignore[arg-type]
+        sb = ttk.Scrollbar(box, orient="vertical", command=self.links_tree.yview)
+        self.links_tree.configure(yscrollcommand=sb.set)
         self.links_tree.pack(side="left", fill="both", expand=True)
-        self.links_tree.bind("<Double-1>", lambda _e: self._open_selected_linked_source())  # type: ignore[attr-defined]
+        sb.pack(side="right", fill="y")
+        TreeviewTableHelper.enable_selection_checkboxes(self.links_tree)
         self.links_tree.bind("<Delete>", lambda _e: self._remove_selected_linked_source())  # type: ignore[attr-defined]
         self.links_tree.bind("<Control-a>", self._select_all_linked_sources)  # type: ignore[attr-defined]
         self.links_tree.bind("<Control-A>", self._select_all_linked_sources)  # type: ignore[attr-defined]
-        TreeviewTableHelper.bind_row_context_menu(
-            self.links_tree,
-            lambda sel: [
-                (f"Ouvrir dans l'explorateur ({len(sel)})", self._open_selected_linked_source),  # type: ignore[attr-defined]
-                (f"✕ Retirer des références ({len(sel)})", self._remove_selected_linked_source),  # type: ignore[attr-defined]
-            ],
-        )
-
-        lnk_bar = tk.Frame(card_d, bg=UI_COLORS["card"])
-        lnk_bar.pack(fill="x", pady=(6, 0))
-        make_styled_button(lnk_bar, text="Ouvrir la sélection", command=self._open_selected_linked_source, variant="secondary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
-        make_styled_button(lnk_bar, text="Retirer la sélection", command=self._remove_selected_linked_source, variant="danger_soft").pack(side="left")  # type: ignore[attr-defined]
-
-        self.zip_warning_var = tk.StringVar(value="")
-        self.lbl_zip_warning = tk.Label(
-            card_d, textvariable=self.zip_warning_var,
-            bg=UI_COLORS["warning_bg"], fg=UI_COLORS["warning_fg"],
-            font=("Segoe UI", scaled_size(9), "bold"), padx=12, pady=8,
-            justify="left", anchor="w", wraplength=740,
-        )
-        register_scalable_font(self.lbl_zip_warning, "Segoe UI", 9, "bold")
-
-        nav_d = tk.Frame(page, bg=UI_COLORS["bg"])
-        nav_d.pack(fill="x", pady=(6, 0))
-        make_styled_button(nav_d, text="<- Changer de dossier", command=lambda: self._show_page("gate"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]
-        if use_ctk:
-            btn_next_d = ctk.CTkButton(
-                nav_d, text="Continuer vers les contacts ->",
-                command=self._advance_from_documents, fg_color=UI_COLORS["primary"],  # type: ignore[attr-defined]
-                hover_color=UI_COLORS["primary_hover"], text_color="#ffffff",
-                corner_radius=10, height=40, font=("Segoe UI", scaled_size(11), "bold"),
-            )
-            register_scalable_font(btn_next_d, "Segoe UI", 11, "bold")
-            btn_next_d.pack(side="right")
+        TreeviewTableHelper.bind_row_context_menu(self.links_tree, lambda sel: [(f"Retirer la sélection ({len(sel)})", self._remove_selected_linked_source)])  # type: ignore[attr-defined]
+        nav = tk.Frame(page, bg=UI_COLORS["bg"])
+        nav.pack(fill="x", pady=(6, 0))
+        make_styled_button(nav, text="<- Changer de dossier", command=lambda: self._show_page("gate"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]
+        if use_ctk and ctk is not None:
+            btn_next = ctk.CTkButton(nav, text="Étape suivante : Carnets & Contacts ->", command=self._advance_from_documents, fg_color=UI_COLORS["primary"], hover_color=UI_COLORS["primary_hover"], text_color="#ffffff", corner_radius=10, height=40, font=("Segoe UI", scaled_size(11), "bold"))  # type: ignore[attr-defined]
+            register_scalable_font(btn_next, "Segoe UI", 11, "bold")
+            btn_next.pack(side="right")
         else:
-            make_styled_button(nav_d, text="Continuer vers les contacts ->", command=self._advance_from_documents, variant="primary").pack(side="right")  # type: ignore[attr-defined]
+            make_styled_button(nav, text="Étape suivante : Carnets & Contacts ->", command=self._advance_from_documents, variant="primary").pack(side="right")  # type: ignore[attr-defined]
 
-    def _go_back_from_setup(self) -> None:
-        """Fonction _go_back_from_setup."""
-        if getattr(self, "duplicate_filter_items", None):
-            self._show_page("duplicates")  # type: ignore[attr-defined]
-        else:
-            self._show_page("documents")  # type: ignore[attr-defined]
-
-    def _open_manual_contacts_editor(self) -> None:
-        """Fonction _open_manual_contacts_editor."""
-        ini_path: str = self.current_ini_var.get()  # type: ignore[attr-defined]
-        if not ini_path:
-            return
-        man_path: str = self.controller.ensure_manual_contacts_file(ini_path)  # type: ignore[attr-defined]
-        self._open_path_in_os(man_path)  # type: ignore[attr-defined]
+    def _build_layout(self) -> None:
+        """Construit la barre latérale fixe et la zone de contenu principale."""
+        root_shell = tk.Frame(self, bg=UI_COLORS["bg"])  # type: ignore[arg-type]
+        root_shell.pack(fill="both", expand=True)
+        sidebar = tk.Frame(root_shell, bg=UI_COLORS["sidebar"], width=236)
+        sidebar.pack(side="left", fill="y")
+        sidebar.pack_propagate(False)
+        brand = tk.Frame(sidebar, bg=UI_COLORS["sidebar"], padx=14, pady=14)
+        brand.pack(fill="x")
+        lbl_app = tk.Label(brand, text="AnonVault", bg=UI_COLORS["sidebar"], fg="#ffffff", font=("Segoe UI", scaled_size(14), "bold"))
+        lbl_app.pack(anchor="w")
+        register_scalable_font(lbl_app, "Segoe UI", 14, "bold")
+        self.sidebar_ws_var = tk.StringVar(value="Aucun dossier actif")
+        lbl_ws = tk.Label(brand, textvariable=self.sidebar_ws_var, bg=UI_COLORS["sidebar"], fg="#93c5fd", font=("Segoe UI", scaled_size(8), "bold"), wraplength=205, justify="left")
+        lbl_ws.pack(anchor="w", pady=(4, 0))
+        register_scalable_font(lbl_ws, "Segoe UI", 8, "bold")
+        self.sidebar_nav_frame = tk.Frame(sidebar, bg=UI_COLORS["sidebar"])
+        self.sidebar_nav_frame.pack(fill="both", expand=True, pady=(4, 6))
+        footer_sb = tk.Frame(sidebar, bg=UI_COLORS["sidebar"], padx=10, pady=10)
+        footer_sb.pack(fill="x", side="bottom")
+        self.btn_workspace_settings = make_styled_button(footer_sb, text="Paramètres du dossier...", command=self._open_workspace_settings_dialog, variant="secondary")  # type: ignore[attr-defined]
+        make_styled_button(footer_sb, text="Guide d'export...", command=self._show_export_guide_popup, variant="secondary").pack(fill="x", pady=(4, 0))  # type: ignore[attr-defined]
+        make_styled_button(footer_sb, text="Lecteur d'écran", command=self._toggle_screen_reader_mode, variant="secondary").pack(fill="x", pady=(4, 0))  # type: ignore[attr-defined]
+        content_area = tk.Frame(root_shell, bg=UI_COLORS["bg"])
+        content_area.pack(side="left", fill="both", expand=True)
+        header = tk.Frame(content_area, bg=UI_COLORS["card"], highlightbackground=UI_COLORS["border"], highlightthickness=1, padx=18, pady=10)
+        header.pack(fill="x")
+        self.header_title_var = tk.StringVar(value="AnonVault")
+        lbl_ht = tk.Label(header, textvariable=self.header_title_var, bg=UI_COLORS["card"], fg=UI_COLORS["text"], font=("Segoe UI", scaled_size(13), "bold"))
+        lbl_ht.pack(anchor="w")
+        register_scalable_font(lbl_ht, "Segoe UI", 13, "bold")
+        self.header_sub_var = tk.StringVar(value="")
+        lbl_hs = tk.Label(header, textvariable=self.header_sub_var, bg=UI_COLORS["card"], fg=UI_COLORS["muted"], font=("Segoe UI", scaled_size(9)))
+        lbl_hs.pack(anchor="w", pady=(2, 0))
+        register_scalable_font(lbl_hs, "Segoe UI", 9, "normal")
+        self._build_status_bars_and_pages(content_area)
