@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module gui_tables_mixin.py."""
 import re
+import sys
+import threading
 import tkinter as tk
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from doc_anonymizer.gui_sms_table_mixin import GuiSmsTableMixin
@@ -55,7 +56,6 @@ class GuiTablesMixin(GuiSmsTableMixin, GuiChatTableMixin, GuiDuplicateTableMixin
                 pass
         new_id = self.after(delay_ms, save_fn)  # type: ignore[attr-defined]
         setattr(self, attr_name, new_id)
-
     def _paginate_and_update_controls(self, rows: List[Any], page_attr: str, info_var_attr: str, prev_btn_attr: str, next_btn_attr: str) -> List[Any]:
         """Découpe la page courante et met à jour les boutons de pagination."""
         total: int = len(rows)
@@ -69,6 +69,7 @@ class GuiTablesMixin(GuiSmsTableMixin, GuiChatTableMixin, GuiDuplicateTableMixin
         if hasattr(self, next_btn_attr):
             getattr(self, next_btn_attr).configure(state="normal" if cur_page < total_pages - 1 else "disabled")
         return rows[cur_page * self.PAGE_SIZE : (cur_page + 1) * self.PAGE_SIZE]
+
     def _change_contact_page(self, delta: int) -> None:
         """Change la page courante de la liste des contacts."""
         self.contact_page_index = max(0, self.contact_page_index + delta)
@@ -84,15 +85,52 @@ class GuiTablesMixin(GuiSmsTableMixin, GuiChatTableMixin, GuiDuplicateTableMixin
         kept: int = sum(1 for item in self.contact_filter_items if item.get("selected"))
         self.status_var.set(f"Sélection enregistrée : {kept} contact(s) conservé(s).")
 
-    def _refresh_contact_filter_list(self) -> None:
-        """Recharge les contacts détectés et rafraîchit le tableau."""
-        ini_path: str = self.current_ini_var.get()
-        if not ini_path:
+    def _apply_loaded_contact_data(self, ini_path: str, items: List[Dict[str, Any]]) -> None:
+        """Applique les contacts chargés dans l'interface si le dossier est actif."""
+        if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
             return
-        self.contact_filter_items = self.controller.load_contact_filter_items(ini_path)
+        self.contact_filter_items = items
         self.contact_page_index = 0
         self._render_contact_filter_tree()
 
+    def _refresh_contact_filter_list(self) -> None:
+        """Charge les contacts en arrière-plan avec barre de statut globale."""
+        ini_path: str = self.current_ini_var.get()
+        if not ini_path:
+            return
+        is_sync: bool = (getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules) and not getattr(self, "_force_async_bg", False)
+        if is_sync:
+            self._apply_loaded_contact_data(ini_path, self.controller.load_contact_filter_items(ini_path))
+            return
+        if getattr(self, "_contacts_loading_ini", "") == ini_path:
+            return
+        self._contacts_loading_ini = ini_path
+        if hasattr(self, "contact_filter_summary_var"):
+            self.contact_filter_summary_var.set("Analyse des carnets et contacts en cours...")  # type: ignore[attr-defined]
+        if hasattr(self, "_set_background_task"):
+            self._set_background_task("contacts_load", "Analyse des carnets et contacts...")  # type: ignore[attr-defined]
+
+        def _bg() -> None:
+            """Charge les contacts hors du thread principal."""
+            try:
+                loaded_items = self.controller.load_contact_filter_items(ini_path)
+            except Exception:
+                loaded_items = []
+
+            def _ui() -> None:
+                """Finalise le chargement des contacts sur le thread Tkinter."""
+                self._contacts_loading_ini = ""
+                if hasattr(self, "_set_background_task"):
+                    self._set_background_task("contacts_load", "")  # type: ignore[attr-defined]
+                self._apply_loaded_contact_data(ini_path, loaded_items)
+
+            if not getattr(self, "_closing", False) and hasattr(self, "after"):
+                try:
+                    self.after(0, _ui)  # type: ignore[attr-defined]
+                except (RuntimeError, tk.TclError):
+                    pass
+
+        threading.Thread(target=_bg, daemon=True).start()
     def _on_contact_view_changed(self, _value: str = "") -> None:
         """Réinitialise la pagination lors d'un changement d'onglet de vue."""
         self.contact_page_index = 0
@@ -131,7 +169,6 @@ class GuiTablesMixin(GuiSmsTableMixin, GuiChatTableMixin, GuiDuplicateTableMixin
         raw: str = str(self.contact_min_msg_var.get()) if hasattr(self, "contact_min_msg_var") else ""  # type: ignore[attr-defined]
         m = re.search(r"(\d+)", raw)
         return int(m.group(1)) if m else 0
-
     def _render_contact_filter_tree(self) -> None:
         """Affiche la page courante des contacts dans le Treeview."""
         for iid in self.contacts_filter_tree.get_children():  # type: ignore[attr-defined]

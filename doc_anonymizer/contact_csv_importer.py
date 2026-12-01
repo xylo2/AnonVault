@@ -44,8 +44,6 @@ def normalize_phone_identifier(raw_phone: str) -> str:
     if cleaned.startswith("+33") and len(cleaned) == 12 and cleaned[1:].isdigit():
         cleaned = "0" + cleaned[3:]
     return cleaned
-
-
 def _format_surname_initials(last_name: str) -> str:
     """Formate les initiales d'un nom de famille en gérant particules et apostrophes."""
     clean_ln: str = re.sub(r"[\s\u00a0\u202f]+", " ", last_name).strip()
@@ -65,6 +63,8 @@ def _format_surname_initials(last_name: str) -> str:
         else:
             initials.append(f"{part[:1].upper()}.")
     return " ".join(initials)
+
+
 def build_person_initial_alias(
     first_name: str, last_name: str, fallback: str = ""
 ) -> str:
@@ -87,19 +87,18 @@ def build_person_initial_alias(
         right_p: str = _format_surname_initials(" ".join(tokens[split_idx:]))
         return f"{left_p} {right_p}"
     return fallback.strip()
-
-
 class ContactCatalogImporter:
     """Gère l'importation des carnets (.csv / .vcf) et la liste blanche contacts."""
 
     CONTACT_HEADER_HINTS: Set[str] = {
         "first name", "given name", "prénom", "prenom",
         "last name", "family name", "nom de famille", "nom",
+        "name", "full name", "display name", "nom complet",
         "e-mail 1 - value", "email", "mail", "phone 1 - value", "téléphone", "telephone",
     }
 
     def __init__(self, paths: Dict[str, str], ini_path: str) -> None:
-        """Fonction __init__."""
+        """Initialise l'importateur avec les chemins du dossier et config.ini."""
         self.paths: Dict[str, str] = paths
         self.ini_path: str = ini_path
 
@@ -125,6 +124,7 @@ class ContactCatalogImporter:
             return bool(headers & cls.CONTACT_HEADER_HINTS)
         except OSError:
             return False
+
     @staticmethod
     def _is_phone_or_email_col(col_name: str) -> bool:
         """Vérifie si une colonne CSV contient un téléphone ou un e-mail."""
@@ -136,7 +136,6 @@ class ContactCatalogImporter:
         return any(
             tag in low for tag in ("phone", "tél", "telephone", "mail", "e-mail", "courriel")
         )
-
     @staticmethod
     def _unique_dest_path(dest_dir: str, filename: str) -> str:
         """Retourne un chemin de destination sans collision."""
@@ -160,7 +159,7 @@ class ContactCatalogImporter:
                 for row in csv.DictReader(f_csv, delimiter=delim):
                     fn: str = (row.get("First Name") or row.get("Given Name") or row.get("Prénom") or "").strip()
                     ln: str = (row.get("Last Name") or row.get("Family Name") or row.get("Nom de famille") or row.get("Nom") or "").strip()
-                    full_name: str = f"{fn} {ln}".strip() or (row.get("Name") or row.get("Nom complet") or "").strip()
+                    full_name: str = f"{fn} {ln}".strip() or (row.get("Name") or row.get("Full Name") or row.get("Display Name") or row.get("Nom complet") or "").strip()
                     if not full_name:
                         continue
                     alias: str = build_person_initial_alias(fn, ln, fallback=full_name)
@@ -284,15 +283,17 @@ class ContactCatalogImporter:
         """Charge la liste des contacts et leur état de sélection (whitelist_contacts.json)."""
         mapping_path, contacts_txt = self.paths["mapping_file"], self.paths["contacts_file"]
         wl_path: str = os.path.join(self.paths["contacts_dir"], "whitelist_contacts.json")
-        if not os.path.isfile(mapping_path) and os.path.isdir(self.paths["input_contacts_dir"]):
+        need_rebuild: bool = not os.path.isfile(mapping_path) or os.path.getsize(mapping_path) <= 4
+        if need_rebuild and os.path.isdir(self.paths["input_contacts_dir"]):
             c_files = self.list_contact_files()
             if c_files:
                 rebuilt: Dict[str, Any] = {}
                 for cf in c_files:
                     self.parse_file_to_mapping(cf, rebuilt)
-                os.makedirs(self.paths["contacts_dir"], exist_ok=True)
-                with open(mapping_path, "w", encoding="utf-8") as f_m:
-                    json.dump(rebuilt, f_m, ensure_ascii=False, indent=2)
+                if rebuilt:
+                    os.makedirs(self.paths["contacts_dir"], exist_ok=True)
+                    with open(mapping_path, "w", encoding="utf-8") as f_m:
+                        json.dump(rebuilt, f_m, ensure_ascii=False, indent=2)
 
         wl_set: Set[str] = set()
         has_wl_file: bool = os.path.isfile(wl_path)
@@ -323,7 +324,6 @@ class ContactCatalogImporter:
                                 entry["identifiers"].append(ident_str)
             except (OSError, json.JSONDecodeError):
                 pass
-
         if not grouped and os.path.isfile(contacts_txt):
             with open(contacts_txt, "r", encoding="utf-8", errors="ignore") as f_c:
                 for raw_ln in f_c:

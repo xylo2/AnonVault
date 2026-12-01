@@ -7,6 +7,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 import tkinter as tk
 from tkinter import ttk
 import unittest
@@ -78,26 +79,23 @@ class TestTodoWorkflowImprovements(unittest.TestCase):
             return orig_scan(ini)
 
         self.app._force_async_bg = True  # type: ignore[attr-defined]
+        self.app.controller.ws_manager.scan_workspace_step1 = _controlled_scan  # type: ignore[method-assign]
         self.app._prewarm_cache_result = None
         self.app._step1_scanning_ini = ""
-        self.app.controller.ws_manager.scan_workspace_step1 = _controlled_scan  # type: ignore[method-assign]
-        self.app._show_page("documents")
         self.app._trigger_silent_prewarm(force=True)
-        self.assertTrue(started_evt.wait(timeout=2.0), f"ini={self.app.current_ini_var.get()!r}")
+        self.assertTrue(started_evt.wait(timeout=2.0), "Worker non démarré")
         self.app.update()
-        self.assertIn("step1_scan", self.app._bg_tasks)
-        self.assertIn("Étape 1", self.app._bg_tasks["step1_scan"])
+        self.assertIn("step1_scan", self.app._bg_tasks, f"bg={self.app._bg_tasks}")
+        self.assertIn("Étape 1", self.app.global_bg_var.get())
         self.app._show_page("setup")
         self.app.update()
         self.assertEqual(self.app.active_page_key, "setup")
         release_evt.set()
-        for _ in range(50):
-            while self.app.tk.dooneevent(2):
-                pass
-            if "step1_scan" not in self.app._bg_tasks:
-                break
-            threading.Event().wait(0.02)
-        self.assertNotIn("step1_scan", self.app._bg_tasks)
+        deadline: float = time.monotonic() + 2.0
+        while time.monotonic() < deadline and "step1_scan" in self.app._bg_tasks:
+            self.app.update()
+            time.sleep(0.01)
+        self.assertNotIn("step1_scan", self.app._bg_tasks, f"bg_left={self.app._bg_tasks}")
 
     def test_running_job_blocks_previous_steps_unless_aborted(self) -> None:
         """Vérifie le blocage des étapes précédentes pendant un traitement en cours."""

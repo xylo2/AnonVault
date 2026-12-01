@@ -53,8 +53,6 @@ def _parse_failed(raw_cli: str) -> List[str]:
         except json.JSONDecodeError:
             pass
     return [t for p in raw.split("|") if (t := _extract_test_id(p))]
-
-
 def _build_cov(data_file: Optional[str] = None) -> Optional[Any]:
     """Construit l'instance coverage.Coverage en lisant pyproject.toml."""
     try:
@@ -70,6 +68,8 @@ def _build_cov(data_file: Optional[str] = None) -> Optional[Any]:
     if data_file:
         kw["data_file"] = data_file
     return coverage.Coverage(**kw)
+
+
 def _run_target_worker(tgt: str, cov_dir: Optional[str]) -> Tuple[str, bool, int, float, str, Optional[str]]:
     """Exécute une cible unittest en silence avec accélération UI native."""
     tm: float = time.perf_counter()
@@ -89,10 +89,8 @@ def _run_target_worker(tgt: str, cov_dir: Optional[str]) -> Tuple[str, bool, int
         cov.save()
     out_s: str = stream.getvalue() + "".join(f"\n{w.filename}:{w.lineno}: {w.category.__name__}: {w.message}" for w in cw)
     return tgt, (res.wasSuccessful() and not cw), res.testsRun, time.perf_counter() - tm, out_s, cov_file
-
-
 def compact_error_report(raw_output: str) -> str:
-    """Compacte une sortie unittest en conservant les 4 dernières lignes du traceback."""
+    """Compacte une sortie unittest en conservant le traceback et l'assertion exacte."""
     out: List[str] = []
     warns: List[str] = []
     seen: Set[str] = set()
@@ -105,10 +103,13 @@ def compact_error_report(raw_output: str) -> str:
         if m_hdr:
             kind, tname = m_hdr.group(1), m_hdr.group(2).strip()
             blk: List[str] = []
+            seen_tb: bool = False
             i += 1
             while i < len(lines):
                 raw_l = lines[i].strip()
-                if re.match(r"^-{10,}$", raw_l) and not blk:
+                if raw_l.startswith("Traceback (most recent call last)"):
+                    seen_tb = True
+                if re.match(r"^-{10,}$", raw_l) and not seen_tb:
                     i += 1
                     continue
                 if re.match(r"^(={10,}|-{10,}|Ran \d+ test)", raw_l):
@@ -116,7 +117,7 @@ def compact_error_report(raw_output: str) -> str:
                 if raw_l:
                     blk.append(raw_l)
                 i += 1
-            tail: List[str] = blk[-4:] if blk else ["(aucun traceback)"]
+            tail: List[str] = blk[-5:] if blk else ["(aucun traceback)"]
             msg: str = tail[-1]
             sig: str = f"{kind}:{msg}"
             if sig in seen:
@@ -189,8 +190,6 @@ def _check_code_rules() -> int:
     """Vérifie la conformité SPDX et docstrings avant d'exécuter les tests."""
     from tools.check_code_rules import main as check_rules_main
     return check_rules_main()
-
-
 def main(argv: Optional[List[str]] = None) -> int:
     """Exécute les vérifications de règles, tests parallèles et seuil de couverture."""
     warnings.simplefilter("default")

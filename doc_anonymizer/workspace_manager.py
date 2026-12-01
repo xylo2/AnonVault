@@ -50,7 +50,6 @@ class WorkspaceManager:
         except (OSError, json.JSONDecodeError):
             pass
         return ""
-
     def save_last_opened_workspace(self, ini_path: str) -> None:
         """Mémorise le dernier dossier ouvert pour le proposer au démarrage."""
         if not ini_path:
@@ -74,6 +73,7 @@ class WorkspaceManager:
                 )
         except OSError:
             pass
+
     def list_workspaces(self) -> List[Tuple[str, str]]:
         """Fonction list_workspaces."""
         results: List[Tuple[str, str]] = []
@@ -257,6 +257,7 @@ class WorkspaceManager:
                     break
             val: str = raw or default_rel
             return val if os.path.isabs(val) else os.path.abspath(os.path.join(ws_dir, val))
+
         return {
             "workspace_root": ws_dir,
             "workspace_dir": ws_dir,
@@ -274,7 +275,6 @@ class WorkspaceManager:
             "excluded_words_file": _get("excluded_words_file", os.path.join("contacts", "mots_exclus_dossier.txt")),
             "audit_report_file": _get("audit_report_file", os.path.join("audits", "residual_names_audit.txt")),
         }
-
     def detect_zip_files(self, ini_path: str) -> List[str]:
         """Fonction detect_zip_files."""
         paths = self.resolve_workspace_paths(ini_path)
@@ -349,7 +349,6 @@ class WorkspaceManager:
                     return 0, 0, list(cached["duplicates"])
             except (OSError, json.JSONDecodeError):
                 pass
-
         src_dir: str = paths["sources_dir"]
         sms_dir: str = os.path.abspath(os.path.join(src_dir, "sms_exports"))
         chat_dir: str = os.path.abspath(os.path.join(src_dir, "chat_exports"))
@@ -357,7 +356,6 @@ class WorkspaceManager:
         sms_mgr = SmsFilterManager(paths, importer)
         chat_mgr = ChatFilterManager(paths, importer)
         moved_contacts = moved_sms = 0
-
         if os.path.isdir(src_dir):
             for root, _, files in os.walk(src_dir):
                 abs_r: str = os.path.abspath(root)
@@ -375,16 +373,22 @@ class WorkspaceManager:
                     except OSError:
                         continue
             chat_mgr.organize_chat_exports(move=True)
-
         linked_files, _ = LinkedSourcesManager(paths["workspace_root"]).expand_linked_files(set())
+        existing_in_contacts: set[str] = {
+            os.path.basename(p).lower() for p in importer.list_contact_files()
+        }
         for full_p in linked_files:
             try:
-                if ContactCatalogImporter.is_contact_catalog_file(full_p):
-                    importer.import_contact_file(full_p, move_source=False)
-                    moved_contacts += 1
+                if not ContactCatalogImporter.is_contact_catalog_file(full_p):
+                    continue
+                base_low: str = os.path.basename(full_p).lower()
+                if base_low in existing_in_contacts and os.path.isfile(paths["mapping_file"]):
+                    continue
+                importer.import_contact_file(full_p, move_source=False)
+                existing_in_contacts.add(base_low)
+                moved_contacts += 1
             except OSError:
                 continue
-
         dups = DuplicateFilesManager(paths).find_duplicate_items()
         sig_after: str = self.compute_sources_signature(paths)
         try:

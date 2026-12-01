@@ -43,7 +43,6 @@ class GuiIngestMixin:
         if folder:
             os.makedirs(folder, exist_ok=True)
             self._open_path_in_os(folder)
-
     def _enable_windows_drag_and_drop(self) -> None:
         """Active la réception de fichiers glissés-déposés sous Windows."""
         if os.name != "nt" or getattr(self, "_closing", False):
@@ -54,6 +53,7 @@ class GuiIngestMixin:
             ctypes.windll.shell32.DragAcceptFiles(hwnd, True)
         except Exception:
             pass
+
     def _link_external_files(self) -> None:
         """Ouvre un sélecteur de fichiers et les référence ou copie."""
         ini_path: str = self.current_ini_var.get()
@@ -83,7 +83,6 @@ class GuiIngestMixin:
         )
         if folder:
             self._ingest_selected_paths([folder])
-
     def _open_selected_linked_source(self) -> None:
         """Ouvre dans l'explorateur la source externe sélectionnée."""
         if not hasattr(self, "links_tree"):
@@ -117,6 +116,7 @@ class GuiIngestMixin:
                     self._prewarm_cache_result = None
                     self._refresh_workspace_counters()  # type: ignore[attr-defined]
                     self.status_var.set("Référence externe retirée.")
+
     def _ingest_selected_paths(self, paths_list: List[str]) -> None:
         """Référence ou copie les éléments sélectionnés et lance le pré-scan."""
         ini_path: str = self.current_ini_var.get()
@@ -124,9 +124,7 @@ class GuiIngestMixin:
             return
         has_ext: bool = False
         for target_p in paths_list:
-            is_ext, _ = self.controller.inspect_storage_location(
-                ini_path, target_p
-            )
+            is_ext, _ = self.controller.inspect_storage_location(ini_path, target_p)
             if is_ext:
                 has_ext = True
                 break
@@ -149,66 +147,80 @@ class GuiIngestMixin:
         )
         self._refresh_workspace_counters()  # type: ignore[attr-defined]
         self._trigger_silent_prewarm(force=True)
-
-    def _update_step1_bg_label(self, detail: str) -> None:
-        """Met à jour le libellé de l'étape 1 dans la barre globale."""
-        if getattr(self, "_closing", False) or not hasattr(self, "_set_background_task"):
+    def _update_step1_bg_label(self, detail: str, token: int = 0) -> None:
+        """Met à jour la barre globale d'arrière-plan si le jeton est actif."""
+        if getattr(self, "_closing", False):
             return
-        try:
-            self._set_background_task("step1_scan", detail)  # type: ignore[attr-defined]
-        except RuntimeError:
-            if hasattr(self, "_bg_tasks"):
-                if detail:
-                    self._bg_tasks["step1_scan"] = detail  # type: ignore[attr-defined]
-                else:
-                    self._bg_tasks.pop("step1_scan", None)  # type: ignore[attr-defined]
+        if token and token != getattr(self, "_step1_scan_token", 0):
+            return
+        tasks = getattr(self, "_bg_tasks", {})
+        self._bg_tasks = tasks
+        if detail:
+            tasks["step1_scan"] = detail
+        else:
+            tasks.pop("step1_scan", None)
+        if not hasattr(self, "_refresh_global_bg_status"):
+            return
+        if threading.current_thread() is threading.main_thread():
+            self._refresh_global_bg_status()  # type: ignore[attr-defined]
+        elif hasattr(self, "after"):
+            try:
+                self.after(0, self._refresh_global_bg_status)  # type: ignore[attr-defined]
+            except (RuntimeError, tk.TclError):
+                pass
 
     def _current_workspace_sig(self, ini_path: str) -> str:
         """Calcule la signature courante des sources d'un espace de travail."""
         paths = self.controller.resolve_workspace_paths(ini_path)
         return self.controller.ws_manager.compute_sources_signature(paths)
-    def _run_step1_scan_worker(self, ini_path: str) -> None:
+
+    def _run_step1_scan_worker(self, ini_path: str, token: int = 0) -> None:
         """Classe les fichiers déposés et recherche les doublons en arrière-plan."""
         moved_c = moved_s = 0
         dups: List[Any] = []
         try:
             self._update_step1_bg_label(
-                "Étape 1 : classement des carnets, SMS et messageries..."
+                "Étape 1 : classement des carnets, SMS et messageries...", token
             )
             moved_c, moved_s, dups = (
                 self.controller.ws_manager.scan_workspace_step1(ini_path)
             )
         except Exception:
             dups = []
+        if token and token != getattr(self, "_step1_scan_token", 0):
+            return
         post_sig: str = self._current_workspace_sig(ini_path)
+        self._step1_scanning_ini = ""
+        self._prewarm_cache_result = (ini_path, post_sig, moved_c, moved_s, dups)
+        self._update_step1_bg_label("", token)
 
-        def _finish() -> None:
-            """Finalise le pré-scan sur le thread principal Tkinter."""
-            self._step1_scanning_ini = ""
-            self._prewarm_cache_result = (ini_path, post_sig, moved_c, moved_s, dups)
-            self._update_step1_bg_label("")
-            if (
-                not getattr(self, "_closing", False)
-                and ini_path == self.current_ini_var.get()
-                and hasattr(self, "_refresh_workspace_counters")
-            ):
+        def _finish_ui() -> None:
+            """Rafraîchit les compteurs et l'écran actif sur le thread Tkinter."""
+            if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
+                return
+            if hasattr(self, "_refresh_workspace_counters"):
                 self._refresh_workspace_counters()  # type: ignore[attr-defined]
-
+            cur_page: str = getattr(self, "active_page_key", "")
+            if cur_page == "setup" and hasattr(self, "_refresh_contact_filter_list"):
+                self._refresh_contact_filter_list()  # type: ignore[attr-defined]
+            elif cur_page == "sms" and hasattr(self, "_refresh_sms_number_list"):
+                self._refresh_sms_number_list()  # type: ignore[attr-defined]
+            elif cur_page == "chats" and hasattr(self, "_refresh_chat_filter_list"):
+                self._refresh_chat_filter_list()  # type: ignore[attr-defined]
+            elif cur_page == "duplicates" and dups:
+                self.duplicate_filter_items = dups
+                if hasattr(self, "_render_duplicate_filter_tree"):
+                    self._render_duplicate_filter_tree()  # type: ignore[attr-defined]
         is_sync: bool = getattr(self, "_sync_docs_tasks", False) and not getattr(
             self, "_force_async_bg", False
         )
         if is_sync:
-            _finish()
+            _finish_ui()
         elif not getattr(self, "_closing", False) and hasattr(self, "after"):
             try:
-                self.after(0, _finish)  # type: ignore[attr-defined]
+                self.after(0, _finish_ui)  # type: ignore[attr-defined]
             except (RuntimeError, tk.TclError):
-                self._step1_scanning_ini = ""
-                self._prewarm_cache_result = (
-                    ini_path, post_sig, moved_c, moved_s, dups
-                )
-                if hasattr(self, "_bg_tasks"):
-                    self._bg_tasks.pop("step1_scan", None)  # type: ignore[attr-defined]
+                pass
 
     def _trigger_silent_prewarm(self, force: bool = False) -> None:
         """Déclenche l'analyse silencieuse de l'étape 1 sans bloquer l'UI."""
@@ -223,18 +235,20 @@ class GuiIngestMixin:
                 return
         if not force and getattr(self, "_step1_scanning_ini", "") == ini_path:
             return
+        token: int = int(getattr(self, "_step1_scan_token", 0)) + 1
+        self._step1_scan_token = token
         self._step1_scanning_ini = ini_path
         self._update_step1_bg_label(
-            "Étape 1 : analyse des pièces déposées en cours..."
+            "Étape 1 : analyse des pièces déposées en cours...", token
         )
         is_sync: bool = getattr(self, "_sync_docs_tasks", False) and not getattr(
             self, "_force_async_bg", False
         )
         if is_sync:
-            self._run_step1_scan_worker(ini_path)
+            self._run_step1_scan_worker(ini_path, token)
             return
         threading.Thread(
-            target=self._run_step1_scan_worker, args=(ini_path,), daemon=True
+            target=self._run_step1_scan_worker, args=(ini_path, token), daemon=True
         ).start()
 
     def _advance_from_documents(self) -> None:
@@ -251,9 +265,12 @@ class GuiIngestMixin:
             if c_ini == ini_path and c_sig == cur_sig:
                 dups = list(c_dups)
                 cache_hit = True
-        if not cache_hit and getattr(self, "_sync_docs_tasks", False):
-            _, _, dups = self.controller.ws_manager.scan_workspace_step1(ini_path)
-            self._refresh_workspace_counters()  # type: ignore[attr-defined]
+        if not cache_hit:
+            if getattr(self, "_sync_docs_tasks", False):
+                _, _, dups = self.controller.ws_manager.scan_workspace_step1(ini_path)
+                self._refresh_workspace_counters()  # type: ignore[attr-defined]
+            else:
+                self._trigger_silent_prewarm()
         if dups:
             self.duplicate_filter_items = dups
             self._show_page("duplicates")  # type: ignore[attr-defined]
