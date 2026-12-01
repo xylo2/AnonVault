@@ -32,7 +32,7 @@ class GuiChatTableMixin:
         self.chat_files_summary_var.set(summary_txt)  # type: ignore[attr-defined]
         self.chat_page_index: int = 0
         self.chat_filter_items = items
-        self._render_chat_filter_tree()
+        self._render_chat_filter_tree(reset_scroll=True)
 
     def _refresh_chat_filter_list(self) -> None:
         """Charge les conversations en arrière-plan pour ne pas figer l'UI."""
@@ -97,21 +97,21 @@ class GuiChatTableMixin:
         return int(m.group(1)) if m else 0
 
     def _on_chat_view_changed(self) -> None:
-        """Réinitialise la pagination lors d'un changement de filtre."""
+        """Réinitialise la pagination, le scroll et rafraîchit la vue."""
         self.chat_page_index = 0
-        self._render_chat_filter_tree()
+        self._render_chat_filter_tree(reset_scroll=True)
 
     def _change_chat_page(self, delta: int) -> None:
-        """Change la page courante du tableau des chats."""
+        """Change la page courante du tableau des chats et remonte en haut."""
         self.chat_page_index = max(0, getattr(self, "chat_page_index", 0) + delta)
-        self._render_chat_filter_tree()
+        self._render_chat_filter_tree(reset_scroll=True)
 
     def _on_chat_search_typed(self, _event: object = None) -> None:
-        """Filtre la liste des chats lors de la saisie."""
+        """Filtre la liste des chats lors de la saisie et remonte en haut."""
         if hasattr(self, "ent_chat_search"):
             self.chat_filter_search_var.set(self.ent_chat_search.get())  # type: ignore[attr-defined]
         self.chat_page_index = 0
-        self._render_chat_filter_tree()
+        self._render_chat_filter_tree(reset_scroll=True)
     def _sort_chats_by_column(self, col_id: str) -> None:
         """Trie les conversations selon la colonne cliquée."""
         cur_c: str = getattr(self, "chat_sort_col", "count")
@@ -119,7 +119,7 @@ class GuiChatTableMixin:
         self.chat_sort_reverse = (not cur_r) if cur_c == col_id else (col_id == "count")
         self.chat_sort_col = col_id
         self.chat_page_index = 0
-        self._render_chat_filter_tree()
+        self._render_chat_filter_tree(reset_scroll=True)
 
     @staticmethod
     def _format_chat_participants(item: Dict[str, Any]) -> str:
@@ -146,7 +146,7 @@ class GuiChatTableMixin:
             return (part_low, conv_low, -cnt)
         return (cnt, conv_low)
 
-    def _render_chat_filter_tree(self) -> None:
+    def _render_chat_filter_tree(self, reset_scroll: bool = False) -> None:
         """Affiche la page courante des conversations dans le Treeview."""
         if not hasattr(self, "chat_filter_tree"):
             return
@@ -181,6 +181,8 @@ class GuiChatTableMixin:
         for orig_idx, item in self._paginate_and_update_controls(filtered, "chat_page_index", "chat_page_info_var", "btn_chat_prev_page", "btn_chat_next_page"):  # type: ignore[attr-defined]
             is_kept = bool(item.get("selected"))
             tree.insert("", "end", iid=str(orig_idx), values=("✓ Garder" if is_kept else "✕ Ignorer", str(item.get("platform") or ""), str(item.get("conversation") or ""), self._format_chat_participants(item), f"{item.get('count', 0)} msg"), tags=("kept" if is_kept else "ignored",))
+        if reset_scroll:
+            self._scroll_tree_to_top(tree)  # type: ignore[attr-defined]
         if hasattr(self, "chat_filter_summary_var"):
             self.chat_filter_summary_var.set(f"{kept_total} conversation(s) gardée(s) (vert) • {ignored_total} ignorée(s) (rouge) — Total : {len(items_list)}.")  # type: ignore[attr-defined]
         if hasattr(self, "tabs_chat_view"):

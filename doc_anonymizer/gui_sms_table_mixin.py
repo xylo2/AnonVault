@@ -32,7 +32,7 @@ class GuiSmsTableMixin:
         self.sms_files_summary_var.set(summary_txt)  # type: ignore[attr-defined]
         self.sms_page_index: int = 0
         self.sms_filter_items = items
-        self._render_sms_filter_tree()
+        self._render_sms_filter_tree(reset_scroll=True)
 
     def _refresh_sms_number_list(self) -> None:
         """Charge les numéros SMS en arrière-plan ou en mode synchrone."""
@@ -99,21 +99,21 @@ class GuiSmsTableMixin:
         return int(m.group(1)) if m else 0
 
     def _on_sms_view_changed(self) -> None:
-        """Réinitialise la pagination lors d'un changement de filtre SMS."""
+        """Réinitialise la pagination, le scroll et rafraîchit la vue SMS."""
         self.sms_page_index = 0
-        self._render_sms_filter_tree()
+        self._render_sms_filter_tree(reset_scroll=True)
 
     def _change_sms_page(self, delta: int) -> None:
-        """Change la page courante du tableau des SMS."""
+        """Change la page courante du tableau des SMS et remonte en haut."""
         self.sms_page_index = max(0, getattr(self, "sms_page_index", 0) + delta)
-        self._render_sms_filter_tree()
+        self._render_sms_filter_tree(reset_scroll=True)
 
     def _on_sms_search_typed(self, _event: object = None) -> None:
-        """Filtre la liste des numéros SMS lors de la saisie."""
+        """Filtre la liste des numéros SMS lors de la saisie et remonte en haut."""
         if hasattr(self, "ent_sms_search"):
             self.sms_filter_search_var.set(self.ent_sms_search.get())  # type: ignore[attr-defined]
         self.sms_page_index = 0
-        self._render_sms_filter_tree()
+        self._render_sms_filter_tree(reset_scroll=True)
     def _sort_sms_by_column(self, col_id: str) -> None:
         """Trie les numéros SMS selon la colonne cliquée."""
         cur_col: str = getattr(self, "sms_sort_col", "count")
@@ -121,7 +121,7 @@ class GuiSmsTableMixin:
         self.sms_sort_reverse = (not cur_rev) if cur_col == col_id else (col_id == "count")
         self.sms_sort_col = col_id
         self.sms_page_index = 0
-        self._render_sms_filter_tree()
+        self._render_sms_filter_tree(reset_scroll=True)
 
     def _sms_sort_key(self, item: Dict[str, Any]) -> Tuple[Any, ...]:
         """Calcule la clé de tri d'une ligne SMS."""
@@ -147,7 +147,7 @@ class GuiSmsTableMixin:
             return bool(item["is_short"])
         return SmsFilterManager.is_short_number(str(item.get("phone") or ""))
 
-    def _render_sms_filter_tree(self) -> None:
+    def _render_sms_filter_tree(self, reset_scroll: bool = False) -> None:
         """Affiche la page courante des numéros SMS dans le Treeview."""
         if not hasattr(self, "sms_filter_tree"):
             return
@@ -221,6 +221,8 @@ class GuiSmsTableMixin:
                 ),
                 tags=("kept" if is_kept else "ignored",),
             )
+        if reset_scroll:
+            self._scroll_tree_to_top(tree)  # type: ignore[attr-defined]
         if hasattr(self, "sms_filter_summary_var"):
             self.sms_filter_summary_var.set(  # type: ignore[attr-defined]
                 f"{kept_total} conservé(s) (vert) • {ignored_total} supprimé(s) (rouge) "
