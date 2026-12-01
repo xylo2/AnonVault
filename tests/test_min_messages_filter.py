@@ -42,7 +42,6 @@ class TestMinMessagesFilter(unittest.TestCase):
                 pass
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-
     def test_contacts_sms_and_chat_min_messages_filter(self) -> None:
         ini_p: str = self.app.controller.create_workspace("Dossier_Filtre_Messages")
         self.app._refresh_workspaces(select_ini=ini_p)
@@ -66,11 +65,11 @@ class TestMinMessagesFilter(unittest.TestCase):
             )
 
         self.app._refresh_contact_filter_list()
+        self.app._set_all_contacts_selected(False)
         self.app.contact_min_msg_var.set("≥ 5 msgs")
         self.app._on_contact_view_changed()
         self.assertEqual(len(self.app.contacts_filter_tree.get_children()), 2)
 
-        self.app._set_all_contacts_selected(False)
         self.app._set_all_contacts_selected(True)
         by_c = {it["display_name"]: it for it in self.app.contact_filter_items}
         self.assertFalse(by_c["Contact_Test_1"]["selected"])

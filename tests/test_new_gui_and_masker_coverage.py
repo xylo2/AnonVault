@@ -19,7 +19,7 @@ import gui_anonymizer
 
 
 class TestNewGuiAndMaskerCoverage(unittest.TestCase):
-    """Couvre doublons, colonnes, scroll, champ recherche et SensitiveTextMasker."""
+    """Couvre doublons, colonnes, domaine, tri-state et SensitiveTextMasker."""
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_cov_gui_")
@@ -64,12 +64,25 @@ class TestNewGuiAndMaskerCoverage(unittest.TestCase):
             app.page_scroller.reset_scroll()
             app._show_page("setup")
             app.update_idletasks()
-            app.contact_filter_search_var.set("Camille")
-            app.ent_contact_search._sync_visual()
-            app.ent_contact_search._btn_clear.invoke()
-            self.assertEqual(app.contact_filter_search_var.get(), "")
+            app.contact_filter_items = [
+                {"display_name": "Alice A", "alias": "Alice A.", "identifiers": ["alice@chu.fr"], "count": 4, "decision": "undecided", "selected": True},
+                {"display_name": "Bob B", "alias": "Bob B.", "identifiers": ["bob@chu.fr"], "count": 2, "decision": "undecided", "selected": True},
+                {"display_name": "Claire C", "alias": "Claire C.", "identifiers": ["claire@autre.fr"], "count": 1, "decision": "undecided", "selected": True},
+            ]
+            app._sync_contact_domain_dropdown()
+            app._sort_contacts_by_column("domain")
+            app._select_all_visible_contacts()
+            self.assertEqual(len(app.contacts_filter_tree.selection()), 3)
+            app.contacts_filter_tree.selection_set(["0", "1"])
+            app._apply_contact_decision_batch("ignore")
+            self.assertFalse(app.contact_filter_items[0]["selected"])
+            self.assertFalse(app.contact_filter_items[1]["selected"])
+            self.assertTrue(app.contact_filter_items[2]["selected"])
+            app._toggle_contact_row_by_id("0")
+            self.assertEqual(app.contact_filter_items[0]["decision"], "undecided")
+            self.assertTrue(app.contact_filter_items[0]["selected"])
             mgr = TreeviewColumnLayoutManager.attach_to_tree(app.contacts_filter_tree)
-            for col in ("phones", "emails", "alias", "count"):
+            for col in ("phones", "emails", "alias", "domain", "count"):
                 mgr.toggle_column_visibility(col)
             mgr.toggle_column_visibility("keep")
             self.assertEqual(mgr.get_visible_columns(), ["keep"])

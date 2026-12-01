@@ -25,11 +25,12 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         headers: Tuple[Tuple[str, str, int, str, Callable[[], None]], ...],
         on_toggle_row: Callable[[str], None], on_space: Callable[[Any], None],
         on_prev: Callable[[], None], on_next: Callable[[], None],
+        selectmode: str = "browse",
     ) -> Tuple[ttk.Treeview, tk.StringVar, Any, Any]:
         """Fonction _build_tree_and_pager."""
         box = tk.Frame(parent_card, bg=UI_COLORS["card"], highlightbackground=UI_COLORS["border"], highlightthickness=1)
         box.pack(fill="both", expand=True, pady=(0, 6))
-        tree = ttk.Treeview(box, columns=columns, show="headings", selectmode="browse", style="Modern.Treeview", height=8)
+        tree = ttk.Treeview(box, columns=columns, show="headings", selectmode=selectmode, style="Modern.Treeview", height=8)
         for col_id, lbl, width, anchor, sort_cb in headers:
             tree.heading(col_id, text=lbl, command=sort_cb)
             tree.column(col_id, width=width, minwidth=40, anchor=anchor)  # type: ignore[arg-type]
@@ -50,12 +51,11 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         btn_prev = make_styled_button(pager, text="< Précédent", command=on_prev, variant="secondary")
         btn_prev.pack(side="right")
         return tree, info_var, btn_prev, btn_next
-
     def _build_page_setup(self) -> None:
-        """Fonction _build_page_setup."""
+        """Construit l'écran étape 2 (tri par domaine, 3 états et sélection multiple)."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["setup"]
-        card_c = make_card(page, title="Étape 2 — Vérifier les carnets détectés et les contacts à anonymiser", subtitle="Cliquez pour basculer (Vert = garder, Rouge = mis de côté).", accent_color=UI_COLORS["primary"])
+        card_c = make_card(page, title="Étape 2 — Vérifier les carnets détectés et les contacts à anonymiser", subtitle="Clic : À trier -> Garder -> Mis de côté (les contacts « À trier » sont gardés par défaut). Maj/Ctrl+Clic ou Ctrl+A pour classer un lot.", accent_color=UI_COLORS["primary"])
         top_c = tk.Frame(card_c, bg=UI_COLORS["card"])
         top_c.pack(fill="x", pady=(0, 6))
         self.contact_filter_summary_var = tk.StringVar(value="0 contact(s).")
@@ -66,19 +66,25 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         bar_c = tk.Frame(card_c, bg=UI_COLORS["card"])
         bar_c.pack(fill="x", pady=(0, 6))
         self.contact_filter_view_var = tk.StringVar(value="Tous")
-        self.tabs_contact_view = CleanSegmentedTabs(bar_c, [("Tous (0)", "Tous"), ("Gardés (0)", "Gardés"), ("Mis de côté (0)", "Mis de côté")], self.contact_filter_view_var, command=lambda _v: self._on_contact_view_changed())  # type: ignore[attr-defined]
-        self.tabs_contact_view.pack(side="left", padx=(0, 8))
+        self.tabs_contact_view = CleanSegmentedTabs(bar_c, [("Tous (0)", "Tous"), ("À trier (0)", "À trier"), ("Gardés (0)", "Gardés"), ("Mis de côté (0)", "Mis de côté")], self.contact_filter_view_var, command=lambda _v: self._on_contact_view_changed())  # type: ignore[attr-defined]
+        self.tabs_contact_view.pack(side="left", padx=(0, 6))
+        self.contact_domain_var = tk.StringVar(value="Tous domaines")
+        self.combo_contact_domain = make_modern_dropdown(bar_c, self.contact_domain_var, ["Tous domaines"], width=155, command=lambda _v: self._on_contact_view_changed())  # type: ignore[attr-defined]
+        self.combo_contact_domain.pack(side="left", padx=(0, 6))
         self.contact_min_msg_var = tk.StringVar(value="Tous msgs")
-        self.combo_contact_min_msg = make_modern_dropdown(bar_c, self.contact_min_msg_var, ["Tous msgs", "≥ 2 msgs", "≥ 5 msgs", "≥ 10 msgs", "≥ 50 msgs"], width=120, command=lambda _v: self._on_contact_view_changed())  # type: ignore[attr-defined]
+        self.combo_contact_min_msg = make_modern_dropdown(bar_c, self.contact_min_msg_var, ["Tous msgs", "≥ 2 msgs", "≥ 5 msgs", "≥ 10 msgs", "≥ 50 msgs"], width=110, command=lambda _v: self._on_contact_view_changed())  # type: ignore[attr-defined]
         self.combo_contact_min_msg.pack(side="left", padx=(0, 6))
         self.contact_filter_search_var = tk.StringVar()
-        self.ent_contact_search = make_modern_entry(bar_c, textvariable=self.contact_filter_search_var, width=130, placeholder="Rechercher...")
+        self.ent_contact_search = make_modern_entry(bar_c, textvariable=self.contact_filter_search_var, width=120, placeholder="Rechercher...")
         self.ent_contact_search.pack(side="left", padx=(0, 6))
         for seq in ("<KeyRelease>", "<FocusOut>", "<<Paste>>", "<Control-v>", "<Control-V>"):
             self.ent_contact_search.bind(seq, lambda _e: self.after_idle(self._on_contact_search_typed), add="+")  # type: ignore[attr-defined]
-        make_styled_button(bar_c, text="Tout décocher", command=lambda: self._set_all_contacts_selected(False), variant="secondary").pack(side="right")  # type: ignore[attr-defined]
-        make_styled_button(bar_c, text="Tout cocher", command=lambda: self._set_all_contacts_selected(True), variant="secondary").pack(side="right", padx=(0, 4))  # type: ignore[attr-defined]
-        self.contacts_filter_tree, self.contact_page_info_var, self.btn_contact_prev_page, self.btn_contact_next_page = self._build_tree_and_pager(card_c, ("keep", "alias", "phones", "emails", "count"), (("keep", "STATUT", 95, "center", lambda: self._sort_contacts_by_column("keep")), ("alias", "CONTACT", 170, "w", lambda: self._sort_contacts_by_column("alias")), ("phones", "TÉLÉPHONE", 155, "w", lambda: self._sort_contacts_by_column("phones")), ("emails", "EMAIL", 185, "w", lambda: self._sort_contacts_by_column("emails")), ("count", "MESSAGES", 90, "center", lambda: self._sort_contacts_by_column("count"))), self._toggle_contact_row_by_id, self._toggle_selected_contact_filter, lambda: self._change_contact_page(-1), lambda: self._change_contact_page(1))  # type: ignore[attr-defined]
+        make_styled_button(bar_c, text="✕ Mis de côté", command=lambda: self._apply_contact_decision_batch("ignore"), variant="danger_soft", tooltip="Écarter les lignes sélectionnées (ou tout le filtre affiché)").pack(side="right")  # type: ignore[attr-defined]
+        make_styled_button(bar_c, text="✓ Garder", command=lambda: self._apply_contact_decision_batch("keep"), variant="secondary", tooltip="Marquer à garder les lignes sélectionnées (ou tout le filtre affiché)").pack(side="right", padx=(0, 4))  # type: ignore[attr-defined]
+        make_styled_button(bar_c, text="? À trier", command=lambda: self._apply_contact_decision_batch("undecided"), variant="secondary", tooltip="Remettre en état « À trier » (gardé par défaut)").pack(side="right", padx=(0, 4))  # type: ignore[attr-defined]
+        self.contacts_filter_tree, self.contact_page_info_var, self.btn_contact_prev_page, self.btn_contact_next_page = self._build_tree_and_pager(card_c, ("keep", "alias", "domain", "phones", "emails", "count"), (("keep", "STATUT", 105, "center", lambda: self._sort_contacts_by_column("keep")), ("alias", "CONTACT", 155, "w", lambda: self._sort_contacts_by_column("alias")), ("domain", "DOMAINE", 145, "w", lambda: self._sort_contacts_by_column("domain")), ("phones", "TÉLÉPHONE", 130, "w", lambda: self._sort_contacts_by_column("phones")), ("emails", "EMAIL", 165, "w", lambda: self._sort_contacts_by_column("emails")), ("count", "MESSAGES", 85, "center", lambda: self._sort_contacts_by_column("count"))), self._toggle_contact_row_by_id, self._toggle_selected_contact_filter, lambda: self._change_contact_page(-1), lambda: self._change_contact_page(1), selectmode="extended")  # type: ignore[attr-defined]
+        self.contacts_filter_tree.bind("<Control-a>", self._select_all_visible_contacts)  # type: ignore[attr-defined]
+        self.contacts_filter_tree.bind("<Control-A>", self._select_all_visible_contacts)  # type: ignore[attr-defined]
         nav_c = tk.Frame(page, bg=UI_COLORS["bg"])
         nav_c.pack(fill="x", pady=(6, 0))
         make_styled_button(nav_c, text="<- Retour (Étape 1)", command=self._go_back_from_setup, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
@@ -88,7 +94,6 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
             btn_next_c.pack(side="right")
         else:
             make_styled_button(nav_c, text="Étape suivante : Exports SMS ->", command=self._save_contact_filter_and_continue, variant="primary").pack(side="right")  # type: ignore[attr-defined]
-
     def _build_page_sms(self) -> None:
         """Fonction _build_page_sms."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)

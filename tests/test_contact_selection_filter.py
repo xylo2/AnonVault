@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 import os
 import shutil
@@ -18,7 +17,7 @@ from doc_anonymizer.pipeline_runner import DocAnonymizerPipelineRunner
 
 
 class TestContactSelectionFilter(unittest.TestCase):
-    """Vérifie le chargement multi-CSV, le cochage par défaut des nouveaux ajouts et la conservation reçus + envoyés."""
+    """Vérifie le chargement multi-CSV, l'état par défaut 'À trier' (gardé) et les SMS."""
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_contact_sel_")
@@ -32,7 +31,6 @@ class TestContactSelectionFilter(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-
     def test_newly_imported_csv_contacts_default_to_selected_without_overwriting_previous_choices(self) -> None:
         ini_path: str = self.ctrl.create_workspace("Affaire_Filtre_Multi_CSV")
         paths = self.ctrl.resolve_workspace_paths(ini_path)
@@ -47,7 +45,9 @@ class TestContactSelectionFilter(unittest.TestCase):
         self.ctrl.import_contacts_csv(ini_path, csv_1)
         items_1 = self.ctrl.load_contact_filter_items(ini_path)
         for it in items_1:
-            it["selected"] = str(it.get("display_name")) == "Camille Dupont"
+            keep_c: bool = str(it.get("display_name")) == "Camille Dupont"
+            it["decision"] = "keep" if keep_c else "ignore"
+            it["selected"] = keep_c
         self.ctrl.save_contact_filter_selection(ini_path, items_1)
 
         csv_2: str = os.path.join(self.tmp_root, "contacts_outlook.csv")

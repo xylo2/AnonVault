@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module gui_tables_mixin.py."""
+from collections import Counter
 import re
 import sys
 import threading
@@ -17,6 +18,11 @@ class GuiTablesMixin(GuiSmsTableMixin, GuiChatTableMixin, GuiDuplicateTableMixin
     """Gestion des tableaux Contacts, SMS, Messageries et Doublons."""
 
     PAGE_SIZE: int = 250
+    DECISION_CYCLE: Dict[str, str] = {
+        "undecided": "keep",
+        "keep": "ignore",
+        "ignore": "undecided",
+    }
 
     controller: Any
     current_ini_var: tk.StringVar
@@ -45,7 +51,6 @@ class GuiTablesMixin(GuiSmsTableMixin, GuiChatTableMixin, GuiDuplicateTableMixin
             joined: str = " ".join(str(f or "").lower() for f in fields)
             return all(tok in joined for tok in tokens)
         return False
-
     def _schedule_debounced_save(self, attr_name: str, save_fn: Callable[[], None], delay_ms: int = 350) -> None:
         """Planifie une sauvegarde différée sur disque après un délai d'inactivité."""
         old_id = getattr(self, attr_name, None)
@@ -56,6 +61,7 @@ class GuiTablesMixin(GuiSmsTableMixin, GuiChatTableMixin, GuiDuplicateTableMixin
                 pass
         new_id = self.after(delay_ms, save_fn)  # type: ignore[attr-defined]
         setattr(self, attr_name, new_id)
+
     def _paginate_and_update_controls(self, rows: List[Any], page_attr: str, info_var_attr: str, prev_btn_attr: str, next_btn_attr: str) -> List[Any]:
         """Découpe la page courante et met à jour les boutons de pagination."""
         total: int = len(rows)
@@ -76,21 +82,21 @@ class GuiTablesMixin(GuiSmsTableMixin, GuiChatTableMixin, GuiDuplicateTableMixin
         self._render_contact_filter_tree()
 
     def _persist_contact_filter_now(self) -> None:
-        """Persiste immédiatement la sélection des contacts dans le fichier INI."""
+        """Persiste immédiatement les décisions contacts dans le dossier actif."""
         self._contact_save_after_id = None
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
         self.controller.save_contact_filter_selection(ini_path, self.contact_filter_items)
         kept: int = sum(1 for item in self.contact_filter_items if item.get("selected"))
-        self.status_var.set(f"Sélection enregistrée : {kept} contact(s) conservé(s).")
-
+        self.status_var.set(f"Sélection enregistrée : {kept} contact(s) conservé(s) (incluant « À trier »).")
     def _apply_loaded_contact_data(self, ini_path: str, items: List[Dict[str, Any]]) -> None:
         """Applique les contacts chargés dans l'interface si le dossier est actif."""
         if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
             return
         self.contact_filter_items = items
         self.contact_page_index = 0
+        self._sync_contact_domain_dropdown()
         self._render_contact_filter_tree()
 
     def _refresh_contact_filter_list(self) -> None:
@@ -131,8 +137,35 @@ class GuiTablesMixin(GuiSmsTableMixin, GuiChatTableMixin, GuiDuplicateTableMixin
                     pass
 
         threading.Thread(target=_bg, daemon=True).start()
+
+    def _sync_contact_domain_dropdown(self) -> None:
+        """Met à jour la liste des domaines présents dans le menu déroulant."""
+        combo = getattr(self, "combo_contact_domain", None)
+        var = getattr(self, "contact_domain_var", None)
+        if combo is None or var is None:
+            return
+        dom_counts: Counter[str] = Counter()
+        for item in self.contact_filter_items:
+            for dom in TreeviewTableHelper.extract_contact_domains(item.get("identifiers", [])):
+                dom_counts[dom] += 1
+        sorted_doms = sorted(dom_counts.items(), key=lambda pair: (-pair[1], pair[0]))
+        options: List[str] = ["Tous domaines"] + [f"{d} ({c})" for d, c in sorted_doms]
+        combo.configure(values=options)
+        if var.get() not in options:
+            var.set("Tous domaines")
+    @staticmethod
+    def _contact_item_decision(item: Dict[str, Any]) -> str:
+        """Retourne l'état normalisé ('undecided', 'keep', 'ignore') d'un contact."""
+        dec: str = str(item.get("decision") or "")
+        return dec if dec in {"undecided", "keep", "ignore"} else ("keep" if item.get("selected") else "ignore")
+
+    def _get_selected_contact_domain(self) -> str:
+        """Extrait le nom de domaine actif depuis contact_domain_var."""
+        raw: str = str(self.contact_domain_var.get()) if hasattr(self, "contact_domain_var") else ""  # type: ignore[attr-defined]
+        return "" if (not raw or raw == "Tous domaines") else next(iter(raw.split(" (", 1)), "").strip().lower()
+
     def _on_contact_view_changed(self, _value: str = "") -> None:
-        """Réinitialise la pagination lors d'un changement d'onglet de vue."""
+        """Réinitialise la pagination lors d'un changement d'onglet ou de domaine."""
         self.contact_page_index = 0
         self._render_contact_filter_tree()
 
@@ -151,11 +184,16 @@ class GuiTablesMixin(GuiSmsTableMixin, GuiChatTableMixin, GuiDuplicateTableMixin
         self._render_contact_filter_tree()
 
     def _contact_sort_key(self, item: Dict[str, Any]) -> Tuple[Any, ...]:
-        """Calcule la clé de tri d'un contact selon la colonne courante."""
+        """Calcule la clé de tri d'un contact (statut, domaine, nom, volume)."""
         name_str: str = str(item.get("display_name") or item.get("alias") or "").lower()
         phones_str, emails_str = TreeviewTableHelper.split_contact_identifiers(item.get("identifiers", []))
+        doms: List[str] = TreeviewTableHelper.extract_contact_domains(item.get("identifiers", []))
+        dom_str: str = next(iter(doms), "")
         if self.contact_sort_col == "keep":
-            return (0 if item.get("selected") else 1, -int(item.get("count", 0)), name_str)
+            rank: int = {"keep": 0, "undecided": 1, "ignore": 2}[self._contact_item_decision(item)]
+            return (rank, -int(item.get("count", 0)), name_str)
+        if self.contact_sort_col == "domain":
+            return (dom_str == "", dom_str, name_str)
         if self.contact_sort_col == "phones":
             return (phones_str == "", phones_str.lower(), name_str)
         if self.contact_sort_col == "emails":
@@ -169,69 +207,101 @@ class GuiTablesMixin(GuiSmsTableMixin, GuiChatTableMixin, GuiDuplicateTableMixin
         raw: str = str(self.contact_min_msg_var.get()) if hasattr(self, "contact_min_msg_var") else ""  # type: ignore[attr-defined]
         m = re.search(r"(\d+)", raw)
         return int(m.group(1)) if m else 0
+    def _contact_matches_active_filters(self, item: Dict[str, Any], view_mode: str, dom_filter: str, min_msgs: int, query: str) -> bool:
+        """Vérifie si un contact correspond aux filtres (onglet, domaine, volume, recherche)."""
+        dec: str = self._contact_item_decision(item)
+        if (view_mode == "À trier" and dec != "undecided") or (view_mode in ("Gardés uniquement", "Gardés") and dec != "keep") or (view_mode in ("Mis de côté uniquement", "Mis de côté") and dec != "ignore"):
+            return False
+        if int(item.get("count", 0)) < min_msgs:
+            return False
+        doms: List[str] = TreeviewTableHelper.extract_contact_domains(item.get("identifiers", []))
+        if dom_filter and dom_filter not in doms:
+            return False
+        name_str: str = str(item.get("display_name") or item.get("alias") or "")
+        phones_str, emails_str = TreeviewTableHelper.split_contact_identifiers(item.get("identifiers", []))
+        return self._matches_search_query(query, name_str, " ".join(doms), phones_str, emails_str)
+
     def _render_contact_filter_tree(self) -> None:
-        """Affiche la page courante des contacts dans le Treeview."""
-        for iid in self.contacts_filter_tree.get_children():  # type: ignore[attr-defined]
-            self.contacts_filter_tree.delete(iid)  # type: ignore[attr-defined]
-        self.contacts_filter_tree.tag_configure("kept", background="#ecfdf5", foreground="#065f46")  # type: ignore[attr-defined]
-        self.contacts_filter_tree.tag_configure("ignored", background="#fef2f2", foreground="#991b1b")  # type: ignore[attr-defined]
-        for col_id, base_lbl in {"keep": "STATUT", "alias": "CONTACT", "phones": "TÉLÉPHONE", "emails": "EMAIL", "count": "MESSAGES"}.items():
+        """Affiche la page courante des contacts (3 états, colonne Domaine et compteurs)."""
+        tree = self.contacts_filter_tree  # type: ignore[attr-defined]
+        for iid in tree.get_children():
+            tree.delete(iid)
+        tree.tag_configure("undecided", background="#f8fafc", foreground="#334155")
+        tree.tag_configure("kept", background="#ecfdf5", foreground="#065f46")
+        tree.tag_configure("ignored", background="#fef2f2", foreground="#991b1b")
+        for col_id, base_lbl in {"keep": "STATUT", "alias": "CONTACT", "domain": "DOMAINE", "phones": "TÉLÉPHONE", "emails": "EMAIL", "count": "MESSAGES"}.items():
             arrow: str = (" ▼" if self.contact_sort_reverse else " ▲") if self.contact_sort_col == col_id else ""
-            self.contacts_filter_tree.heading(col_id, text=f"{base_lbl}{arrow}", command=lambda c=col_id: self._sort_contacts_by_column(c))  # type: ignore[attr-defined]
+            tree.heading(col_id, text=f"{base_lbl}{arrow}", command=lambda c=col_id: self._sort_contacts_by_column(c))
         query: str = self.contact_filter_search_var.get().strip().lower()  # type: ignore[attr-defined]
         view_mode: str = self.contact_filter_view_var.get() if hasattr(self, "contact_filter_view_var") else "Tous"
-        min_msgs: int = self._get_contact_min_messages()
-        kept_total: int = sum(1 for it in self.contact_filter_items if it.get("selected"))
-        ignored_total: int = len(self.contact_filter_items) - kept_total
-        indexed = list(enumerate(self.contact_filter_items))
-        indexed.sort(key=lambda pair: self._contact_sort_key(next(reversed(pair))), reverse=self.contact_sort_reverse)
-        filtered: List[Tuple[int, Dict[str, Any]]] = []
-        for orig_idx, item in indexed:
-            is_kept: bool = bool(item.get("selected"))
-            if (view_mode in ("Gardés uniquement", "Gardés") and not is_kept) or (view_mode in ("Mis de côté uniquement", "Mis de côté") and is_kept) or int(item.get("count", 0)) < min_msgs:
-                continue
-            name_str: str = str(item.get("display_name") or item.get("alias") or "")
-            phones_str, emails_str = TreeviewTableHelper.split_contact_identifiers(item.get("identifiers", []))
-            if self._matches_search_query(query, name_str, phones_str, emails_str):
-                filtered.append((orig_idx, item))
+        dom_filter, min_msgs = self._get_selected_contact_domain(), self._get_contact_min_messages()
+        undec_tot = sum(1 for it in self.contact_filter_items if self._contact_item_decision(it) == "undecided")
+        kept_tot = sum(1 for it in self.contact_filter_items if self._contact_item_decision(it) == "keep")
+        ign_tot = sum(1 for it in self.contact_filter_items if self._contact_item_decision(it) == "ignore")
+        indexed = sorted(enumerate(self.contact_filter_items), key=lambda p: self._contact_sort_key(next(reversed(p))), reverse=self.contact_sort_reverse)
+        filtered = [(idx, it) for idx, it in indexed if self._contact_matches_active_filters(it, view_mode, dom_filter, min_msgs, query)]
+        labels_by_dec = {"undecided": "? À trier", "keep": "✓ Garder", "ignore": "✕ Mis de côté"}
         for orig_idx, item in self._paginate_and_update_controls(filtered, "contact_page_index", "contact_page_info_var", "btn_contact_prev_page", "btn_contact_next_page"):
-            is_kept = bool(item.get("selected"))
+            dec = self._contact_item_decision(item)
             name_str = str(item.get("display_name") or item.get("alias") or "")
+            doms = TreeviewTableHelper.extract_contact_domains(item.get("identifiers", []))
             phones_str, emails_str = TreeviewTableHelper.split_contact_identifiers(item.get("identifiers", []))
-            self.contacts_filter_tree.insert("", "end", iid=str(orig_idx), values=("✓ Garder" if is_kept else "✕ Mis de côté", name_str, phones_str, emails_str, f"{item.get('count', 0)} msg"), tags=("kept" if is_kept else "ignored",))  # type: ignore[attr-defined]
-        self.contact_filter_summary_var.set(f"{kept_total} gardé(s) (vert) • {ignored_total} mis de côté (rouge) — Total : {len(self.contact_filter_items)} contact(s).")  # type: ignore[attr-defined]
+            tree.insert("", "end", iid=str(orig_idx), values=(labels_by_dec[dec], name_str, ", ".join(doms), phones_str, emails_str, f"{item.get('count', 0)} msg"), tags=("kept" if dec == "keep" else dec,))
+        self.contact_filter_summary_var.set(f"{undec_tot} à trier • {kept_tot} gardé(s) • {ign_tot} mis de côté — {undec_tot + kept_tot} conservé(s) sur {len(self.contact_filter_items)}.")  # type: ignore[attr-defined]
         if hasattr(self, "tabs_contact_view"):
-            self.tabs_contact_view.set_option_labels({"Tous": f"Tous ({len(self.contact_filter_items)})", "Gardés": f"Gardés ({kept_total})", "Mis de côté": f"Mis de côté ({ignored_total})"})  # type: ignore[attr-defined]
+            self.tabs_contact_view.set_option_labels({"Tous": f"Tous ({len(self.contact_filter_items)})", "À trier": f"À trier ({undec_tot})", "Gardés": f"Gardés ({kept_tot})", "Mis de côté": f"Mis de côté ({ign_tot})"})  # type: ignore[attr-defined]
 
     def _toggle_contact_row_by_id(self, row_id: str) -> None:
-        """Inverse la sélection d'un contact identifié par son index."""
+        """Fait cycler l'état d'un contact : À trier -> Garder -> Mis de côté -> À trier."""
         if row_id and row_id.isdigit() and 0 <= int(row_id) < len(self.contact_filter_items):
             idx: int = int(row_id)
-            self.contact_filter_items[idx]["selected"] = not bool(self.contact_filter_items[idx].get("selected"))
+            next_dec: str = self.DECISION_CYCLE[self._contact_item_decision(self.contact_filter_items[idx])]
+            self.contact_filter_items[idx]["decision"], self.contact_filter_items[idx]["selected"] = next_dec, (next_dec != "ignore")
             self._render_contact_filter_tree()
-            self.contacts_filter_tree.selection_remove(self.contacts_filter_tree.selection())  # type: ignore[attr-defined]
             self._schedule_debounced_save("_contact_save_after_id", self._persist_contact_filter_now)
 
     def _toggle_selected_contact_filter(self, _event: object = None) -> None:
-        """Inverse la sélection du contact actif au clavier."""
+        """Fait cycler au clavier (Espace) toutes les lignes sélectionnées."""
         sel = self.contacts_filter_tree.selection()  # type: ignore[attr-defined]
+        for iid in sel:
+            if str(iid).isdigit() and 0 <= int(iid) < len(self.contact_filter_items):
+                idx: int = int(iid)
+                next_dec = self.DECISION_CYCLE[self._contact_item_decision(self.contact_filter_items[idx])]
+                self.contact_filter_items[idx]["decision"], self.contact_filter_items[idx]["selected"] = next_dec, (next_dec != "ignore")
         if sel:
-            self._toggle_contact_row_by_id(next(iter(sel)))
+            self._render_contact_filter_tree()
+            self._schedule_debounced_save("_contact_save_after_id", self._persist_contact_filter_now)
+
+    def _select_all_visible_contacts(self, _event: object = None) -> str:
+        """Sélectionne toutes les lignes affichées sur la page courante (Ctrl+A)."""
+        children = self.contacts_filter_tree.get_children()  # type: ignore[attr-defined]
+        if children:
+            self.contacts_filter_tree.selection_set(children)  # type: ignore[attr-defined]
+        return "break"
+
+    def _apply_contact_decision_batch(self, decision: str) -> None:
+        """Applique 'undecided', 'keep' ou 'ignore' aux lignes sélectionnées (ou à tout le filtre)."""
+        sel = self.contacts_filter_tree.selection() if hasattr(self, "contacts_filter_tree") else ()  # type: ignore[attr-defined]
+        if sel:
+            for iid in sel:
+                if str(iid).isdigit() and 0 <= int(iid) < len(self.contact_filter_items):
+                    self.contact_filter_items[int(iid)]["decision"] = decision
+                    self.contact_filter_items[int(iid)]["selected"] = decision != "ignore"
+        else:
+            query: str = self.contact_filter_search_var.get().strip().lower() if hasattr(self, "contact_filter_search_var") else ""  # type: ignore[attr-defined]
+            view_mode: str = self.contact_filter_view_var.get() if hasattr(self, "contact_filter_view_var") else "Tous"
+            dom_filter, min_msgs = self._get_selected_contact_domain(), self._get_contact_min_messages()
+            for item in self.contact_filter_items:
+                if self._contact_matches_active_filters(item, view_mode, dom_filter, min_msgs, query):
+                    item["decision"], item["selected"] = decision, (decision != "ignore")
+        self._render_contact_filter_tree()
+        if hasattr(self, "contacts_filter_tree"):
+            self.contacts_filter_tree.selection_remove(self.contacts_filter_tree.selection())  # type: ignore[attr-defined]
+        self._persist_contact_filter_now()
 
     def _set_all_contacts_selected(self, selected: bool, exclusive: bool = False) -> None:
-        """Applique une sélection en masse aux contacts filtrés."""
-        query: str = self.contact_filter_search_var.get().strip().lower()  # type: ignore[attr-defined]
-        min_msgs: int = self._get_contact_min_messages() if selected else 0
-        for item in self.contact_filter_items:
-            name_str: str = str(item.get("display_name") or item.get("alias") or "")
-            phones_str, emails_str = TreeviewTableHelper.split_contact_identifiers(item.get("identifiers", []))
-            if int(item.get("count", 0)) >= min_msgs and self._matches_search_query(query, name_str, phones_str, emails_str):
-                item["selected"] = selected
-            elif exclusive and selected:
-                item["selected"] = False
-        self._render_contact_filter_tree()
-        self.contacts_filter_tree.selection_remove(self.contacts_filter_tree.selection())  # type: ignore[attr-defined]
-        self._persist_contact_filter_now()
+        """Conserve la compatibilité avec les appels existants en appliquant 'keep' ou 'ignore'."""
+        self._apply_contact_decision_batch("keep" if selected else "ignore")
 
     def _save_contact_filter_and_continue(self) -> None:
         """Enregistre la sélection des contacts et passe à l'étape SMS."""

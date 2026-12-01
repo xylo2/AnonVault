@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module gui_table_helpers.py."""
 import time
@@ -20,6 +19,21 @@ class TreeviewTableHelper:
         if len(norm) == 10 and norm.startswith("0") and norm.isdigit():
             return " ".join(norm[i : i + 2] for i in range(0, 10, 2))
         return norm
+
+    @staticmethod
+    def extract_contact_domains(identifiers: List[str]) -> List[str]:
+        """Extrait la liste ordonnée et dédoublonnée des domaines e-mail."""
+        domains: List[str] = []
+        seen: set[str] = set()
+        for raw_id in identifiers:
+            clean_id: str = str(raw_id).lstrip("* ").strip().lower()
+            if "@" in clean_id:
+                _, dom_raw = clean_id.split("@", 1)
+                dom: str = dom_raw.strip()
+                if dom and dom not in seen:
+                    seen.add(dom)
+                    domains.append(dom)
+        return domains
 
     @classmethod
     def split_contact_identifiers(cls, identifiers: List[str]) -> Tuple[str, str]:
@@ -44,7 +58,6 @@ class TreeviewTableHelper:
                     seen_norms.add(norm_p)
                     phones.append(cls.format_phone_display(norm_p))
         return "  •  ".join(phones), "  •  ".join(emails)
-
     @staticmethod
     def bind_trackpad_safe_toggle(
         tree: ttk.Treeview, on_toggle_row: Callable[[str], None]
