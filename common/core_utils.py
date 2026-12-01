@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module core_utils.py."""
 import ctypes
@@ -63,7 +62,6 @@ class SharedCoreUtils:
         no_acc: str = cls.strip_accents(text.strip().lower())
         cleaned: str = re.sub(r"[^\w\s'-]+", " ", no_acc)
         return re.sub(r"\s+", " ", cleaned).strip()
-
     @staticmethod
     def normalize_fr_phone(raw_val: str) -> str:
         """
@@ -127,7 +125,6 @@ class SharedCoreUtils:
         if os.path.exists(config_arg):
             return os.path.abspath(config_arg)
         return os.path.normpath(os.path.join(root_dir, config_arg))
-
     @classmethod
     def load_words_set(cls, file_path: str) -> Set[str]:
         """
@@ -168,6 +165,7 @@ class SharedCoreUtils:
         :return: Ensemble des noms de lieux normalisés.
         """
         return cls.load_words_set(file_path)
+
     @staticmethod
     def atomic_write_text(
         target_path: str, content: str, encoding: str = "utf-8"
@@ -197,7 +195,7 @@ class SharedCoreUtils:
                 except PermissionError:
                     if os.path.exists(target_path):
                         try:
-                            os.chmod(target_path, stat.S_IWRITE)
+                            os.chmod(target_path, stat.S_IREAD | stat.S_IWRITE)
                         except OSError:
                             pass
                     if attempt < 4:
@@ -210,7 +208,6 @@ class SharedCoreUtils:
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
             raise
-
     @staticmethod
     def format_duration(seconds: float) -> str:
         """
