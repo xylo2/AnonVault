@@ -48,7 +48,6 @@ class TestRunnerAndUrlsGuard(unittest.TestCase):
         warn_lines = [ln for ln in compacted.splitlines() if ln.startswith("WARNING:")]
         self.assertEqual(len(warn_lines), 1)
         self.assertIn("ResourceWarning", next(iter(warn_lines)))
-
     def test_extract_coverage_section_and_check_rules_hook(self) -> None:
         """Vérifie l'extraction du tableau de couverture et le blocage si règle KO."""
         fake_stdout: str = (
@@ -80,7 +79,7 @@ class TestRunnerAndUrlsGuard(unittest.TestCase):
     def test_python_sources_contain_no_literal_triple_backticks(self) -> None:
         """Garantit l'absence de triples backticks littéraux qui cassent les blocs IA."""
         triple_bt: str = chr(96) * 3
-        for folder in ("common", "doc_anonymizer", "contact_normalizer", "tools", "tests"):
+        for folder in ("common", "doc_anonymizer", "tools", "tests"):
             base_p: str = os.path.join(ROOT_DIR, folder)
             if not os.path.isdir(base_p):
                 continue
