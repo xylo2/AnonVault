@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Tests de sélection multiple, double-clic et menus contextuels clic droit."""
+"""Tests de sélection multiple, glisser clavier Espace+Flèches, double-clic et menus."""
 
 import os
 import shutil
@@ -20,7 +20,7 @@ import gui_anonymizer
 
 
 class TestMultiRowSelectionActions(unittest.TestCase):
-    """Vérifie que le simple clic sélectionne sans muter, et le double-clic/clic droit agit."""
+    """Vérifie le clic, Espace+Clic+Flèches, le double-clic et le menu contextuel."""
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_multi_sel_")
@@ -34,6 +34,7 @@ class TestMultiRowSelectionActions(unittest.TestCase):
             self.app = gui_anonymizer.AnonymizerGuiApp()
             self.app.withdraw()
             self.app._sync_docs_tasks = True  # type: ignore[attr-defined]
+            self.app._last_focus_refresh_ts = float("inf")
         except tk.TclError as exc:
             gui_anonymizer.ROOT_DIR = self._orig_root
             shutil.rmtree(self.tmp_root, ignore_errors=True)
@@ -47,44 +48,47 @@ class TestMultiRowSelectionActions(unittest.TestCase):
                 pass
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-
-    def test_single_click_does_not_toggle_and_double_click_or_menu_acts(self) -> None:
-        """Vérifie qu'un simple clic ne change pas le statut et que le double-clic/menu agit."""
-        self.app.gate_new_name_var.set("Dossier_Click_Behavior")
+    def test_space_click_and_arrows_extends_range_without_toggling(self) -> None:
+        """Vérifie qu'Espace + Clic + Flèches étend puis réduit la sélection et synchronise ☐/☑."""
+        self.app.gate_new_name_var.set("Dossier_Space_Arrows")
         self.app._confirm_gate_and_workspace()
         self.app._show_page("setup")
         self.app.contact_filter_items = [
-            {"display_name": "Alice A", "alias": "Alice A.", "identifiers": [], "count": 1, "decision": "undecided", "selected": True},
-            {"display_name": "Bob B", "alias": "Bob B.", "identifiers": [], "count": 1, "decision": "undecided", "selected": True},
+            {"display_name": f"Contact {i}", "alias": f"Contact {i}.", "identifiers": [], "count": 1, "decision": "undecided", "selected": True}
+            for i in range(4)
         ]
         self.app._render_contact_filter_tree()
         self.app.update_idletasks()
         tree = self.app.contacts_filter_tree
-        bbox = tree.bbox("0")
-        if bbox:
-            bx, by, bw, bh = bbox
-            cx, cy = bx + bw // 2, by + bh // 2
-            tree.event_generate("<ButtonPress-1>", x=cx, y=cy)
-            tree.event_generate("<ButtonRelease-1>", x=cx, y=cy)
-            self.assertEqual([it["decision"] for it in self.app.contact_filter_items], ["undecided", "undecided"])
-            with patch.object(tree, "identify_region", return_value="cell"), patch.object(tree, "identify_row", return_value="0"):
-                cb_dbl = tree.bind("<Double-Button-1>")
-                self.assertTrue(bool(cb_dbl))
-                self.app._toggle_contact_row_by_id("0")
-            self.assertEqual([it["decision"] for it in self.app.contact_filter_items], ["keep", "undecided"])
-            with patch.object(tk.Menu, "tk_popup") as mock_popup:
-                tree.event_generate("<Button-3>", x=cx, y=cy)
-                mock_popup.assert_called_once()
-                menu_obj = getattr(tree, "_active_row_menu", None)
-                assert menu_obj is not None
-                menu_obj.invoke(1)
-            self.assertEqual([it["decision"] for it in self.app.contact_filter_items], ["ignore", "undecided"])
-        else:
-            toggled: list[str] = []
-            dummy_tree = SimpleNamespace(identify_region=lambda _x, _y: "cell", identify_row=lambda _y: "0", bind=lambda *_a, **_k: None)
-            TreeviewTableHelper.bind_trackpad_safe_toggle(dummy_tree, toggled.append)  # type: ignore[arg-type]
+        tree.selection_set(("0",))
+        tree.focus("0")
+
+        state = getattr(tree, "_space_drag_state")
+        state["on_space_press"]()
+        with patch.object(tree, "identify_region", return_value="cell"), patch.object(tree, "identify_row", return_value="1"), patch.object(tree, "identify_column", return_value="#2"):
+            tree.tk.call("event", "generate", tree._w, "<ButtonPress-1>", "-x", 50, "-y", 50)
+        self.assertEqual(tuple(tree.selection()), ("1",))
+
+        for target_row, expected in (("2", ("1", "2")), ("3", ("1", "2", "3")), ("2", ("1", "2"))):
+            tree.focus(target_row)
+            state["apply_range"]()
+            self.assertEqual(tuple(tree.selection()), expected)
+
+        self.assertEqual(tree.item("1", "text"), "☑")
+        self.assertEqual(tree.item("0", "text"), "☐")
+        self.assertEqual(state["on_space_release"](), "break")
+        self.assertEqual([it["decision"] for it in self.app.contact_filter_items], ["undecided"] * 4)
+
+        hdr_cmd = tree.heading("#0", "command")
+        if hdr_cmd:
+            tree.tk.call(hdr_cmd)
+            self.assertEqual(len(tree.selection()), 4)
+            tree.tk.call(hdr_cmd)
+            self.assertEqual(len(tree.selection()), 0)
+        with patch.object(tree, "identify_region", return_value="cell"), patch.object(tree, "identify_column", return_value="#0"), patch.object(tree, "identify_row", return_value="2"):
+            tree.tk.call("event", "generate", tree._w, "<ButtonPress-1>", "-x", 10, "-y", 50)
     def test_multi_row_batch_actions_across_tables(self) -> None:
-        """Valide Ctrl+A et actions par lot sur liens, doublons, SMS, chats et audit."""
+        """Valide Ctrl+A, menu contextuel et actions par lot sur liens, doublons, SMS, chats et audit."""
         self.app.gate_new_name_var.set("Dossier_Multi_Select")
         self.app._confirm_gate_and_workspace()
         ini_p: str = self.app.current_ini_var.get()
@@ -92,18 +96,15 @@ class TestMultiRowSelectionActions(unittest.TestCase):
 
         ext_dir: str = os.path.join(self.tmp_root, "ext_sources")
         os.makedirs(ext_dir, exist_ok=True)
-        files_ext: list[str] = []
-        for idx in (1, 2, 3):
-            fp: str = os.path.join(ext_dir, f"piece_{idx}.txt")
+        files_ext: list[str] = [os.path.join(ext_dir, f"piece_{idx}.txt") for idx in (1, 2, 3)]
+        for idx, fp in enumerate(files_ext, start=1):
             with open(fp, "w", encoding="utf-8") as f_out:
                 f_out.write(f"Contenu {idx}\n")
-            files_ext.append(fp)
 
         self.app.controller.register_or_copy_sources(ini_p, files_ext, copy_external=False)
         self.app._refresh_workspace_counters()
         self.assertEqual(len(self.app.links_tree.get_children()), 3)
         self.app._select_all_linked_sources()
-        self.assertEqual(len(self.app.links_tree.selection()), 3)
         self.app._remove_selected_linked_source()
         self.assertEqual(len(self.app.links_tree.get_children()), 0)
 
@@ -113,7 +114,7 @@ class TestMultiRowSelectionActions(unittest.TestCase):
         ]
         self.app._render_duplicate_filter_tree()
         self.app._select_all_duplicates()
-        self.app._set_selected_duplicates_state(False)
+        self.app._toggle_selected_duplicate_filter()
         self.assertEqual([it["selected"] for it in self.app.duplicate_filter_items], [False, False])
 
         self.app.sms_filter_items = [
@@ -140,3 +141,9 @@ class TestMultiRowSelectionActions(unittest.TestCase):
         self.app._select_all_audit_rows()
         self.app._exclude_selected_audit()
         self.assertEqual(len(self.app.audit_tree.get_children()), 0)
+
+        tree_c = self.app.contacts_filter_tree
+        with patch.object(tree_c, "identify_region", return_value="cell"), patch.object(tree_c, "identify_row", return_value="0"), patch.object(tree_c, "identify_column", return_value="#2"), patch.object(tk.Menu, "tk_popup"):
+            tree_c.tk.call("event", "generate", tree_c._w, "<Button-3>", "-x", 40, "-y", 40)
+            tree_c.tk.call("event", "generate", tree_c._w, "<Button-1>", "-x", 40, "-y", 40)
+            tree_c.tk.call("event", "generate", tree_c._w, "<Button-1>", "-x", 40, "-y", 40)

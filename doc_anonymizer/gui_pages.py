@@ -28,16 +28,9 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
 
     def _build_page_gate(self) -> None:
         """Fonction _build_page_gate."""
-        use_ctk: bool = bool(
-            HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE
-        )
+        use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["gate"]
-        card_license = make_card(
-            page,
-            title="Engagement de vigilance humaine & Licence (GNU GPL v3)",
-            subtitle="Logiciel libre et gratuit (GNU General Public License v3.0 — sans aucune garantie).",
-            accent_color="#d97706",
-        )
+        card_license = make_card(page, title="Engagement de vigilance humaine & Licence (GNU GPL v3)", subtitle="Logiciel libre et gratuit (GNU General Public License v3.0 — sans aucune garantie).", accent_color="#d97706")
         msg_warn: str = (
             "ATTENTION — RELECTURE HUMAINE OBLIGATOIRE AVANT TOUT ENVOI :\n"
             "Cet outil automatise la préparation et le masquage des données personnelles, mais aucune "
@@ -46,104 +39,46 @@ class GuiPagesMixin(GuiPagesFiltersMixin, GuiSecondaryPagesMixin):
             "à une intelligence artificielle ou à un tiers. L'auteur décline toute responsabilité en cas "
             "de divulgation résiduelle d'informations personnelles."
         )
-        banner = tk.Frame(
-            card_license, bg="#fffbeb", highlightbackground="#f59e0b",
-            highlightthickness=1, padx=12, pady=8,
-        )
+        banner = tk.Frame(card_license, bg="#fffbeb", highlightbackground="#f59e0b", highlightthickness=1, padx=12, pady=8)
         banner.pack(fill="x", pady=(2, 0))
-        lbl_b = tk.Label(
-            banner, text=msg_warn, bg="#fffbeb", fg="#78350f",
-            font=("Segoe UI", scaled_size(9)), justify="left",
-            anchor="w", wraplength=740,
-        )
+        lbl_b = tk.Label(banner, text=msg_warn, bg="#fffbeb", fg="#78350f", font=("Segoe UI", scaled_size(9)), justify="left", anchor="w", wraplength=740)
         lbl_b.pack(anchor="w", fill="x")
         register_scalable_font(lbl_b, "Segoe UI", 9, "normal")
-        card_license.bind(
-            "<Configure>",
-            lambda e, lbl=lbl_b: (
-                lbl.configure(wraplength=max(320, e.width - 56))
-                if getattr(e, "width", 0) > 120
-                else None
-            ),
-        )
-        card_ws = make_card(
-            page,
-            title="Choix obligatoire du dossier de travail (affaire isolée)",
-            subtitle="Chaque affaire possède son propre espace isolé sous dossiers/<nom>/.",
-            accent_color=UI_COLORS["primary"],
-        )
+        card_license.bind("<Configure>", lambda e, lbl=lbl_b: lbl.configure(wraplength=max(320, e.width - 56)) if getattr(e, "width", 0) > 120 else None)
+        card_ws = make_card(page, title="Choix obligatoire du dossier de travail (affaire isolée)", subtitle="Chaque affaire possède son propre espace isolé sous dossiers/<nom>/.", accent_color=UI_COLORS["primary"])
         self.gate_action_var = tk.StringVar(value="create")
-        self.seg_gate_action = tk.Frame(
-            card_ws, bg=UI_COLORS["tab_rail"], padx=3, pady=3
-        )
-        self.btn_tab_open = tk.Button(
-            self.seg_gate_action, text="Ouvrir un dossier existant",
-            relief="flat", bd=0, padx=12, pady=5, cursor="hand2",
-            font=("Segoe UI", scaled_size(9), "bold"),
-            command=lambda: self._on_gate_segment_changed("open"),  # type: ignore[attr-defined]
-        )
+        self.seg_gate_action = tk.Frame(card_ws, bg=UI_COLORS["tab_rail"], padx=3, pady=3)
+        self.btn_tab_open = tk.Button(self.seg_gate_action, text="Ouvrir un dossier existant", relief="flat", bd=0, padx=12, pady=5, cursor="hand2", font=("Segoe UI", scaled_size(9), "bold"), command=lambda: self._on_gate_segment_changed("open"))  # type: ignore[attr-defined]
         self.btn_tab_open.pack(side="left", padx=(0, 3))
         register_scalable_font(self.btn_tab_open, "Segoe UI", 9, "bold")
-        self.btn_tab_create = tk.Button(
-            self.seg_gate_action, text="Créer un nouveau dossier",
-            relief="flat", bd=0, padx=12, pady=5, cursor="hand2",
-            font=("Segoe UI", scaled_size(9), "bold"),
-            command=lambda: self._on_gate_segment_changed("create"),  # type: ignore[attr-defined]
-        )
+        self.btn_tab_create = tk.Button(self.seg_gate_action, text="Créer un nouveau dossier", relief="flat", bd=0, padx=12, pady=5, cursor="hand2", font=("Segoe UI", scaled_size(9), "bold"), command=lambda: self._on_gate_segment_changed("create"))  # type: ignore[attr-defined]
         self.btn_tab_create.pack(side="left")
         register_scalable_font(self.btn_tab_create, "Segoe UI", 9, "bold")
-
         self.frame_gate_existing = tk.Frame(card_ws, bg=UI_COLORS["card"])
-        lbl_ex = tk.Label(
-            self.frame_gate_existing, text="Dossier existant à ouvrir :",
-            bg=UI_COLORS["card"], fg=UI_COLORS["text"],
-            font=("Segoe UI", scaled_size(9), "bold"),
-        )
+        lbl_ex = tk.Label(self.frame_gate_existing, text="Dossier existant à ouvrir :", bg=UI_COLORS["card"], fg=UI_COLORS["text"], font=("Segoe UI", scaled_size(9), "bold"))
         lbl_ex.pack(anchor="w", pady=(0, 4))
         register_scalable_font(lbl_ex, "Segoe UI", 9, "bold")
         self.gate_existing_var = tk.StringVar()
-        self.combo_gate_ws = make_modern_dropdown(
-            self.frame_gate_existing, self.gate_existing_var, [], width=340
-        )
+        self.combo_gate_ws = make_modern_dropdown(self.frame_gate_existing, self.gate_existing_var, [], width=340)
         self.combo_gate_ws.pack(anchor="w")
-
         self.frame_gate_create = tk.Frame(card_ws, bg=UI_COLORS["card"])
-        lbl_nw = tk.Label(
-            self.frame_gate_create, text="Nom du nouveau dossier (obligatoire) :",
-            bg=UI_COLORS["card"], fg=UI_COLORS["text"],
-            font=("Segoe UI", scaled_size(9), "bold"),
-        )
+        lbl_nw = tk.Label(self.frame_gate_create, text="Nom du nouveau dossier (obligatoire) :", bg=UI_COLORS["card"], fg=UI_COLORS["text"], font=("Segoe UI", scaled_size(9), "bold"))
         lbl_nw.pack(anchor="w", pady=(0, 4))
         register_scalable_font(lbl_nw, "Segoe UI", 9, "bold")
         self.gate_new_name_var = tk.StringVar()
-        self.entry_gate_new = make_modern_entry(
-            self.frame_gate_create, textvariable=self.gate_new_name_var,
-            width=360, placeholder="Ex: Prudhommes_2026 ou Famille_JAF",
-        )
+        self.entry_gate_new = make_modern_entry(self.frame_gate_create, textvariable=self.gate_new_name_var, width=360, placeholder="Ex: Prudhommes_2026 ou Famille_JAF")
         self.ent_gate_new = self.entry_gate_new
         self.entry_gate_new.pack(anchor="w")
         self.entry_gate_new.bind("<Return>", lambda _e: self._confirm_gate_and_workspace())  # type: ignore[attr-defined]
-
         actions = tk.Frame(page, bg=UI_COLORS["bg"])
         actions.pack(fill="x", pady=(6, 0))
-        make_styled_button(
-            actions, text="Je refuse et je quitte l'application",
-            command=self._quit_politely, variant="danger_soft",  # type: ignore[attr-defined]
-        ).pack(side="left")
+        make_styled_button(actions, text="Je refuse et je quitte l'application", command=self._quit_politely, variant="danger_soft").pack(side="left")  # type: ignore[attr-defined]
         if use_ctk:
-            self.btn_accept_gate = ctk.CTkButton(
-                actions, text="J'ai compris, je relirai les fichiers — Continuer ->",
-                command=self._confirm_gate_and_workspace, fg_color=UI_COLORS["success"],  # type: ignore[attr-defined]
-                hover_color=UI_COLORS["success_hover"], text_color="#ffffff",
-                corner_radius=10, height=40, font=("Segoe UI", scaled_size(11), "bold"),
-            )
+            self.btn_accept_gate = ctk.CTkButton(actions, text="J'ai compris, je relirai les fichiers — Continuer ->", command=self._confirm_gate_and_workspace, fg_color=UI_COLORS["success"], hover_color=UI_COLORS["success_hover"], text_color="#ffffff", corner_radius=10, height=40, font=("Segoe UI", scaled_size(11), "bold"))  # type: ignore[attr-defined]
             register_scalable_font(self.btn_accept_gate, "Segoe UI", 11, "bold")
             self.btn_accept_gate.pack(side="right")
         else:
-            self.btn_accept_gate = make_styled_button(
-                actions, text="J'ai compris, je relirai les fichiers — Continuer ->",
-                command=self._confirm_gate_and_workspace, variant="success",  # type: ignore[attr-defined]
-            )
+            self.btn_accept_gate = make_styled_button(actions, text="J'ai compris, je relirai les fichiers — Continuer ->", command=self._confirm_gate_and_workspace, variant="success")  # type: ignore[attr-defined]
             self.btn_accept_gate.pack(side="right")
     def _build_page_documents(self) -> None:
         """Fonction _build_page_documents."""
