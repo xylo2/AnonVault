@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module gui_duplicate_helpers.py."""
 import os
@@ -10,7 +9,7 @@ from typing import Any, Dict, List
 
 
 class DuplicateTableActionsMixin:
-    """Actions groupées par dossier, infobulle de survol et rendu des doublons."""
+    """Actions groupées par dossier, infobulle et rendu des doublons."""
 
     duplicate_filter_tree: ttk.Treeview
     duplicate_filter_items: List[Dict[str, Any]]
@@ -20,7 +19,7 @@ class DuplicateTableActionsMixin:
     controller: Any
 
     def _render_duplicate_filter_tree(self) -> None:
-        """Fonction _render_duplicate_filter_tree."""
+        """Affiche les groupes de doublons dans le tableau interactif."""
         if not hasattr(self, "duplicate_filter_tree"):
             return
         tree = self.duplicate_filter_tree
@@ -68,9 +67,8 @@ class DuplicateTableActionsMixin:
             self.dup_filter_summary_var.set(  # type: ignore[attr-defined]
                 f"{kept_cnt} fichier(s) conservé(s) (vert) • {ign_cnt} doublon(s) ignoré(s) (rouge){root_hint}"
             )
-
     def _item_matches_folder_tag(self, item: Dict[str, Any], folder_tag: str) -> bool:
-        """Fonction _item_matches_folder_tag."""
+        """Indique si un élément appartient au sous-dossier sélectionné."""
         full_p: str = str(item.get("path") or "")
         common_root: str = getattr(self, "_dup_common_root", "")
         short_p: str = self._format_abbreviated_path(full_p, common_root)  # type: ignore[attr-defined]
@@ -79,8 +77,9 @@ class DuplicateTableActionsMixin:
         return folder_tag.lower() in parent_parts
 
     def _prioritize_duplicate_folder(self) -> None:
-        """Fonction _prioritize_duplicate_folder."""
-        target_folder: str = getattr(self, "dup_priority_folder_var", tk.StringVar()).get().strip()
+        """Conserve en priorité les doublons présents dans le dossier choisi."""
+        var = getattr(self, "dup_priority_folder_var", None)
+        target_folder: str = str(var.get() if var is not None else "").strip()
         if not target_folder or target_folder == "Aucun sous-dossier":
             return
         groups: Dict[str, List[Dict[str, Any]]] = {}
@@ -95,8 +94,9 @@ class DuplicateTableActionsMixin:
         self.status_var.set(f"Priorité donnée au dossier « {target_folder} ».")
 
     def _ignore_duplicate_folder(self) -> None:
-        """Fonction _ignore_duplicate_folder."""
-        target_folder: str = getattr(self, "dup_priority_folder_var", tk.StringVar()).get().strip()
+        """Ignore les doublons du dossier choisi en gardant au moins une copie."""
+        var = getattr(self, "dup_priority_folder_var", None)
+        target_folder: str = str(var.get() if var is not None else "").strip()
         if not target_folder or target_folder == "Aucun sous-dossier":
             return
         groups: Dict[str, List[Dict[str, Any]]] = {}
@@ -112,14 +112,14 @@ class DuplicateTableActionsMixin:
         self.status_var.set(f"Doublons du dossier « {target_folder} » ignorés (1 copie conservée).")
 
     def _bind_duplicate_hover_tooltip(self) -> None:
-        """Fonction _bind_duplicate_hover_tooltip."""
+        """Affiche le chemin complet d'un doublon au survol de la souris."""
         tree = getattr(self, "duplicate_filter_tree", None)
         if tree is None:
             return
         tip_state: Dict[str, Any] = {"win": None, "iid": ""}
 
         def _hide(_ev: Any = None) -> None:
-            """Fonction _hide."""
+            """Ferme l'infobulle active."""
             win = tip_state.get("win")
             if win is not None:
                 try:
@@ -130,7 +130,7 @@ class DuplicateTableActionsMixin:
                 tip_state["iid"] = ""
 
         def _on_motion(ev: Any) -> None:
-            """Fonction _on_motion."""
+            """Ouvre l'infobulle sur la ligne survolée."""
             iid: str = tree.identify_row(ev.y)
             items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
             if not iid or not iid.isdigit() or int(iid) >= len(items_list):

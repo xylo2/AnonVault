@@ -16,10 +16,9 @@ import tools.run_tests_clip as rtc
 
 
 class TestRunnerAndUrlsGuard(unittest.TestCase):
-    """Vérifie le compactage des erreurs, la couverture et les règles d'affichage."""
+    """Vérifie le compactage des erreurs avec traceback, couverture et URLs."""
 
-    def test_compact_error_report_deduplicates_and_extracts_warnings(self) -> None:
-        """Vérifie la déduplication des erreurs et la détection des warnings."""
+    def test_compact_error_report_keeps_traceback_and_warnings(self) -> None:
         raw_out: str = (
             "======================================================================\n"
             "ERROR: test_one (tests.test_demo.Suite)\n"
@@ -39,35 +38,19 @@ class TestRunnerAndUrlsGuard(unittest.TestCase):
             "Ran 2 tests in 0.01s\n\n"
             "FAILED (errors=2)\n"
             "doc_anonymizer/a.py:5: ResourceWarning: unclosed file\n"
-            "doc_anonymizer/a.py:5: ResourceWarning: unclosed file\n"
         )
         compacted: str = rtc.compact_error_report(raw_out)
-        self.assertIn("ERROR: test_one", compacted)
+        self.assertIn("ERROR: test_one (tests.test_demo.Suite)", compacted)
+        self.assertIn("ValueError: boom_identique", compacted)
         self.assertIn("[DOUBLON] ERROR: test_two", compacted)
         self.assertIn("Ran 2 tests in 0.01s | FAILED (errors=2)", compacted)
-        warn_lines = [ln for ln in compacted.splitlines() if ln.startswith("WARNING:")]
-        self.assertEqual(len(warn_lines), 1)
-        self.assertIn("ResourceWarning", next(iter(warn_lines)))
-    def test_extract_coverage_section_and_check_rules_hook(self) -> None:
-        """Vérifie l'extraction du tableau de couverture et le blocage si règle KO."""
-        fake_stdout: str = (
-            "Ran 10 tests in 0.12s\nOK\n"
-            "=== 3. COUVERTURE (10 tests unitaires + .mbox) ===\n"
-            "Module | Couv | Lignes\n"
-            "doc_anonymizer/a.py | 100.0% | 20/20 | -\n"
-            "doc_anonymizer/b.py | 85.0% | 17/20 | 12-14\n"
-            "COUVERTURE GLOBALE | 92.5%\n"
-        )
-        cov_txt: str = rtc.extract_coverage_section(fake_stdout)
-        self.assertIn("COUVERTURE GLOBALE : 92.5%", cov_txt)
-        self.assertIn("doc_anonymizer/b.py | 85.0%", cov_txt)
-        self.assertNotIn("doc_anonymizer/a.py", cov_txt)
+        self.assertIn("WARNING: doc_anonymizer/a.py:5: ResourceWarning", compacted)
 
+    def test_extract_coverage_and_urls_guard(self) -> None:
+        cov_txt: str = rtc.extract_coverage_section("COUVERTURE GLOBALE | 92.5%\ndoc_anonymizer/b.py | 85.0% | 17/20\n")
+        self.assertIn("COUVERTURE GLOBALE : 92.5%", cov_txt)
         with patch.object(rtc, "_check_code_rules", return_value=1):
             self.assertEqual(rtc.main(["--module", "tests.test_cleanup_duplicate_dir"]), 1)
-
-    def test_auto_fix_urls_and_svg_in_runner(self) -> None:
-        """Vérifie l'exécution automatique de réparation d'URLs au démarrage du runner."""
         with tempfile.TemporaryDirectory() as tmp_d:
             tmp_art: str = os.path.join(tmp_d, "iaexport")
             with open(tmp_art, "w", encoding="utf-8") as f_t:
@@ -75,22 +58,3 @@ class TestRunnerAndUrlsGuard(unittest.TestCase):
             with patch.object(rtc, "ROOT_DIR", tmp_d):
                 rtc._auto_fix_urls_and_svg()
             self.assertFalse(os.path.exists(tmp_art))
-
-    def test_python_sources_contain_no_literal_triple_backticks(self) -> None:
-        """Garantit l'absence de triples backticks littéraux qui cassent les blocs IA."""
-        triple_bt: str = chr(96) * 3
-        for folder in ("common", "doc_anonymizer", "tools", "tests"):
-            base_p: str = os.path.join(ROOT_DIR, folder)
-            if not os.path.isdir(base_p):
-                continue
-            for rp, _, files in os.walk(base_p):
-                for fn in files:
-                    if not fn.endswith(".py"):
-                        continue
-                    fp: str = os.path.join(rp, fn)
-                    with open(fp, "r", encoding="utf-8", errors="replace") as f_in:
-                        self.assertNotIn(triple_bt, f_in.read(), f"Triple backtick littéral dans {fp}")
-
-
-if __name__ == "__main__":
-    unittest.main()

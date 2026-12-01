@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module gui_duplicate_table_mixin.py."""
 import os
@@ -10,7 +9,7 @@ from doc_anonymizer.gui_duplicate_helpers import DuplicateTableActionsMixin
 
 
 class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
-    """Tableau interactif des doublons avec chemins abrégés, actions par dossier et survol."""
+    """Tableau interactif des doublons avec chemins abrégés et actions."""
 
     controller: Any
     current_ini_var: tk.StringVar
@@ -18,7 +17,7 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
 
     @staticmethod
     def _compute_common_parent_dir(paths: List[str]) -> str:
-        """Fonction _compute_common_parent_dir."""
+        """Retourne le répertoire parent commun aux chemins fournis."""
         parents: List[str] = [os.path.dirname(p) for p in paths if p]
         if len(parents) < 2:
             return ""
@@ -32,7 +31,7 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
 
     @staticmethod
     def _format_abbreviated_path(full_path: str, common_root: str) -> str:
-        """Fonction _format_abbreviated_path."""
+        """Abrège un chemin complet relativement à la racine commune."""
         if not common_root:
             return full_path
         try:
@@ -45,7 +44,7 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
 
     @staticmethod
     def _extract_discriminator_folders(paths: List[str], common_root: str) -> List[str]:
-        """Fonction _extract_discriminator_folders."""
+        """Extrait les sous-dossiers discriminants pour le filtrage rapide."""
         folders: List[str] = []
         seen: set[str] = set()
         for fp in paths:
@@ -67,9 +66,8 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
                 seen.add(low_l)
                 folders.append(label)
         return folders
-
     def _refresh_duplicate_filter_list(self) -> None:
-        """Fonction _refresh_duplicate_filter_list."""
+        """Charge et affiche les doublons détectés dans l'espace de travail."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
@@ -80,7 +78,7 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
         self._render_duplicate_filter_tree()
 
     def _sync_duplicate_folder_dropdown(self, folders: List[str]) -> None:
-        """Fonction _sync_duplicate_folder_dropdown."""
+        """Met à jour la liste déroulante des dossiers discriminants."""
         combo = getattr(self, "combo_dup_folder", None)
         var = getattr(self, "dup_priority_folder_var", None)
         if combo is None or var is None:
@@ -91,7 +89,7 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
             var.set(next(iter(options)))
 
     def _toggle_duplicate_row_by_id(self, row_id: str) -> None:
-        """Fonction _toggle_duplicate_row_by_id."""
+        """Bascule la sélection d'une ligne de doublon identifiée par son index."""
         items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
         if row_id and row_id.isdigit():
             idx: int = int(row_id)
@@ -103,13 +101,13 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
                 )
 
     def _toggle_selected_duplicate_filter(self, _event: object = None) -> None:
-        """Fonction _toggle_selected_duplicate_filter."""
+        """Bascule la sélection de la ligne active au clavier."""
         sel = self.duplicate_filter_tree.selection()  # type: ignore[attr-defined]
         if sel:
             self._toggle_duplicate_row_by_id(next(iter(sel)))
 
     def _reset_default_duplicates_selection(self) -> None:
-        """Fonction _reset_default_duplicates_selection."""
+        """Conserve par défaut le premier fichier de chaque groupe de doublons."""
         seen_groups: set[str] = set()
         for item in getattr(self, "duplicate_filter_items", []):
             gid: str = str(item.get("group_id") or "")
@@ -121,10 +119,14 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
         self._render_duplicate_filter_tree()
 
     def _save_duplicates_and_continue(self) -> None:
-        """Fonction _save_duplicates_and_continue."""
+        """Enregistre la sélection des doublons et passe à l'étape Contacts."""
         ini_path: str = self.current_ini_var.get()
         items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
         if ini_path:
-            kept, ignored = self.controller.save_duplicate_file_selection(ini_path, items_list)
-            self.status_var.set(f"Doublons enregistrés : {kept} conservé(s), {ignored} ignoré(s).")
+            kept, ignored = self.controller.save_duplicate_file_selection(
+                ini_path, items_list
+            )
+            self.status_var.set(
+                f"Doublons enregistrés : {kept} conservé(s), {ignored} ignoré(s)."
+            )
         self._show_page("setup")  # type: ignore[attr-defined]
