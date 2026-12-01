@@ -17,7 +17,7 @@ from doc_anonymizer.pipeline_runner import DocAnonymizerPipelineRunner
 
 
 class TestContactSelectionFilter(unittest.TestCase):
-    """Vérifie le chargement multi-CSV, l'état par défaut 'À trier' (gardé) et les SMS."""
+    """Vérifie le chargement multi-CSV, la purge après retrait d'un carnet et les SMS."""
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_contact_sel_")
@@ -31,6 +31,59 @@ class TestContactSelectionFilter(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+    def test_removing_csv_purges_exclusive_contacts_and_keeps_shared_ones(self) -> None:
+        """Vérifie la purge des contacts exclusifs au CSV retiré tout en gardant les communs."""
+        ini_path: str = self.ctrl.create_workspace("Affaire_Retrait_CSV")
+        paths = self.ctrl.resolve_workspace_paths(ini_path)
+        ext_dir: str = os.path.join(self.tmp_root, "carnets_externes")
+        os.makedirs(ext_dir, exist_ok=True)
+
+        csv_1: str = os.path.join(ext_dir, "carnet_principal.csv")
+        with open(csv_1, "w", encoding="utf-8") as f_csv1:
+            f_csv1.write(
+                "First Name,Last Name,Phone 1 - Value,E-mail 1 - Value\n"
+                "Camille,Dupont,06 11 22 33 44,camille.dupont@exemple.fr\n"
+                "Marc,Lefevre,06 55 66 77 88,marc.lefevre@exemple.fr\n"
+            )
+        csv_2: str = os.path.join(ext_dir, "carnet_secondaire.csv")
+        with open(csv_2, "w", encoding="utf-8") as f_csv2:
+            f_csv2.write(
+                "First Name,Last Name,Phone 1 - Value,E-mail 1 - Value\n"
+                "Camille,Dupont,06 11 22 33 44,camille.dupont@exemple.fr\n"
+                "Sophie,Martin,06 99 88 77 66,sophie.martin@exemple.fr\n"
+            )
+
+        self.ctrl.register_or_copy_sources(ini_path, [csv_1, csv_2], copy_external=False)
+        items_step2 = self.ctrl.load_contact_filter_items(ini_path)
+        self.assertEqual(
+            {str(it["display_name"]) for it in items_step2},
+            {"Camille Dupont", "Marc Lefevre", "Sophie Martin"},
+        )
+        for it in items_step2:
+            if it["display_name"] == "Camille Dupont":
+                it["decision"] = "keep"
+                it["selected"] = True
+            elif it["display_name"] == "Sophie Martin":
+                it["decision"] = "ignore"
+                it["selected"] = False
+        self.ctrl.save_contact_filter_selection(ini_path, items_step2)
+
+        self.assertTrue(self.ctrl.remove_linked_source(ini_path, csv_2))
+        after_remove_link = self.ctrl.load_contact_filter_items(ini_path)
+        by_name = {str(it["display_name"]): it for it in after_remove_link}
+        self.assertEqual(set(by_name.keys()), {"Camille Dupont", "Marc Lefevre"})
+        self.assertEqual(by_name["Camille Dupont"]["decision"], "keep")
+        with open(paths["contacts_file"], "r", encoding="utf-8") as f_ct:
+            ct_txt: str = f_ct.read()
+        self.assertIn("Camille Dupont", ct_txt)
+        self.assertNotIn("Sophie Martin", ct_txt)
+
+        copied_csv: str = self.ctrl.import_contacts_csv(ini_path, csv_2)
+        self.assertIn("Sophie Martin", {str(it["display_name"]) for it in self.ctrl.load_contact_filter_items(ini_path)})
+        os.remove(copied_csv)
+        after_delete_local = self.ctrl.load_contact_filter_items(ini_path)
+        self.assertEqual({str(it["display_name"]) for it in after_delete_local}, {"Camille Dupont", "Marc Lefevre"})
+
     def test_newly_imported_csv_contacts_default_to_selected_without_overwriting_previous_choices(self) -> None:
         ini_path: str = self.ctrl.create_workspace("Affaire_Filtre_Multi_CSV")
         paths = self.ctrl.resolve_workspace_paths(ini_path)

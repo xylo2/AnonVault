@@ -40,6 +40,7 @@ class WorkspaceStep1Scanner:
         digest = hashlib.sha256()
         for tag, folder in (
             ("S", paths["sources_dir"]),
+            ("I_C", paths.get("input_contacts_dir", "")),
             ("C", paths.get("contacts_dir", "")),
         ):
             if not folder or not os.path.isdir(folder):
@@ -84,7 +85,6 @@ class WorkspaceStep1Scanner:
             except OSError:
                 continue
         return digest.hexdigest()
-
     @classmethod
     def scan_workspace_step1(
         cls,
@@ -92,7 +92,7 @@ class WorkspaceStep1Scanner:
         paths: Dict[str, str],
         force: bool = False,
     ) -> Tuple[int, int, List[Dict[str, Any]]]:
-        """Trie les fichiers déposés et retourne (contacts, sms, doublons) avec cache."""
+        """Trie les fichiers déposés, purge les carnets retirés et détecte les doublons."""
         cache_path: str = os.path.join(
             paths["workspace_root"], "audits", ".step1_scan_cache.json"
         )
@@ -133,26 +133,7 @@ class WorkspaceStep1Scanner:
                     except OSError:
                         continue
             chat_mgr.organize_chat_exports(move=True)
-        linked_files, _ = LinkedSourcesManager(
-            paths["workspace_root"]
-        ).expand_linked_files(set())
-        existing_in_contacts: set[str] = {
-            os.path.basename(p).lower() for p in importer.list_contact_files()
-        }
-        for full_p in linked_files:
-            try:
-                if not ContactCatalogImporter.is_contact_catalog_file(full_p):
-                    continue
-                base_low: str = os.path.basename(full_p).lower()
-                if base_low in existing_in_contacts and os.path.isfile(
-                    paths["mapping_file"]
-                ):
-                    continue
-                importer.import_contact_file(full_p, move_source=False)
-                existing_in_contacts.add(base_low)
-                moved_contacts += 1
-            except OSError:
-                continue
+        importer.sync_active_catalog_sources()
         dups = DuplicateFilesManager(paths).find_duplicate_items()
         sig_after: str = cls.compute_sources_signature(paths)
         try:

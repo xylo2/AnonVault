@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module gui_controller.py."""
 import os
@@ -76,6 +75,7 @@ class AnonymizerGuiController:
         self.workspaces_base_dir: str = self.ws_manager.workspaces_base_dir
         self.contacts_script: str = os.path.join(self.root_dir, "run_contacts.py")
         self.main_script: str = os.path.join(self.root_dir, "run_documents.py")
+
     def list_workspaces(self) -> List[Tuple[str, str]]:
         """Fonction list_workspaces."""
         return self.ws_manager.list_workspaces()
@@ -103,7 +103,6 @@ class AnonymizerGuiController:
     def _contact_importer(self, ini_path: str) -> ContactCatalogImporter:
         """Fonction _contact_importer."""
         return ContactCatalogImporter(self.resolve_workspace_paths(ini_path), ini_path)
-
     def _sms_manager(self, ini_path: str) -> SmsFilterManager:
         """Fonction _sms_manager."""
         return SmsFilterManager(self.resolve_workspace_paths(ini_path), self._contact_importer(ini_path))
@@ -151,9 +150,11 @@ class AnonymizerGuiController:
         return self._linked_manager(ini_path).expand_linked_files(set())
 
     def remove_linked_source(self, ini_path: str, target_path: str) -> bool:
-        """Fonction remove_linked_source."""
-        return self._linked_manager(ini_path).remove_link(target_path)
-
+        """Retire une référence externe et purge les contacts issus uniquement de ce lien."""
+        removed: bool = self._linked_manager(ini_path).remove_link(target_path)
+        if removed:
+            self._contact_importer(ini_path).sync_active_catalog_sources()
+        return removed
     def import_contacts_csv(self, ini_path: str, source_file: str) -> str:
         """Fonction import_contacts_csv."""
         return self._contact_importer(ini_path).import_contact_file(source_file)
@@ -218,6 +219,7 @@ class AnonymizerGuiController:
         out_dir: str = os.path.join(self.resolve_workspace_paths(ini_path)["workspace_root"], "retour_ia_nominatif")
         exported: List[str] = [DocumentDeanonymizer.export_deanonymized_file(fp, out_dir, proposals) for fp in file_paths if os.path.isfile(fp)]
         return exported, out_dir
+
     def detect_zip_files(self, ini_path: str) -> List[str]:
         """Fonction detect_zip_files."""
         return self.ws_manager.detect_zip_files(ini_path)

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Module contact_csv_importer.py."""
+"""Importation, synchronisation et filtrage des carnets (.csv / .vcf)."""
+
 import csv
 import json
 import os
@@ -8,6 +9,7 @@ import re
 import shutil
 import sys
 from typing import Any, Dict, List, Set
+from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
 
 _NAME_PARTICLES: Set[str] = {
     "de", "du", "des", "d", "le", "la", "les", "van", "von",
@@ -67,7 +69,7 @@ def build_person_initial_alias(first_name: str, last_name: str, fallback: str = 
 
 
 class ContactCatalogImporter:
-    """Gère l'importation des carnets (.csv / .vcf) et les décisions contacts."""
+    """Gère l'importation des carnets (.csv / .vcf) et la purge des fichiers retirés."""
 
     CONTACT_HEADER_HINTS: Set[str] = {
         "first name", "given name", "prénom", "prenom", "last name", "family name",
@@ -121,8 +123,18 @@ class ContactCatalogImporter:
             idx += 1
         return os.path.join(dest_dir, f"{stem}_{idx}{ext}")
 
+    @staticmethod
+    def _record_mapping_entry(mapping_data: Dict[str, Any], key: str, alias: str, real_name: str, source_tag: str) -> None:
+        """Enregistre une clé dans mapping_data en conservant la liste de ses fichiers sources."""
+        existing = mapping_data.get(key)
+        sources: List[str] = list(existing.get("sources", [])) if isinstance(existing, dict) else []
+        if source_tag and source_tag not in sources:
+            sources.append(source_tag)
+        mapping_data[key] = {"alias": alias, "real_name": real_name, "sources": sources}
+
     def parse_file_to_mapping(self, source_file: str, mapping_data: Dict[str, Any]) -> None:
         """Extrait les identités et coordonnées d'un fichier CSV ou vCard dans mapping_data."""
+        src_tag: str = os.path.normpath(os.path.abspath(source_file))
         if source_file.lower().endswith(".csv"):
             with open(source_file, "r", encoding="utf-8-sig", newline="") as f_csv:
                 sample: str = f_csv.read(4096)
@@ -136,7 +148,7 @@ class ContactCatalogImporter:
                     if not full_name:
                         continue
                     alias: str = build_person_initial_alias(fn, ln, fallback=full_name)
-                    mapping_data[full_name] = {"alias": alias, "real_name": full_name}
+                    self._record_mapping_entry(mapping_data, full_name, alias, full_name, src_tag)
                     for col, val in row.items():
                         raw_v: str = (val or "").strip()
                         if raw_v and self._is_phone_or_email_col(col):
@@ -145,16 +157,16 @@ class ContactCatalogImporter:
                                 if clean_sub:
                                     norm_v: str = normalize_phone_identifier(clean_sub) if "@" not in clean_sub else clean_sub.lower()
                                     if norm_v:
-                                        mapping_data[norm_v] = {"alias": alias, "real_name": full_name}
+                                        self._record_mapping_entry(mapping_data, norm_v, alias, full_name, src_tag)
         elif source_file.lower().endswith(".vcf"):
             ContactsConfig, VCardContactsReader = _import_vcard_classes()
             for ident, full_name in VCardContactsReader(ContactsConfig(self.ini_path)).parse_file(source_file):
                 alias = build_person_initial_alias("", "", fallback=full_name)
-                mapping_data[full_name] = {"alias": alias, "real_name": full_name}
+                self._record_mapping_entry(mapping_data, full_name, alias, full_name, src_tag)
                 clean_id: str = ident.lstrip("* ").strip()
                 norm_v = normalize_phone_identifier(clean_id) if "@" not in clean_id else clean_id.lower()
                 if norm_v:
-                    mapping_data[norm_v] = {"alias": alias, "real_name": full_name}
+                    self._record_mapping_entry(mapping_data, norm_v, alias, full_name, src_tag)
     def _compute_contact_activity_counts(self) -> Dict[str, int]:
         """Agrège les volumes d'échanges SMS et Chats depuis les caches du dossier."""
         ws_root: str = self.paths.get("workspace_root") or os.path.dirname(self.paths["contacts_dir"])
@@ -184,58 +196,32 @@ class ContactCatalogImporter:
         return counts
 
     def list_contact_files(self) -> List[str]:
-        """Retourne les fichiers carnets (.csv / .vcf) présents dans input_contacts."""
-        in_dir: str = self.paths.get("input_contacts_dir", "")
-        if not in_dir or not os.path.isdir(in_dir):
-            return []
-        return [os.path.join(in_dir, fn) for fn in sorted(os.listdir(in_dir)) if not fn.startswith(".") and fn.lower().endswith((".csv", ".vcf"))]
+        """Retourne les fichiers carnets (.csv / .vcf) actifs (internes et référencés)."""
+        found: List[str] = []
+        seen: Set[str] = set()
+        for dir_key in ("input_contacts_dir", "sources_dir"):
+            base_d: str = self.paths.get(dir_key, "")
+            if not base_d or not os.path.isdir(base_d):
+                continue
+            for root_p, dirs, files in os.walk(base_d):
+                dirs[:] = [d for d in sorted(dirs) if not d.startswith(".")]
+                for fn in sorted(files):
+                    if fn.startswith(".") or not fn.lower().endswith((".csv", ".vcf")):
+                        continue
+                    fp: str = os.path.normpath(os.path.join(root_p, fn))
+                    nk: str = os.path.normcase(fp)
+                    if nk not in seen and self.is_contact_catalog_file(fp):
+                        seen.add(nk)
+                        found.append(fp)
+        ws_root: str = self.paths.get("workspace_root") or os.path.dirname(self.paths["contacts_dir"])
+        linked_files, _ = LinkedSourcesManager(ws_root).expand_linked_files(set())
+        for fp in linked_files:
+            nk = os.path.normcase(fp)
+            if nk not in seen and fp.lower().endswith((".csv", ".vcf")) and self.is_contact_catalog_file(fp):
+                seen.add(nk)
+                found.append(fp)
+        return sorted(found)
 
-    def import_contact_file(self, source_file: str, move_source: bool = False) -> str:
-        """Importe un carnet CSV/vCard dans input_contacts et met à jour contacts.txt."""
-        os.makedirs(self.paths["input_contacts_dir"], exist_ok=True)
-        os.makedirs(self.paths["contacts_dir"], exist_ok=True)
-        dest_dir: str = self.paths["input_contacts_dir"]
-        dest_path: str = source_file if os.path.abspath(os.path.dirname(source_file)) == os.path.abspath(dest_dir) else self._unique_dest_path(dest_dir, os.path.basename(source_file))
-        if dest_path != source_file:
-            (shutil.move if move_source else shutil.copy2)(source_file, dest_path)
-        prev_decisions: Dict[str, str] = {str(it["display_name"]).lower(): str(it.get("decision") or ("keep" if it.get("selected") else "ignore")) for it in self.load_filter_items()}
-        mapping_data: Dict[str, Any] = {}
-        if os.path.isfile(self.paths["mapping_file"]):
-            try:
-                with open(self.paths["mapping_file"], "r", encoding="utf-8") as f_m:
-                    loaded = json.load(f_m)
-                if isinstance(loaded, dict):
-                    mapping_data = loaded
-            except (OSError, json.JSONDecodeError):
-                pass
-        self.parse_file_to_mapping(dest_path, mapping_data)
-        with open(self.paths["mapping_file"], "w", encoding="utf-8") as f_out:
-            json.dump(mapping_data, f_out, ensure_ascii=False, indent=2)
-        merged_contacts: Dict[str, str] = {}
-        if os.path.isfile(self.paths["contacts_file"]):
-            try:
-                with open(self.paths["contacts_file"], "r", encoding="utf-8", errors="ignore") as f_old:
-                    for raw_ln in f_old:
-                        ln: str = raw_ln.strip()
-                        if ln and not ln.startswith("#") and "=" in ln:
-                            lk, rv = [x.strip() for x in ln.split("=", 1)]
-                            if lk and rv:
-                                merged_contacts[lk] = rv
-            except OSError:
-                pass
-        for ident, info in mapping_data.items():
-            if isinstance(info, dict) and info.get("alias"):
-                merged_contacts[ident] = str(info["alias"]).strip()
-        with open(self.paths["contacts_file"], "w", encoding="utf-8") as f_ct:
-            for ident, alias_val in sorted(merged_contacts.items(), key=lambda x: next(iter(x)).lower()):
-                f_ct.write(f"{ident} = {alias_val}\n")
-        updated_items = self.load_filter_items()
-        for it in updated_items:
-            dec: str = prev_decisions.get(str(it["display_name"]).lower(), "undecided")
-            it["decision"] = dec
-            it["selected"] = dec != "ignore"
-        self.save_filter_selection(updated_items)
-        return dest_path
     def _load_decisions_map(self) -> Dict[str, str]:
         """Charge contacts_decisions.json ({cle_normalisee: 'undecided'|'keep'|'ignore'})."""
         dec_path: str = os.path.join(self.paths["contacts_dir"], "contacts_decisions.json")
@@ -249,23 +235,81 @@ class ContactCatalogImporter:
         except (OSError, json.JSONDecodeError):
             pass
         return {}
+    def sync_active_catalog_sources(self) -> bool:
+        """Reconstruit mapping.json et purge les contacts issus uniquement de carnets retirés."""
+        mapping_path, contacts_txt = self.paths["mapping_file"], self.paths["contacts_file"]
+        active_files: List[str] = self.list_contact_files()
+        active_set: Set[str] = {os.path.normcase(os.path.normpath(os.path.abspath(p))) for p in active_files}
+        old_mapping: Dict[str, Any] = {}
+        if os.path.isfile(mapping_path):
+            try:
+                with open(mapping_path, "r", encoding="utf-8") as f_m:
+                    loaded = json.load(f_m)
+                if isinstance(loaded, dict):
+                    old_mapping = loaded
+            except (OSError, json.JSONDecodeError):
+                pass
+        has_sources_meta: bool = any(isinstance(v, dict) and "sources" in v for v in old_mapping.values())
+        if not old_mapping and not active_files:
+            return False
+        if old_mapping and not has_sources_meta and not active_files:
+            return False
+        if has_sources_meta:
+            recorded_sources: Set[str] = {
+                os.path.normcase(os.path.normpath(os.path.abspath(str(s))))
+                for v in old_mapping.values() if isinstance(v, dict)
+                for s in v.get("sources", []) if str(s).strip()
+            }
+            if recorded_sources == active_set:
+                return False
+        prev_decisions: Dict[str, str] = self._load_decisions_map()
+        rebuilt: Dict[str, Any] = {}
+        for cf in active_files:
+            self.parse_file_to_mapping(cf, rebuilt)
+        os.makedirs(self.paths["contacts_dir"], exist_ok=True)
+        with open(mapping_path, "w", encoding="utf-8") as f_out:
+            json.dump(rebuilt, f_out, ensure_ascii=False, indent=2)
+        removed_keys: Set[str] = {k for k in old_mapping if k not in rebuilt}
+        kept_contacts: Dict[str, str] = {}
+        if os.path.isfile(contacts_txt):
+            try:
+                with open(contacts_txt, "r", encoding="utf-8", errors="ignore") as f_old:
+                    for raw_ln in f_old:
+                        ln: str = raw_ln.strip()
+                        if ln and not ln.startswith("#") and "=" in ln:
+                            lk, rv = [x.strip() for x in ln.split("=", 1)]
+                            if lk and rv and lk not in removed_keys:
+                                kept_contacts[lk] = rv
+            except OSError:
+                pass
+        for ident, info in rebuilt.items():
+            if isinstance(info, dict) and info.get("alias"):
+                kept_contacts[ident] = str(info["alias"]).strip()
+        with open(contacts_txt, "w", encoding="utf-8") as f_ct:
+            for ident, alias_val in sorted(kept_contacts.items(), key=lambda x: next(iter(x)).lower()):
+                f_ct.write(f"{ident} = {alias_val}\n")
+        items = self._build_items_from_disk(prev_decisions)
+        for it in items:
+            dec: str = prev_decisions.get(str(it["display_name"]).lower(), "undecided")
+            it["decision"] = dec
+            it["selected"] = dec != "ignore"
+        self.save_filter_selection(items)
+        return True
 
-    def load_filter_items(self) -> List[Dict[str, Any]]:
-        """Charge les contacts avec leur décision tri-state ('undecided', 'keep', 'ignore')."""
+    def import_contact_file(self, source_file: str, move_source: bool = False) -> str:
+        """Importe un carnet CSV/vCard dans input_contacts et resynchronise le catalogue."""
+        os.makedirs(self.paths["input_contacts_dir"], exist_ok=True)
+        os.makedirs(self.paths["contacts_dir"], exist_ok=True)
+        dest_dir: str = self.paths["input_contacts_dir"]
+        dest_path: str = source_file if os.path.abspath(os.path.dirname(source_file)) == os.path.abspath(dest_dir) else self._unique_dest_path(dest_dir, os.path.basename(source_file))
+        if dest_path != source_file:
+            (shutil.move if move_source else shutil.copy2)(source_file, dest_path)
+        self.sync_active_catalog_sources()
+        return dest_path
+    def _build_items_from_disk(self, decisions: Dict[str, str]) -> List[Dict[str, Any]]:
+        """Construit les éléments contacts tri-state à partir de mapping.json."""
         mapping_path, contacts_txt = self.paths["mapping_file"], self.paths["contacts_file"]
         wl_path: str = os.path.join(self.paths["contacts_dir"], "whitelist_contacts.json")
-        need_rebuild: bool = not os.path.isfile(mapping_path) or os.path.getsize(mapping_path) <= 4
-        if need_rebuild and os.path.isdir(self.paths["input_contacts_dir"]):
-            c_files = self.list_contact_files()
-            if c_files:
-                rebuilt: Dict[str, Any] = {}
-                for cf in c_files:
-                    self.parse_file_to_mapping(cf, rebuilt)
-                if rebuilt:
-                    os.makedirs(self.paths["contacts_dir"], exist_ok=True)
-                    with open(mapping_path, "w", encoding="utf-8") as f_m:
-                        json.dump(rebuilt, f_m, ensure_ascii=False, indent=2)
-        decisions: Dict[str, str] = self._load_decisions_map()
         wl_set: Set[str] = set()
         has_wl_file: bool = os.path.isfile(wl_path)
         if has_wl_file:
@@ -321,6 +365,11 @@ class ContactCatalogImporter:
                     dec = "keep" if in_wl else "ignore"
             items.append({**entry, "count": msg_cnt, "decision": dec, "selected": dec != "ignore"})
         return items
+
+    def load_filter_items(self) -> List[Dict[str, Any]]:
+        """Charge les contacts tri-state après purge éventuelle des carnets supprimés."""
+        self.sync_active_catalog_sources()
+        return self._build_items_from_disk(self._load_decisions_map())
 
     def sync_selected_extraction_file(self, kept_identifiers: List[str]) -> None:
         """Synchronise selected_extraction_contacts.txt avec les contacts conservés."""
