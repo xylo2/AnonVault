@@ -82,7 +82,7 @@ class TestNewGuiAndMaskerCoverage(unittest.TestCase):
             self.assertEqual(app.contact_filter_items[0]["decision"], "undecided")
             self.assertTrue(app.contact_filter_items[0]["selected"])
             mgr = TreeviewColumnLayoutManager.attach_to_tree(app.contacts_filter_tree)
-            for col in ("phones", "emails", "alias", "domain", "count"):
+            for col in ("phones", "emails", "alias", "source", "domain", "count"):
                 mgr.toggle_column_visibility(col)
             mgr.toggle_column_visibility("keep")
             self.assertEqual(mgr.get_visible_columns(), ["keep"])

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module gui_runner_mixin.py."""
 import os
@@ -46,7 +45,6 @@ class GuiRunnerMixin(GuiIngestMixin):
         """Affiche ou masque le journal détaillé d'exécution."""
         self.log_visible = not self.log_visible
         self.log_text.pack(fill="both", expand=True, pady=(0, 8)) if self.log_visible else self.log_text.pack_forget()  # type: ignore[attr-defined]
-
     def _append_log(self, line: str) -> None:
         """Ajoute une ligne au journal et met à jour la barre de progression et globale."""
         self.log_text.configure(state="normal")  # type: ignore[attr-defined]
@@ -68,6 +66,16 @@ class GuiRunnerMixin(GuiIngestMixin):
             if "anonymis" in stripped.lower():
                 self._set_background_task("pipeline_run", f"Anonymisation : {stripped[:65]}")  # type: ignore[attr-defined]
 
+    def _open_discovered_contacts_review(self) -> None:
+        """Ouvre l'étape 2 filtrée sur les contacts découverts et propose la ré-anonymisation."""
+        self._reviewing_discovered_contacts = True
+        self._show_page("setup")  # type: ignore[attr-defined]
+        if hasattr(self, "contact_filter_view_var"):
+            self.contact_filter_view_var.set("Découverts")  # type: ignore[attr-defined]
+            if hasattr(self, "tabs_contact_view") and hasattr(self.tabs_contact_view, "_refresh"):  # type: ignore[attr-defined]
+                self.tabs_contact_view._refresh()  # type: ignore[attr-defined]
+            self._on_contact_view_changed()  # type: ignore[attr-defined]
+
     def _refresh_dashboard_cards(self) -> None:
         """Met à jour les indicateurs et libellés de l'écran de traitement."""
         ini_path: str = self.current_ini_var.get()
@@ -83,6 +91,13 @@ class GuiRunnerMixin(GuiIngestMixin):
             self.lbl_dash_zip.pack(anchor="w", fill="x", pady=(0, 6))  # type: ignore[attr-defined]
         else:
             self.lbl_dash_zip.pack_forget()  # type: ignore[attr-defined]
+        disc_count: int = self.controller.count_discovered_contacts(ini_path) if hasattr(self.controller, "count_discovered_contacts") else 0
+        if hasattr(self, "btn_review_discovered"):
+            if disc_count > 0 and self.workflow_mode != "lawyer":
+                self.btn_review_discovered.configure(text=f"Revoir les {disc_count} contacts découverts ->")  # type: ignore[attr-defined]
+                self.btn_review_discovered.pack(anchor="w", pady=(0, 6))  # type: ignore[attr-defined]
+            else:
+                self.btn_review_discovered.pack_forget()  # type: ignore[attr-defined]
         if self.workflow_mode == "lawyer":
             self.btn_main_run.configure(text="Lancer l'extraction et le classement nominatif")  # type: ignore[attr-defined]
             self.btn_fast_reanon.pack_forget()  # type: ignore[attr-defined]
@@ -91,7 +106,6 @@ class GuiRunnerMixin(GuiIngestMixin):
             self.btn_main_run.configure(text="Lancer l'extraction et l'anonymisation")  # type: ignore[attr-defined]
             self.btn_fast_reanon.pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
             self.btn_after_run_next.configure(text="Étape suivante : Vérifier les noms ->")  # type: ignore[attr-defined]
-
     def _start_primary_workflow_job(self) -> None:
         """Lance le traitement principal selon le mode choisi."""
         self._start_job("extract_only" if self.workflow_mode == "lawyer" else "full_with_contacts", go_export_after=(self.workflow_mode == "lawyer"))
@@ -99,6 +113,7 @@ class GuiRunnerMixin(GuiIngestMixin):
     def _go_to_step_after_run(self) -> None:
         """Navigue vers l'étape suivant l'exécution."""
         self._show_page("export" if self.workflow_mode == "lawyer" else "audit")  # type: ignore[attr-defined]
+
     def _refresh_workspace_counters(self) -> None:
         """Actualise le tableau des sources référencées et les compteurs de pièces."""
         ini_path: str = self.current_ini_var.get()
@@ -210,6 +225,10 @@ class GuiRunnerMixin(GuiIngestMixin):
         if return_code == 0:
             self.status_var.set("Traitement terminé avec succès.")
             if go_export_after or mode == "extract_only": self._show_page("export")  # type: ignore[attr-defined]
-            elif mode in {"full", "full_with_contacts", "anonymize_only", "reset_anonymize_only"}: self._show_page("audit" if self.controller.load_audit_candidates(self.current_ini_var.get()) else "export")  # type: ignore[attr-defined]
+            elif mode in {"full", "full_with_contacts", "anonymize_only", "reset_anonymize_only"}:
+                disc_cnt: int = self.controller.count_discovered_contacts(self.current_ini_var.get()) if hasattr(self.controller, "count_discovered_contacts") else 0
+                if disc_cnt > 0 and mode in {"full", "full_with_contacts"}:
+                    self.status_var.set(f"Traitement terminé • {disc_cnt} contact(s) découvert(s) à vérifier.")
+                self._show_page("audit" if self.controller.load_audit_candidates(self.current_ini_var.get()) else "export")  # type: ignore[attr-defined]
         else:
             self.status_var.set(f"Le traitement s'est arrêté (code {return_code}).")

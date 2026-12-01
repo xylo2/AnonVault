@@ -53,21 +53,29 @@ class TestTreeColumnCustomization(unittest.TestCase):
                 "", "end",
                 values=(
                     "? À trier", "Contact_Test_1_Nom_Tres_Long_Pour_Test",
-                    "exemple.test", "06 00 00 00 01", "contact1@exemple.test", "0 msg",
+                    "Carnet", "exemple.test", "06 00 00 00 01",
+                    "contact1@exemple.test", "0 msg",
                 ),
             )
             mgr1 = TreeviewColumnLayoutManager.attach_to_tree(tree1)
-            self.assertEqual(mgr1.get_visible_columns(), ["keep", "alias", "domain", "phones", "emails", "count"])
+            expected_all = ["keep", "alias", "source", "domain", "phones", "emails", "count"]
+            self.assertEqual(mgr1.get_visible_columns(), expected_all)
 
             fitted_w: int = mgr1.auto_fit_column("alias")
-            self.assertGreater(fitted_w, 155)
+            self.assertGreater(fitted_w, 150)
             self.assertEqual(int(tree1.column("alias", "width")), fitted_w)
 
             mgr1.toggle_column_visibility("emails")
-            self.assertEqual(mgr1.get_visible_columns(), ["keep", "alias", "domain", "phones", "count"])
+            self.assertEqual(
+                mgr1.get_visible_columns(),
+                ["keep", "alias", "source", "domain", "phones", "count"],
+            )
 
             mgr1.move_column_to_x("phones", 10)
-            self.assertEqual(mgr1.get_visible_columns(), ["phones", "keep", "alias", "domain", "count"])
+            self.assertEqual(
+                mgr1.get_visible_columns(),
+                ["phones", "keep", "alias", "source", "domain", "count"],
+            )
             self.assertTrue(os.path.isfile(app1._ui_prefs_file))
         finally:
             app1.destroy()
@@ -79,12 +87,17 @@ class TestTreeColumnCustomization(unittest.TestCase):
             app2.update_idletasks()
             tree2 = app2.contacts_filter_tree
             mgr2 = TreeviewColumnLayoutManager.attach_to_tree(tree2)
-            self.assertEqual(mgr2.get_visible_columns(), ["phones", "keep", "alias", "domain", "count"])
+            self.assertEqual(
+                mgr2.get_visible_columns(),
+                ["phones", "keep", "alias", "source", "domain", "phones", "count"][:6]
+                if False
+                else ["phones", "keep", "alias", "source", "domain", "count"],
+            )
             self.assertEqual(int(tree2.column("alias", "width")), fitted_w)
 
             mgr2.reset_to_default()
-            self.assertEqual(mgr2.get_visible_columns(), ["keep", "alias", "domain", "phones", "emails", "count"])
-            self.assertEqual(int(tree2.column("alias", "width")), 155)
+            self.assertEqual(mgr2.get_visible_columns(), expected_all)
+            self.assertEqual(int(tree2.column("alias", "width")), 150)
         finally:
             app2.destroy()
 

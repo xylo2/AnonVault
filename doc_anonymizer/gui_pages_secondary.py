@@ -79,7 +79,7 @@ class GuiSecondaryPagesMixin(
         btn_row.pack(fill="x", pady=(0, 8))
         self.btn_main_run = make_styled_button(btn_row, text="Lancer l'extraction et l'anonymisation", command=self._start_primary_workflow_job, variant="primary")  # type: ignore[attr-defined]
         self.btn_main_run.pack(side="left", padx=(0, 8))
-        self.btn_fast_reanon = make_styled_button(btn_row, text="Ré-anonymiser uniquement", command=lambda: self._start_job("anonymize_only"), variant="secondary")  # type: ignore[attr-defined]
+        self.btn_fast_reanon = make_styled_button(btn_row, text="Ré-anonymiser uniquement", command=lambda: self._start_job("reset_anonymize_only"), variant="secondary")  # type: ignore[attr-defined]
         self.btn_fast_reanon.pack(side="left", padx=(0, 8))
         self.btn_stop = make_styled_button(btn_row, text="Arrêter", command=self._stop_current_job, variant="secondary")  # type: ignore[attr-defined]
         self.btn_stop.pack(side="left")
@@ -90,6 +90,12 @@ class GuiSecondaryPagesMixin(
         self.progress.pack(fill="x", pady=(0, 10))
         self.dash_zip_var = tk.StringVar(value="")
         self.lbl_dash_zip = tk.Label(card, textvariable=self.dash_zip_var, bg=UI_COLORS["warning_bg"], fg=UI_COLORS["warning_fg"], font=("Segoe UI", 9, "bold"), padx=12, pady=8, justify="left", wraplength=780)
+        self.btn_review_discovered = make_styled_button(
+            card,
+            text="Revoir les 0 contacts découverts ->",
+            command=self._open_discovered_contacts_review,  # type: ignore[attr-defined]
+            variant="secondary",
+        )
         tiles_grid = tk.Frame(parent, bg=UI_COLORS["bg"])
         tiles_grid.pack(fill="x", pady=(0, 10))
         for i in range(5):
@@ -106,7 +112,6 @@ class GuiSecondaryPagesMixin(
         make_styled_button(nav_row, text="<- Retour (Choisir l'objectif)", command=lambda: self._show_page("mode"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]
         self.btn_after_run_next = make_styled_button(nav_row, text="Étape suivante ->", command=self._go_to_step_after_run, variant="primary")  # type: ignore[attr-defined]
         self.btn_after_run_next.pack(side="right")
-
     def _build_page_audit(self) -> None:
         """Construit l'écran de contrôle qualité humain des noms résiduels."""
         parent = self.pages["audit"]

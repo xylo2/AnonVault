@@ -2,18 +2,21 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module gui_controller.py."""
+import json
 import os
 import sys
 from typing import Any, Dict, List, Set, Tuple
 
 from doc_anonymizer.audit_review_service import AuditReviewService
 from doc_anonymizer.chat_filter_manager import ChatFilterManager
+from doc_anonymizer.contact_catalog_parser import build_person_initial_alias
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
 from doc_anonymizer.contact_grouping_service import ContactGroupingService
 from doc_anonymizer.deanonymizer import DocumentDeanonymizer
 from doc_anonymizer.duplicate_files_manager import DuplicateFilesManager
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
 from doc_anonymizer.sms_filter_manager import SmsFilterManager
+from doc_anonymizer.text_utils import DocumentTextUtils
 from doc_anonymizer.workspace_manager import WorkspaceManager
 
 
@@ -115,6 +118,7 @@ class AnonymizerGuiController:
     def _duplicates_manager(self, ini_path: str) -> DuplicateFilesManager:
         """Fonction _duplicates_manager."""
         return DuplicateFilesManager(self.resolve_workspace_paths(ini_path))
+
     def load_duplicate_file_items(self, ini_path: str) -> List[Dict[str, Any]]:
         """Fonction load_duplicate_file_items."""
         return self._duplicates_manager(ini_path).find_duplicate_items()
@@ -131,7 +135,6 @@ class AnonymizerGuiController:
         """Fonction inspect_storage_location."""
         ws_root: str = self.resolve_workspace_paths(ini_path)["workspace_root"]
         return LinkedSourcesManager.classify_storage_location(target_path, ws_root)
-
     def register_or_copy_sources(self, ini_path: str, paths_list: List[str], copy_external: bool = False) -> Tuple[int, int]:
         """Fonction register_or_copy_sources."""
         paths = self.resolve_workspace_paths(ini_path)
@@ -168,10 +171,67 @@ class AnonymizerGuiController:
         """Fonction load_contact_filter_items."""
         return self._contact_importer(ini_path).load_filter_items()
 
+    def count_discovered_contacts(self, ini_path: str) -> int:
+        """Retourne le nombre de contacts découverts (e-mails, chats, audit) du dossier."""
+        return sum(1 for it in self.load_contact_filter_items(ini_path) if it.get("is_discovered"))
+
     def save_contact_filter_selection(self, ini_path: str, items: List[Dict[str, Any]]) -> int:
         """Fonction save_contact_filter_selection."""
         return self._contact_importer(ini_path).save_filter_selection(items)
 
+    def rename_contact_item(self, ini_path: str, item: Dict[str, Any], new_name: str) -> str:
+        """Renomme un contact et met à jour son alias dans les règles et décisions."""
+        clean_new: str = new_name.strip()
+        old_name: str = str(item.get("display_name") or "").strip()
+        if not clean_new or clean_new == old_name:
+            return old_name
+        paths = self.resolve_workspace_paths(ini_path)
+        c_dir: str = paths["contacts_dir"]
+        new_alias: str = build_person_initial_alias("", "", fallback=clean_new)
+        idents: List[str] = [str(x).strip() for x in item.get("identifiers", []) if str(x).strip()]
+        rule_files: List[str] = [
+            paths["contacts_file"],
+            paths.get("discovered_contacts_file") or os.path.join(c_dir, "discovered_email_contacts.txt"),
+            paths.get("discovered_chats_file") or os.path.join(c_dir, "discovered_chat_contacts.txt"),
+            paths["manual_contacts_file"],
+        ]
+        for rpath in rule_files:
+            if not rpath or not os.path.isfile(rpath):
+                continue
+            try:
+                with open(rpath, "r", encoding="utf-8", errors="ignore") as f_in:
+                    raw_lines: List[str] = f_in.readlines()
+                out_lines: List[str] = []
+                changed: bool = False
+                for raw_ln in raw_lines:
+                    ln: str = raw_ln.strip()
+                    if not ln or ln.startswith("#") or "=" not in ln:
+                        out_lines.append(raw_ln)
+                        continue
+                    lk, rv = [x.strip() for x in ln.split("=", 1)]
+                    if lk.lower() == old_name.lower():
+                        out_lines.append(f"{clean_new} = {new_alias}\n")
+                        changed = True
+                    elif lk in idents or rv == str(item.get("alias") or "").strip():
+                        out_lines.append(f"{lk} = {new_alias}\n")
+                        changed = True
+                    else:
+                        out_lines.append(raw_ln)
+                if changed:
+                    DocumentTextUtils.atomic_write_text(rpath, "".join(out_lines))
+            except OSError:
+                pass
+        dec_path: str = os.path.join(c_dir, "contacts_decisions.json")
+        if os.path.isfile(dec_path):
+            try:
+                with open(dec_path, "r", encoding="utf-8") as f_d:
+                    decs = json.load(f_d)
+                if isinstance(decs, dict) and old_name.lower() in decs:
+                    decs[clean_new.lower()] = decs.pop(old_name.lower())
+                    DocumentTextUtils.atomic_write_text(dec_path, json.dumps(decs, ensure_ascii=False, indent=2))
+            except (OSError, json.JSONDecodeError):
+                pass
+        return clean_new
     def export_clean_contacts_roster(
         self, ini_path: str, items: List[Dict[str, Any]], output_path: str, format_label: str, scope: str = "both"
     ) -> int:
@@ -193,6 +253,7 @@ class AnonymizerGuiController:
         """Défusionne un contact multi-coordonnées en fiches distinctes."""
         svc = ContactGroupingService(self.resolve_workspace_paths(ini_path))
         return svc.split_contact_item(item, all_items)
+
     def list_sms_export_files(self, ini_path: str) -> List[str]:
         """Fonction list_sms_export_files."""
         return self._sms_manager(ini_path).list_export_files()
