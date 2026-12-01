@@ -27,7 +27,12 @@ class ContactRulesLoader:
         """Initialise l'adaptateur avec la configuration du pipeline."""
         self.config: PipelineConfig = config
         self.manual_only: bool = manual_only
-        self.lib_config = _LibAnonymizerConfig(first_names_file="", locations_file="", surname_collisions_file="", excluded_words_file="")
+        self.lib_config = _LibAnonymizerConfig(
+            first_names_file=config.first_names_file,
+            locations_file=config.locations_file,
+            surname_collisions_file=config.surname_collisions_file,
+            excluded_words_file=config.excluded_words_file,
+        )
         self.lib_rules = _LibRulesLoader(self.lib_config, manual_only=manual_only)
         self.last_name_to_aliases: Dict[str, Set[str]] = {}
         self.last_name_display: Dict[str, str] = {}
@@ -35,13 +40,14 @@ class ContactRulesLoader:
 
     def _sync_config(self) -> None:
         """Synchronise les listes et options actives de PipelineConfig."""
+        for attr in ("first_names_file", "locations_file", "surname_collisions_file", "excluded_words_file"):
+            setattr(self.lib_config, attr, getattr(self.config, attr))
         for attr in ("known_first_names", "masked_locations", "surname_collisions", "excluded_words"):
             setattr(self.lib_config, attr, set(getattr(self.config, attr)))
         for attr in ("mask_ssn", "mask_addresses", "mask_urls", "mask_financial_and_admin_ids"):
             setattr(self.lib_config, attr, getattr(self.config, attr))
         self.lib_config.numbered_placeholders = getattr(self.config, "numbered_placeholders", False)
         self.lib_config.masked_birth_dates = list(self.config.masked_birth_dates)
-
     def is_first_name(self, token: str) -> bool:
         """Vérifie si un jeton est un prénom connu ou appris."""
         norm: str = DocumentTextUtils.normalize_word(token)
@@ -78,6 +84,7 @@ class ContactRulesLoader:
         self.lib_config.discovered_contacts_file = "" if self.manual_only else self.config.discovered_contacts_file
         self.lib_config.discovered_chats_file = "" if self.manual_only else self.config.discovered_chats_file
         self.lib_rules.load_all()
+        self.lib_config.known_first_names.update(self.config.known_first_names)
         self.last_name_to_aliases.clear()
         self.last_name_display.clear()
         self.alias_words = {"contact", "mail", "tel", "sms", "chat", "pseudo", "email"}

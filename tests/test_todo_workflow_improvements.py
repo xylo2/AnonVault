@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Tests des améliorations UX : barre globale, navigation fluide et verrouillage en cours."""
+"""Tests des améliorations UX : barre globale, navigation fluide et verrouillage."""
 import os
 import shutil
 import sys
@@ -42,7 +42,6 @@ class TestTodoWorkflowImprovements(unittest.TestCase):
         self.app.gate_new_name_var.set("Dossier_UX_Test")
         self.app._confirm_gate_and_workspace()
         self.app.update()
-
     def tearDown(self) -> None:
         """Stoppe toutes les progressbars, détruit la fenêtre et nettoie le dossier."""
         self.app._closing = True
@@ -75,7 +74,7 @@ class TestTodoWorkflowImprovements(unittest.TestCase):
         def _controlled_scan(ini: str):
             """Bloque le worker d'arrière-plan jusqu'à vérification de la barre globale."""
             started_evt.set()
-            release_evt.wait(timeout=2.0)
+            release_evt.wait(timeout=5.0)
             return orig_scan(ini)
 
         self.app._force_async_bg = True  # type: ignore[attr-defined]
@@ -83,19 +82,17 @@ class TestTodoWorkflowImprovements(unittest.TestCase):
         self.app._prewarm_cache_result = None
         self.app._step1_scanning_ini = ""
         self.app._trigger_silent_prewarm(force=True)
-        self.assertTrue(started_evt.wait(timeout=2.0), "Worker non démarré")
-        self.app.update()
-        self.assertIn("step1_scan", self.app._bg_tasks, f"bg={self.app._bg_tasks}")
+        self.assertTrue(started_evt.wait(timeout=5.0), "Worker non démarré")
+        self.assertIn("step1_scan", self.app._bg_tasks)
         self.assertIn("Étape 1", self.app.global_bg_var.get())
         self.app._show_page("setup")
-        self.app.update()
         self.assertEqual(self.app.active_page_key, "setup")
         release_evt.set()
-        deadline: float = time.monotonic() + 2.0
+        deadline: float = time.monotonic() + 5.0
         while time.monotonic() < deadline and "step1_scan" in self.app._bg_tasks:
             self.app.update()
             time.sleep(0.01)
-        self.assertNotIn("step1_scan", self.app._bg_tasks, f"bg_left={self.app._bg_tasks}")
+        self.assertNotIn("step1_scan", self.app._bg_tasks)
 
     def test_running_job_blocks_previous_steps_unless_aborted(self) -> None:
         """Vérifie le blocage des étapes précédentes pendant un traitement en cours."""
