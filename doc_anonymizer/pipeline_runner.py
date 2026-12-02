@@ -20,6 +20,7 @@ from doc_anonymizer.discovered_contacts_builder import (
 )
 from doc_anonymizer.extraction_runner import DocumentExtractionRunner
 from doc_anonymizer.filtered_exports_builder import FilteredExportsBuilder
+from doc_anonymizer.pdf_visual_redactor import PdfVisualRedactor
 from doc_anonymizer.power_manager import SystemSleepInhibitor
 from doc_anonymizer.source_mapping_manager import SourceMappingManager
 from doc_anonymizer.text_utils import DocumentTextUtils
@@ -62,6 +63,20 @@ class DocAnonymizerPipelineRunner:
             self.config.resume_state_file,
             json.dumps(payload, ensure_ascii=False, indent=2),
         )
+
+    def _run_optional_pdf_redaction(self) -> None:
+        """Exécute le caviardage PDF visuel irréversible si l'option est activée."""
+        if not getattr(self.config, "visual_pdf_redaction", False):
+            return
+        nb_pdfs, nb_zones, out_dir = PdfVisualRedactor(
+            self.config
+        ).redact_all_pdfs()
+        if nb_pdfs > 0:
+            print(
+                f"[CAVIARDAGE PDF] {nb_pdfs} PDF caviardé(s) "
+                f"({nb_zones} zone(s) masquée(s)) dans '{out_dir}'.",
+                flush=True,
+            )
 
     def _anonymize_pending_transcriptions(
         self, anonymizer: DocumentAnonymizationRunner
@@ -284,6 +299,7 @@ class DocAnonymizerPipelineRunner:
                 else:
                     anonymizer.finalize(wall_start)
                 self._run_second_pass_with_discovered_emails()
+                self._run_optional_pdf_redaction()
             except KeyboardInterrupt:
                 self.stop_event.set()
                 print("\n[INTERROMPU] Ctrl+C détecté : sauvegarde des lots déjà anonymisés...", flush=True)
@@ -379,6 +395,7 @@ class DocAnonymizerPipelineRunner:
                 self._run_second_pass_with_discovered_emails(
                     skipped_zips=extractor.skipped_zip_files
                 )
+                self._run_optional_pdf_redaction()
 
             except KeyboardInterrupt:
                 self.stop_event.set()

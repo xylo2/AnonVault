@@ -50,6 +50,22 @@ class GuiAuditExportMixin:
             self.clipboard_append(txt)  # type: ignore[attr-defined]
             self.status_var.set("Requête IA copiée dans le presse-papiers !")
             messagebox.showinfo("Copié", "La requête IA a été copiée.")
+
+    def _redact_workspace_pdfs_ui(self) -> None:
+        """Exécute le caviardage visuel irréversible des PDF du dossier actif."""
+        ini_path: str = self.current_ini_var.get()
+        if not ini_path:
+            return
+        nb_pdfs, nb_zones, out_dir = self.controller.redact_workspace_pdfs(ini_path)
+        if nb_pdfs == 0:
+            messagebox.showinfo("Aucun PDF", "Aucun fichier PDF trouvé dans ce dossier.")
+            return
+        self.status_var.set(f"{nb_pdfs} PDF caviardé(s) ({nb_zones} zone(s) masquée(s)).")
+        messagebox.showinfo(
+            "Caviardage PDF terminé",
+            f"{nb_pdfs} PDF caviardé(s) ({nb_zones} zone(s) masquée(s)) :\n{out_dir}",
+        )
+        self._open_path_in_os(out_dir)  # type: ignore[attr-defined]
     def _load_audit_counts_map(self, ini_path: str) -> Dict[str, int]:
         """Charge les compteurs d'occurrences depuis .anonymization_state.json."""
         paths = self.controller.resolve_workspace_paths(ini_path)
@@ -270,7 +286,6 @@ class GuiAuditExportMixin:
         )
         self._render_deanon_tree()
         self.status_var.set(f"Analyse terminée : {len(proposals)} terme(s) détecté(s).")
-
     def _render_deanon_tree(self) -> None:
         """Affiche les propositions de désanonymisation dans le tableau."""
         if not hasattr(self, "deanon_tree"):

@@ -9,12 +9,14 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from doc_anonymizer.audit_review_service import AuditReviewService
 from doc_anonymizer.chat_filter_manager import ChatFilterManager
+from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_catalog_parser import build_person_initial_alias
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
 from doc_anonymizer.contact_grouping_service import ContactGroupingService
 from doc_anonymizer.deanonymizer import DocumentDeanonymizer
 from doc_anonymizer.duplicate_files_manager import DuplicateFilesManager
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
+from doc_anonymizer.pdf_visual_redactor import PdfVisualRedactor
 from doc_anonymizer.sms_filter_manager import SmsFilterManager
 from doc_anonymizer.text_utils import DocumentTextUtils
 from doc_anonymizer.workspace_manager import WorkspaceManager
@@ -298,7 +300,6 @@ class AnonymizerGuiController:
         """Fonction archive_ai_input_files."""
         archive_dir: str = os.path.join(self.resolve_workspace_paths(ini_path)["workspace_root"], "retour_ia_brut")
         return [DocumentDeanonymizer.archive_input_file(fp, archive_dir) for fp in file_paths if os.path.isfile(fp)]
-
     def analyze_ai_files_for_deanonymization(self, ini_path: str, file_paths: List[str]) -> Tuple[List[Dict[str, Any]], str, List[str]]:
         """Fonction analyze_ai_files_for_deanonymization."""
         deanonymizer = DocumentDeanonymizer(self.resolve_workspace_paths(ini_path))
@@ -347,6 +348,11 @@ class AnonymizerGuiController:
         return exporter.export_ai_complete_dossier(
             nominative_report_text=nominative_report_text, create_zip=create_zip
         )
+
+    def redact_workspace_pdfs(self, ini_path: str) -> Tuple[int, int, str]:
+        """Caviarde visuellement tous les PDF du dossier actif."""
+        cfg = PipelineConfig(ini_path)
+        return PdfVisualRedactor(cfg).redact_all_pdfs()
 
     def detect_zip_files(self, ini_path: str) -> List[str]:
         """Fonction detect_zip_files."""

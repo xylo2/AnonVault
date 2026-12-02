@@ -146,7 +146,9 @@ class PipelineConfig:
         self.numbered_placeholders: bool = self._parser.getboolean(
             "anonymization", "numbered_placeholders", fallback=False
         )
-
+        self.visual_pdf_redaction: bool = self._parser.getboolean(
+            "anonymization", "visual_pdf_redaction", fallback=False
+        )
         raw_birth_dates: str = self._parser.get(
             "anonymization", "masked_birth_dates", fallback=""
         )

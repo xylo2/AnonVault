@@ -32,6 +32,7 @@ class GuiExportPageMixin:
         row_ia = tk.Frame(card_ia, bg=UI_COLORS["card"])
         row_ia.pack(fill="x", pady=(0, 10))
         make_styled_button(row_ia, text="Ouvrir mes fichiers anonymisés", command=lambda: self._open_workspace_folder("results_dir"), variant="success").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
+        make_styled_button(row_ia, text="Caviarder mes PDF...", command=self._redact_workspace_pdfs_ui, variant="secondary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
         make_styled_button(row_ia, text="Passer au Mode Avocat (Nominatif) ->", command=lambda: self._set_workflow_mode("lawyer", navigate=True), variant="secondary").pack(side="right")  # type: ignore[attr-defined]
 
         prompt_bar = tk.Frame(card_ia, bg=UI_COLORS["card"])
