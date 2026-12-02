@@ -57,7 +57,6 @@ class GuiSmsTableMixin:
             self.sms_files_summary_var.set("Analyse des exports SMS en cours...")  # type: ignore[attr-defined]
         if hasattr(self, "_set_background_task"):
             self._set_background_task("sms_load", "Analyse des exports SMS...")  # type: ignore[attr-defined]
-
         def _bg() -> None:
             """Inspecte les exports SMS hors du thread principal."""
             try:
@@ -99,6 +98,7 @@ class GuiSmsTableMixin:
         )
         m = re.search(r"(\d+)", raw)
         return int(m.group(1)) if m else 0
+
     def _on_sms_view_changed(self) -> None:
         """Réinitialise la pagination, le scroll et rafraîchit la vue SMS."""
         self.sms_page_index = 0
@@ -115,7 +115,6 @@ class GuiSmsTableMixin:
             self.sms_filter_search_var.set(self.ent_sms_search.get())  # type: ignore[attr-defined]
         self.sms_page_index = 0
         self._render_sms_filter_tree(reset_scroll=True)
-
     def _sort_sms_by_column(self, col_id: str) -> None:
         """Trie les numéros SMS selon la colonne cliquée."""
         cur_col: str = getattr(self, "sms_sort_col", "count")
@@ -148,6 +147,7 @@ class GuiSmsTableMixin:
         if "is_short" in item:
             return bool(item["is_short"])
         return SmsFilterManager.is_short_number(str(item.get("phone") or ""))
+
     def _render_sms_filter_tree(self, reset_scroll: bool = False) -> None:
         """Affiche la page courante des numéros SMS dans le Treeview."""
         if not hasattr(self, "sms_filter_tree"):
@@ -189,6 +189,7 @@ class GuiSmsTableMixin:
             self.sms_filter_summary_var.set(f"{kept_total} conservé(s) (vert) • {ignored_total} supprimé(s) (rouge) • {short_total} numéro(s) court(s) — Total : {len(items_list)}.")  # type: ignore[attr-defined]
         if hasattr(self, "tabs_sms_view"):
             self.tabs_sms_view.set_option_labels({"Tous": f"Tous ({len(items_list)})", "Gardés": f"Gardés ({kept_total})", "Mis de côté": f"Mis de côté ({ignored_total})", "Numéros courts": f"Numéros courts ({short_total})"})  # type: ignore[attr-defined]
+
     def _set_sms_row_decision(self, idx: int, selected: bool) -> None:
         """Applique la décision garder/exclure à un numéro SMS et sauvegarde."""
         items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
@@ -197,6 +198,50 @@ class GuiSmsTableMixin:
             self._render_sms_filter_tree()
             self._persist_sms_filter_now()
 
+    def _open_sms_assign_contact_dialog(self) -> None:
+        """Ouvre la modale d'association ou de création de contact pour un SMS."""
+        from doc_anonymizer.gui_sms_link_dialog import SmsContactAssignDialog
+
+        tree = getattr(self, "sms_filter_tree", None)
+        sel = tree.selection() if tree is not None else ()
+        if not sel:
+            messagebox.showinfo("Sélection requise", "Sélectionnez un correspondant SMS dans le tableau.")
+            return
+        iid: str = str(next(iter(sel)))
+        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
+        if not iid.isdigit() or not (0 <= int(iid) < len(items_list)):
+            return
+        idx: int = int(iid)
+        phone: str = str(items_list[idx].get("phone") or "")
+        ini_path: str = self.current_ini_var.get()
+        contacts: List[Dict[str, Any]] = (
+            getattr(self, "contact_filter_items", None)
+            or (self.controller.load_contact_filter_items(ini_path) if ini_path else [])
+        )
+
+        def _apply_linked(assigned_name: str) -> None:
+            """Met à jour immédiatement la ligne SMS et le carnet après liaison."""
+            if not assigned_name:
+                return
+            items_list[idx]["display_name"] = assigned_name
+            items_list[idx]["selected"] = True
+            self._render_sms_filter_tree()
+            self._persist_sms_filter_now()
+            if ini_path:
+                self.contact_filter_items = self.controller.load_contact_filter_items(ini_path)
+            self.status_var.set(f"Numéro {phone} associé à « {assigned_name} ».")
+
+        SmsContactAssignDialog(
+            self,  # type: ignore[arg-type]
+            phone=phone,
+            contacts=contacts,
+            on_assign_existing=lambda c: _apply_linked(
+                self.controller.assign_sms_phone_to_contact(ini_path, phone, c, contacts)
+            ),
+            on_create_new=lambda name: _apply_linked(
+                self.controller.create_contact_for_sms_phone(ini_path, phone, name)
+            ),
+        )
     def _open_sms_preview_dialog(self) -> None:
         """Ouvre la modale d'aperçu des premiers et derniers SMS du correspondant."""
         from doc_anonymizer.gui_sms_preview_dialog import SmsConversationPreviewDialog

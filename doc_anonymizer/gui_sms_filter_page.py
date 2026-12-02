@@ -14,7 +14,7 @@ from doc_anonymizer.gui_widgets import (
 
 
 class GuiSmsFilterPageMixin:
-    """Construit l'écran étape 3 avec aperçu contextuel des messages SMS."""
+    """Construit l'écran étape 3 avec aperçu contextuel et association de contact."""
 
     pages: Dict[str, Any]
 
@@ -56,6 +56,7 @@ class GuiSmsFilterPageMixin:
         for seq in ("<KeyRelease>", "<FocusOut>", "<<Paste>>", "<Control-v>", "<Control-V>"):
             self.ent_sms_search.bind(seq, lambda _e: self.after_idle(self._on_sms_search_typed), add="+")  # type: ignore[attr-defined]
         make_styled_button(bar_s, text="Aperçu des messages", command=self._open_sms_preview_dialog, variant="secondary").pack(side="left", padx=(0, 4))  # type: ignore[attr-defined]
+        make_styled_button(bar_s, text="Associer un contact...", command=self._open_sms_assign_contact_dialog, variant="secondary").pack(side="left", padx=(0, 4))  # type: ignore[attr-defined]
         make_styled_button(bar_s, text="✓ Garder la sélection", command=lambda: self._set_all_sms_numbers_selected(True), variant="primary").pack(side="left", padx=(0, 4))  # type: ignore[attr-defined]
         make_styled_button(bar_s, text="✕ Exclure la sélection", command=lambda: self._set_all_sms_numbers_selected(False), variant="danger_soft").pack(side="left", padx=(0, 4))  # type: ignore[attr-defined]
         make_styled_button(bar_s, text="Exclure courts", command=self._deselect_short_sms_numbers, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
@@ -63,7 +64,7 @@ class GuiSmsFilterPageMixin:
         hdrs_s = (("keep", "STATUT", 95, "center", lambda: self._sort_sms_by_column("keep")), ("phone", "NUMÉRO DE TÉLÉPHONE", 165, "w", lambda: self._sort_sms_by_column("phone")), ("name", "CONTACT ASSOCIÉ", 240, "w", lambda: self._sort_sms_by_column("name")), ("count", "MESSAGES", 90, "center", lambda: self._sort_sms_by_column("count")))  # type: ignore[attr-defined]
         self.sms_filter_tree, self.sms_page_info_var, self.btn_sms_prev_page, self.btn_sms_next_page = self._build_tree_and_pager(card_s, cols_s, hdrs_s, self._toggle_sms_row_by_id, self._toggle_selected_sms_filter, lambda: self._change_sms_page(-1), lambda: self._change_sms_page(1))  # type: ignore[attr-defined]
         self.sms_filter_tree.bind("<Return>", lambda _e: self._open_sms_preview_dialog())  # type: ignore[attr-defined]
-        TreeviewTableHelper.bind_row_context_menu(self.sms_filter_tree, lambda sel: [("Aperçu des messages", self._open_sms_preview_dialog), None, (f"✓ Garder la sélection ({len(sel)})", lambda: self._set_all_sms_numbers_selected(True)), (f"✕ Exclure la sélection ({len(sel)})", lambda: self._set_all_sms_numbers_selected(False)), None, ("Exclure tous les numéros courts", self._deselect_short_sms_numbers)])  # type: ignore[attr-defined]
+        TreeviewTableHelper.bind_row_context_menu(self.sms_filter_tree, lambda sel: [("Aperçu des messages", self._open_sms_preview_dialog), ("Associer / créer un contact...", self._open_sms_assign_contact_dialog), None, (f"✓ Garder la sélection ({len(sel)})", lambda: self._set_all_sms_numbers_selected(True)), (f"✕ Exclure la sélection ({len(sel)})", lambda: self._set_all_sms_numbers_selected(False)), None, ("Exclure tous les numéros courts", self._deselect_short_sms_numbers)])  # type: ignore[attr-defined]
         nav_s = tk.Frame(page, bg=UI_COLORS["bg"])
         nav_s.pack(fill="x", pady=(6, 0))
         make_styled_button(nav_s, text="<- Retour (Contacts)", command=lambda: self._show_page("setup"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]

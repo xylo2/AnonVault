@@ -16,6 +16,7 @@ from doc_anonymizer.deanonymizer import DocumentDeanonymizer
 from doc_anonymizer.duplicate_files_manager import DuplicateFilesManager
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
 from doc_anonymizer.pdf_visual_redactor import PdfVisualRedactor
+from doc_anonymizer.sms_contact_linker import SmsContactLinker
 from doc_anonymizer.sms_filter_manager import SmsFilterManager
 from doc_anonymizer.text_utils import DocumentTextUtils
 from doc_anonymizer.workspace_manager import WorkspaceManager
@@ -80,7 +81,6 @@ class AnonymizerGuiController:
         self.workspaces_base_dir: str = self.ws_manager.workspaces_base_dir
         self.contacts_script: str = os.path.join(self.root_dir, "run_contacts.py")
         self.main_script: str = os.path.join(self.root_dir, "run_documents.py")
-
     def list_workspaces(self) -> List[Tuple[str, str]]:
         """Fonction list_workspaces."""
         return self.ws_manager.list_workspaces()
@@ -100,6 +100,7 @@ class AnonymizerGuiController:
     def resolve_workspace_paths(self, ini_path: str) -> Dict[str, str]:
         """Fonction resolve_workspace_paths."""
         return self.ws_manager.resolve_workspace_paths(ini_path)
+
     def _linked_manager(self, ini_path: str) -> LinkedSourcesManager:
         """Fonction _linked_manager."""
         return LinkedSourcesManager(self.resolve_workspace_paths(ini_path)["workspace_root"])
@@ -127,7 +128,6 @@ class AnonymizerGuiController:
     def save_duplicate_file_selection(self, ini_path: str, items: List[Dict[str, Any]]) -> Tuple[int, int]:
         """Fonction save_duplicate_file_selection."""
         return self._duplicates_manager(ini_path).save_selection(items)
-
     def list_linked_sources(self, ini_path: str) -> List[Dict[str, str]]:
         """Fonction list_linked_sources."""
         return self._linked_manager(ini_path).load_links()
@@ -160,6 +160,7 @@ class AnonymizerGuiController:
         if removed:
             self._contact_importer(ini_path).sync_active_catalog_sources()
         return removed
+
     def import_contacts_csv(self, ini_path: str, source_file: str) -> str:
         """Fonction import_contacts_csv."""
         return self._contact_importer(ini_path).import_contact_file(source_file)
@@ -179,7 +180,6 @@ class AnonymizerGuiController:
     def save_contact_filter_selection(self, ini_path: str, items: List[Dict[str, Any]]) -> int:
         """Fonction save_contact_filter_selection."""
         return self._contact_importer(ini_path).save_filter_selection(items)
-
     def rename_contact_item(self, ini_path: str, item: Dict[str, Any], new_name: str) -> str:
         """Renomme un contact et met à jour son alias dans les règles et décisions."""
         clean_new: str = new_name.strip()
@@ -233,6 +233,7 @@ class AnonymizerGuiController:
             except (OSError, json.JSONDecodeError):
                 pass
         return clean_new
+
     def export_clean_contacts_roster(self, ini_path: str, items: List[Dict[str, Any]], output_path: str, format_label: str, scope: str = "both", source_filter: str = "all") -> int:
         """Exporte un carnet de contacts nettoyé selon statut, source et format."""
         from doc_anonymizer.clean_contacts_exporter import CleanContactsRosterExporter
@@ -248,6 +249,13 @@ class AnonymizerGuiController:
         svc = ContactGroupingService(self.resolve_workspace_paths(ini_path))
         return svc.split_contact_item(item, all_items)
 
+    def assign_sms_phone_to_contact(self, ini_path: str, phone: str, target_contact: Dict[str, Any], all_items: List[Dict[str, Any]]) -> str:
+        """Rattache un numéro SMS à un contact existant."""
+        return SmsContactLinker(self.resolve_workspace_paths(ini_path)).assign_phone_to_existing_contact(phone, target_contact, all_items)
+
+    def create_contact_for_sms_phone(self, ini_path: str, phone: str, new_name: str) -> str:
+        """Crée un nouveau contact manuel pour un numéro SMS."""
+        return SmsContactLinker(self.resolve_workspace_paths(ini_path)).create_contact_for_phone(phone, new_name)
     def list_sms_export_files(self, ini_path: str) -> List[str]:
         """Fonction list_sms_export_files."""
         return self._sms_manager(ini_path).list_export_files()
@@ -296,6 +304,7 @@ class AnonymizerGuiController:
         out_dir: str = os.path.join(self.resolve_workspace_paths(ini_path)["workspace_root"], "retour_ia_nominatif")
         exported: List[str] = [DocumentDeanonymizer.export_deanonymized_file(fp, out_dir, proposals) for fp in file_paths if os.path.isfile(fp)]
         return exported, out_dir
+
     def analyze_ai_report_for_dossier(self, ini_path: str, raw_ai_text: str) -> Tuple[str, List[Dict[str, Any]]]:
         """Désanonymise le compte-rendu IA et résout les pièces citées."""
         paths = self.resolve_workspace_paths(ini_path)
