@@ -18,10 +18,11 @@ Consulter `docs/TOOLS_ENVIRONMENT_INTERFACE.md` (ou `../tools/docs/TOOLS_ENVIRON
 * **Chemins & anti-virtualisation** : chemins relatifs à la racine sans `/` initial ni `..` ; **≤ 65 lignes par bloc Markdown** (viser 45–62), **≤ 88 car./ligne**, **max 2 à 3 blocs/réponse**.
 * **Zéro ellipse & intégrité `1/N..N/N`** : toujours livrer le code intégral de chaque bloc (`...` ou diffs interdits) et l'ensemble des fragments `1/N` à `N/N`.
 
-## 2. Lisibilité humaine & structure des fichiers sur disque
-* **Aucune limite de 65 lignes sur les fichiers ou fonctions du projet** : un fichier complet peut faire 150 ou 300 lignes ; la contrainte de taille concerne uniquement chaque bloc Markdown transmis.
-* **Code lisible par un humain (zéro condensation)** : éviter les compréhensions génératrices imbriquées (`"".join(c for c in ...)`). Privilégier des boucles `for` explicites et des fonctions d'aide nommées.
-* **Aération & nommage explicite** : une instruction par ligne, indentation 2 ou 4 espaces, ligne vide entre méthodes, noms explicites (`remainingBlocks`, `leadItem`).
+## 2. Lisibilité humaine & taille des fichiers sur disque
+* **Plafond strict par fichier et par fonction** : **250 lignes maximum par fichier source** et **35 lignes maximum par fonction/méthode**. Dès qu'un fichier approche 250 lignes, extrais des classes ou sous-modules dédiés plutôt que de le faire grossir.
+* **Zéro compression / minification pour économiser des blocs** : ne jamais tasser plusieurs instructions sur une même ligne (`if (...) { a(); b(); }`) ni supprimer les sauts de ligne pour réduire le nombre de `FILE_PART`. Il vaut toujours mieux produire plus de fragments aérés qu'un bloc dense.
+* **Code lisible par un humain** : éviter les compréhensions génératrices imbriquées (`"".join(c for c in ...)`). Privilégier des boucles `for` explicites et des fonctions d'aide nommées.
+* **Aération & nommage explicite** : une instruction par ligne, indentation 2 ou 4 espaces, ligne vide entre fonctions/méthodes, noms explicites (`remainingBlocks`, `leadItem`).
 * **Tests isolés & sortie en direct** : ne jamais injecter dans `stdout` les marqueurs exacts du runner (`=== COUVERTURE`, `TEMPS TESTS`) et toujours vider le flux (`flush=True` / `-u`) pour afficher l'état d'avancement en continu dans la console des tests.
 
 ## 3. Pièges d'affichage web & confidentialité
@@ -30,5 +31,5 @@ Consulter `docs/TOOLS_ENVIRONMENT_INTERFACE.md` (ou `../tools/docs/TOOLS_ENVIRON
 
 ## 4. Architecture, licence & qualité
 * **Licence GNU GPL v3** : en-tête obligatoire sur chaque fichier source ; bibliothèques compatibles uniquement (MIT, BSD, Apache 2.0, stdlib) en import paresseux.
-* **Modularité & typage** : modules légers (< ~250 lignes), extraction des classes dédiées, typage `typing` et validation `os.path.realpath`.
+* **Modularité & typage** : modules légers (≤ 250 lignes), extraction des classes dédiées, typage `typing` et validation `os.path.realpath`.
 * **Langues & docstrings** : identifiants et fichiers en **anglais** ; commentaires, docstrings et commits en **français** (docstring ou commentaire français obligatoire sur chaque fonction/méthode).
