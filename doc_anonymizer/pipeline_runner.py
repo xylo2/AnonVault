@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module pipeline_runner.py."""
 from concurrent.futures import ThreadPoolExecutor
@@ -20,6 +19,7 @@ from doc_anonymizer.discovered_contacts_builder import (
     DiscoveredEmailContactsBuilder,
 )
 from doc_anonymizer.extraction_runner import DocumentExtractionRunner
+from doc_anonymizer.filtered_exports_builder import FilteredExportsBuilder
 from doc_anonymizer.power_manager import SystemSleepInhibitor
 from doc_anonymizer.source_mapping_manager import SourceMappingManager
 from doc_anonymizer.text_utils import DocumentTextUtils
@@ -35,11 +35,10 @@ class DocAnonymizerPipelineRunner:
     def __init__(
         self, config: PipelineConfig, prevent_sleep: bool = True
     ) -> None:
-        """Fonction __init__."""
+        """Initialise l'ordonnanceur avec la configuration et le contrôle de veille."""
         self.config: PipelineConfig = config
         self.prevent_sleep: bool = prevent_sleep
         self.stop_event: threading.Event = threading.Event()
-
     def _save_extraction_dashboard_state(
         self,
         skipped_zips: List[str],
@@ -157,7 +156,6 @@ class DocAnonymizerPipelineRunner:
         self._anonymize_pending_transcriptions(second_anonymizer)
         second_anonymizer.finalize(pass_start)
         return True
-
     def run_extract_only(self, force_ocr_and_audio: bool = True) -> int:
         """Extrait et classe chronologiquement les documents nominatifs sans anonymisation."""
         start_time: float = time.perf_counter()
@@ -222,6 +220,7 @@ class DocAnonymizerPipelineRunner:
                 extractor.save_tracking_set(self.config.extraction_tracking_file, already_extracted)
                 extractor.save_tracking_set(self.config.sms_tracking_file, sms_processed)
                 extractor.finalize_reports(discovered_phones, discovered_emails)
+                FilteredExportsBuilder(self.config).regenerate_all()
 
                 mapper = SourceMappingManager(self.config)
                 mapper.load()
@@ -293,6 +292,7 @@ class DocAnonymizerPipelineRunner:
 
         elapsed_str: str = SharedCoreUtils.format_duration(time.perf_counter() - start_time)
         print(f"\nAnonymisation complète terminée en {elapsed_str}.", flush=True)
+
     def run_all(self) -> None:
         """Exécute le rattrapage, l'extraction parallèle et l'anonymisation au fil de l'eau."""
         start_time: float = time.perf_counter()
@@ -374,6 +374,7 @@ class DocAnonymizerPipelineRunner:
                 self._anonymize_pending_transcriptions(anonymizer)
                 anonymizer.set_skipped_zips(extractor.skipped_zip_files)
                 extractor.finalize_reports(discovered_phones, discovered_emails)
+                FilteredExportsBuilder(self.config).regenerate_all()
                 anonymizer.finalize(wall_start)
                 self._run_second_pass_with_discovered_emails(
                     skipped_zips=extractor.skipped_zip_files

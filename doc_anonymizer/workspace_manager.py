@@ -80,7 +80,6 @@ class WorkspaceManager:
             if os.path.isdir(ws_dir) and os.path.isfile(ini_path):
                 results.append((entry, os.path.abspath(ini_path)))
         return results
-
     def create_workspace(self, workspace_name: str) -> str:
         """Crée l'arborescence isolée et génère le config.ini d'une nouvelle affaire."""
         clean_name: str = re.sub(
@@ -174,7 +173,7 @@ class WorkspaceManager:
             "enable_audio": "true",
             "ignored_dirs": (
                 "extracted_texts, anonymized_results, output_contacts, audits, "
-                "pack_avocat, retour_ia_brut, retour_ia_nominatif, "
+                "pack_avocat, filtered_exports, retour_ia_brut, retour_ia_nominatif, "
                 "data, docs, venv, .venv, .git, __pycache__, common, tools, tests"
             ),
         }
@@ -182,7 +181,6 @@ class WorkspaceManager:
             cfg.write(f_ini)
         self.save_last_opened_workspace(ini_path)
         return ini_path
-
     @classmethod
     def _ensure_contacts_ini_keys(
         cls, abs_ini: str, ws_dir: str, cfg: configparser.ConfigParser

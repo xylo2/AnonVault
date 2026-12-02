@@ -30,6 +30,13 @@ class ExtractionFilterLoader:
         digits_only: str = re.sub(r"\D", "", generic)
         return generic if len(digits_only) >= 4 else ""
 
+    def has_active_whitelist(self) -> bool:
+        """Indique si une sélection explicite de contacts ou numéros est active."""
+        contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
+        wl_file: str = os.path.join(contacts_dir, "whitelist_contacts.json")
+        sel_file: str = getattr(self.config, "selected_extraction_contacts_file", "")
+        return os.path.isfile(wl_file) or bool(sel_file and os.path.isfile(sel_file))
+
     def load_filter_paths_list(self) -> List[str]:
         """Retourne la liste des fichiers de contacts utilisés pour le filtrage."""
         sel_file: str = getattr(self.config, "selected_extraction_contacts_file", "")
@@ -123,9 +130,22 @@ class ExtractionFilterLoader:
                         norm_p: str = self.normalize_any_phone(left)
                         if norm_p:
                             target_phones[norm_p] = right
+        contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
+        wl_file: str = os.path.join(contacts_dir, "whitelist_contacts.json")
+        if os.path.isfile(wl_file):
+            try:
+                with open(wl_file, "r", encoding="utf-8") as f_wl:
+                    raw_wl = json.load(f_wl)
+                if isinstance(raw_wl, list):
+                    for entry in raw_wl:
+                        val: str = str(entry or "").strip()
+                        if "@" in val:
+                            allowed_emails.add(DocumentTextUtils.normalize_identifier(val))
+                        elif (np := self.normalize_any_phone(val)):
+                            target_phones.setdefault(np, "Contact_SMS")
+            except (OSError, json.JSONDecodeError):
+                pass
         return target_phones, allowed_emails
-
-
 class ExtractionReportWriter:
     """Consolide et écrit les rapports finaux (numéros SMS, e-mails, anomalies)."""
 

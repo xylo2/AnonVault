@@ -114,7 +114,6 @@ class DocumentExtractionRunner:
                 auto_ignored.add(os.path.normcase(raw_p))
                 self.duplicate_source_files.append(raw_p)
         return auto_ignored
-
     def collect_source_files(
         self, already_extracted: Optional[Set[str]] = None
     ) -> List[str]:
@@ -215,6 +214,10 @@ class DocumentExtractionRunner:
         disc_phones.update(cached.get("phones", []))
         disc_emails.update(cached.get("emails", []))
 
+        strict_wl: bool = self.filter_loader.has_active_whitelist()
+        if not target_phones and strict_wl:
+            return []
+
         fname: str = os.path.basename(file_path)
         generated: List[str] = []
         for period, entries in sorted(cached.get("by_month", {}).items()):
@@ -240,6 +243,7 @@ class DocumentExtractionRunner:
                 if out_p:
                     generated.append(out_p)
         return generated
+
     def process_single_file(
         self, file_path: str, target_phones: Dict[str, str],
         allowed_emails: Set[str], already_extracted: Set[str],
@@ -296,10 +300,16 @@ class DocumentExtractionRunner:
             return generated
 
         if self.doc_extractor.is_supported_file(norm_p) or ext in {".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".webp"}:
+            strict_wl: bool = self.filter_loader.has_active_whitelist()
+            if ext in {".mbox", ".eml", ".msg", ".pst", ".ost"} and strict_wl and not allowed_emails:
+                with self._write_lock:
+                    already_extracted.add(norm_p)
+                return []
+            eff_emails: Optional[Set[str]] = allowed_emails if (allowed_emails or strict_wl) else None
             res_ext = self.doc_extractor.extract_file(
                 norm_p,
                 allowed_phones=target_phones or None,
-                allowed_emails=allowed_emails or None,
+                allowed_emails=eff_emails,
                 allowed_chat_names=self.filter_loader.load_allowed_chat_names(),
                 allowed_chat_titles=self.filter_loader.load_allowed_chat_titles(),
             )
