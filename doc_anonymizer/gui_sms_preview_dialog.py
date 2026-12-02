@@ -3,6 +3,7 @@
 """Modale d'aperçu des premiers et derniers messages SMS d'un correspondant."""
 
 import tkinter as tk
+from tkinter import ttk
 from typing import Callable, Dict, List, Optional
 from doc_anonymizer.gui_widgets import (
     UI_COLORS,
@@ -41,20 +42,30 @@ class SmsConversationPreviewDialog(tk.Toplevel):
         self._build_footer()
         self.bind("<Escape>", lambda _e: self.destroy())
         self.bind("<Return>", lambda _e: self._handle_keep())
-
     def _build_header(self, phone: str, display_name: str, total_cnt: int) -> None:
-        """Construit le bandeau supérieur d'identification du correspondant."""
+        """Construit le bandeau supérieur avec retour à la ligne dynamique."""
         top = tk.Frame(self, bg=UI_COLORS["sidebar"], padx=18, pady=12)
         top.pack(fill="x")
-        lbl_t = tk.Label(
+        self.lbl_header_title = tk.Label(
             top,
             text=f"Correspondant : {display_name}   •   Numéro : {phone}",
             bg=UI_COLORS["sidebar"],
             fg="#ffffff",
             font=("Segoe UI", scaled_size(10), "bold"),
+            justify="left",
+            anchor="w",
+            wraplength=760,
         )
-        lbl_t.pack(anchor="w")
-        register_scalable_font(lbl_t, "Segoe UI", 10, "bold")
+        self.lbl_header_title.pack(anchor="w", fill="x")
+        register_scalable_font(self.lbl_header_title, "Segoe UI", 10, "bold")
+        top.bind(
+            "<Configure>",
+            lambda e: self.lbl_header_title.configure(
+                wraplength=max(320, e.width - 36)
+            )
+            if getattr(e, "width", 0) > 80
+            else None,
+        )
         lbl_sub = tk.Label(
             top,
             text=f"{total_cnt} message(s) trouvé(s) dans les exports SMS (.xml).",
@@ -64,8 +75,9 @@ class SmsConversationPreviewDialog(tk.Toplevel):
         )
         lbl_sub.pack(anchor="w", pady=(2, 0))
         register_scalable_font(lbl_sub, "Segoe UI", 8, "normal")
+
     def _build_body(self, preview_data: Dict[str, object]) -> None:
-        """Remplit la zone de lecture avec les premiers et derniers messages."""
+        """Remplit la zone de lecture avec barre de défilement verticale."""
         body = tk.Frame(self, bg=UI_COLORS["bg"], padx=14, pady=12)
         body.pack(fill="both", expand=True)
         self.txt_preview = tk.Text(
@@ -79,7 +91,12 @@ class SmsConversationPreviewDialog(tk.Toplevel):
             padx=12,
             pady=10,
         )
-        self.txt_preview.pack(fill="both", expand=True)
+        self.scroll_preview = ttk.Scrollbar(
+            body, orient="vertical", command=self.txt_preview.yview
+        )
+        self.txt_preview.configure(yscrollcommand=self.scroll_preview.set)
+        self.txt_preview.pack(side="left", fill="both", expand=True)
+        self.scroll_preview.pack(side="right", fill="y")
         register_scalable_font(self.txt_preview, "Segoe UI", 9, "normal")
         self.txt_preview.tag_configure(
             "section", foreground="#1d4ed8", font=("Segoe UI", scaled_size(9), "bold")
