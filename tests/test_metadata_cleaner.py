@@ -15,7 +15,6 @@ ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.dossier_exporter import LawyerDossierExporter
 from doc_anonymizer.gui_controller import AnonymizerGuiController
 from doc_anonymizer.metadata_cleaner import MetadataCleaner
@@ -26,6 +25,7 @@ class TestMetadataCleaner(unittest.TestCase):
     """Vérifie l'inspection et le nettoyage EXIF/GPS, Word (.docx) et PDF."""
 
     def setUp(self) -> None:
+        """Prépare un répertoire temporaire et un contrôleur."""
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_meta_clean_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
         for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
@@ -34,15 +34,16 @@ class TestMetadataCleaner(unittest.TestCase):
         self.ctrl = AnonymizerGuiController(self.tmp_root)
 
     def tearDown(self) -> None:
+        """Supprime le répertoire temporaire."""
         shutil.rmtree(self.tmp_root, ignore_errors=True)
 
     def test_inspect_and_clean_image_docx_and_pdf(self) -> None:
-        """Vérifie la détection et la suppression des métadonnées sur JPG, DOCX et PDF."""
+        """Vérifie la détection et la suppression des métadonnées sur JPG, PNG, DOCX et PDF."""
         jpg_src: str = os.path.join(self.tmp_root, "photo.jpg")
         img = Image.new("RGB", (32, 32), (100, 140, 200))
         exif = img.getexif()
         exif[271] = "CameraTest"
-        exif[34853] = {1: "N", 2: ((48, 1), (51, 1), (0, 1))}
+        exif[34853] = {1: "N", 2: (48.0, 51.0, 0.0)}
         img.save(jpg_src, format="JPEG", exif=exif)
 
         img_info = MetadataCleaner.inspect_file(jpg_src)
@@ -52,6 +53,13 @@ class TestMetadataCleaner(unittest.TestCase):
         jpg_clean: str = os.path.join(self.tmp_root, "photo_clean.jpg")
         self.assertTrue(MetadataCleaner.clean_file(jpg_src, jpg_clean))
         self.assertEqual(MetadataCleaner.inspect_file(jpg_clean)["findings"], [])
+
+        png_src: str = os.path.join(self.tmp_root, "capture.png")
+        img.save(png_src, format="PNG", exif=exif)
+        self.assertTrue(MetadataCleaner.inspect_file(png_src)["findings"])
+        png_clean: str = os.path.join(self.tmp_root, "capture_clean.png")
+        self.assertTrue(MetadataCleaner.clean_file(png_src, png_clean))
+        self.assertEqual(MetadataCleaner.inspect_file(png_clean)["findings"], [])
         docx_src: str = os.path.join(self.tmp_root, "note.docx")
         doc = docx.Document()
         doc.core_properties.author = "Utilisateur_A"
@@ -77,6 +85,13 @@ class TestMetadataCleaner(unittest.TestCase):
         pdf_clean: str = os.path.join(self.tmp_root, "piece_clean.pdf")
         self.assertTrue(MetadataCleaner.clean_file(pdf_src, pdf_clean))
         self.assertEqual(MetadataCleaner.inspect_file(pdf_clean)["findings"], [])
+
+        txt_src: str = os.path.join(self.tmp_root, "brut.txt")
+        with open(txt_src, "w", encoding="utf-8") as f_txt:
+            f_txt.write("Texte brut")
+        self.assertEqual(MetadataCleaner.inspect_file(txt_src)["findings"], [])
+        self.assertFalse(MetadataCleaner.clean_file(txt_src, os.path.join(self.tmp_root, "brut_out.txt")))
+        self.assertEqual(MetadataCleaner.inspect_file(os.path.join(self.tmp_root, "absent.pdf"))["findings"], [])
 
     def test_workspace_scan_and_dossier_exporter_clean_metadata_flag(self) -> None:
         """Vérifie le scan d'espace de travail, les réglages INI et LawyerDossierExporter."""
@@ -113,7 +128,9 @@ class TestMetadataCleaner(unittest.TestCase):
             sources_dir=paths["sources_dir"],
             clean_metadata=True,
         )
-        exp_clean.export_ai_complete_dossier("Rapport IA", create_zip=False)
+        exp_clean.export_ai_complete_dossier(
+            nominative_report_text="Rapport IA", create_zip=False
+        )
         copied_clean: str = os.path.join(
             self.tmp_root, "pack_clean", "Pieces_Originales", "Piece_001_2024-06_2024-06_facture_ORIGINAL.pdf"
         )
