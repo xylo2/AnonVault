@@ -150,6 +150,9 @@ class PipelineConfig:
         self.visual_pdf_redaction: bool = self._parser.getboolean(
             "anonymization", "visual_pdf_redaction", fallback=False
         )
+        self.clean_metadata_before_export: bool = self._parser.getboolean(
+            "anonymization", "clean_metadata_before_export", fallback=True
+        )
         raw_birth_dates: str = self._parser.get(
             "anonymization", "masked_birth_dates", fallback=""
         )
@@ -192,7 +195,6 @@ class PipelineConfig:
         self.date_filter: DateRangeFilter = DateRangeFilter(
             date_from=self.date_from, date_to=self.date_to
         )
-
         raw_ignored: str = self._parser.get(
             "extraction",
             "ignored_dirs",
@@ -205,7 +207,6 @@ class PipelineConfig:
         self.ignored_dirs: Set[str] = {
             d.strip() for d in raw_ignored.split(",") if d.strip()
         }
-
         self.secret_salt: str = self._load_or_create_salt()
         self.known_first_names: Set[str] = set()
         self.masked_locations: Set[str] = set()
@@ -213,7 +214,6 @@ class PipelineConfig:
         self.excluded_words: Set[str] = set()
         self.domain_aliases: Dict[str, str] = {}
         self.load_external_lists()
-
     def load_external_lists(self) -> None:
         """Fonction load_external_lists."""
         self.known_first_names = self._load_word_set(self.first_names_file)

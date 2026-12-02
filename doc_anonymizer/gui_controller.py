@@ -6,7 +6,6 @@ import json
 import os
 import sys
 from typing import Any, Dict, List, Optional, Set, Tuple
-
 from doc_anonymizer.audit_review_service import AuditReviewService
 from doc_anonymizer.chat_filter_manager import ChatFilterManager
 from doc_anonymizer.config_manager import PipelineConfig
@@ -73,6 +72,7 @@ class AnonymizerGuiController:
             "3) Liste exacte des fichiers sources les plus probants (# SOURCE TRANSCRIPTION : ...).",
         ),
     ]
+
     def __init__(self, root_dir: str) -> None:
         """Fonction __init__."""
         self.root_dir: str = os.path.abspath(root_dir)
@@ -100,7 +100,6 @@ class AnonymizerGuiController:
     def resolve_workspace_paths(self, ini_path: str) -> Dict[str, str]:
         """Fonction resolve_workspace_paths."""
         return self.ws_manager.resolve_workspace_paths(ini_path)
-
     def _linked_manager(self, ini_path: str) -> LinkedSourcesManager:
         """Fonction _linked_manager."""
         return LinkedSourcesManager(self.resolve_workspace_paths(ini_path)["workspace_root"])
@@ -137,6 +136,7 @@ class AnonymizerGuiController:
         """Fonction inspect_storage_location."""
         ws_root: str = self.resolve_workspace_paths(ini_path)["workspace_root"]
         return LinkedSourcesManager.classify_storage_location(target_path, ws_root)
+
     def register_or_copy_sources(self, ini_path: str, paths_list: List[str], copy_external: bool = False) -> Tuple[int, int]:
         """Fonction register_or_copy_sources."""
         paths = self.resolve_workspace_paths(ini_path)
@@ -160,7 +160,6 @@ class AnonymizerGuiController:
         if removed:
             self._contact_importer(ini_path).sync_active_catalog_sources()
         return removed
-
     def import_contacts_csv(self, ini_path: str, source_file: str) -> str:
         """Fonction import_contacts_csv."""
         return self._contact_importer(ini_path).import_contact_file(source_file)
@@ -234,33 +233,17 @@ class AnonymizerGuiController:
             except (OSError, json.JSONDecodeError):
                 pass
         return clean_new
-    def export_clean_contacts_roster(
-        self,
-        ini_path: str,
-        items: List[Dict[str, Any]],
-        output_path: str,
-        format_label: str,
-        scope: str = "both",
-        source_filter: str = "all",
-    ) -> int:
+    def export_clean_contacts_roster(self, ini_path: str, items: List[Dict[str, Any]], output_path: str, format_label: str, scope: str = "both", source_filter: str = "all") -> int:
         """Exporte un carnet de contacts nettoyé selon statut, source et format."""
         from doc_anonymizer.clean_contacts_exporter import CleanContactsRosterExporter
+        return CleanContactsRosterExporter.export_to_file(ini_path, items, output_path, format_label, scope=scope, source_filter=source_filter)
 
-        return CleanContactsRosterExporter.export_to_file(
-            ini_path, items, output_path, format_label,
-            scope=scope, source_filter=source_filter,
-        )
-
-    def merge_contact_items(
-        self, ini_path: str, selected_items: List[Dict[str, Any]], target_name: str, all_items: List[Dict[str, Any]]
-    ) -> str:
+    def merge_contact_items(self, ini_path: str, selected_items: List[Dict[str, Any]], target_name: str, all_items: List[Dict[str, Any]]) -> str:
         """Fusionne plusieurs contacts sous une identité unifiée."""
         svc = ContactGroupingService(self.resolve_workspace_paths(ini_path))
         return svc.merge_contact_items(selected_items, target_name, all_items)
 
-    def split_contact_item(
-        self, ini_path: str, item: Dict[str, Any], all_items: List[Dict[str, Any]]
-    ) -> int:
+    def split_contact_item(self, ini_path: str, item: Dict[str, Any], all_items: List[Dict[str, Any]]) -> int:
         """Défusionne un contact multi-coordonnées en fiches distinctes."""
         svc = ContactGroupingService(self.resolve_workspace_paths(ini_path))
         return svc.split_contact_item(item, all_items)
@@ -300,6 +283,7 @@ class AnonymizerGuiController:
         """Fonction archive_ai_input_files."""
         archive_dir: str = os.path.join(self.resolve_workspace_paths(ini_path)["workspace_root"], "retour_ia_brut")
         return [DocumentDeanonymizer.archive_input_file(fp, archive_dir) for fp in file_paths if os.path.isfile(fp)]
+
     def analyze_ai_files_for_deanonymization(self, ini_path: str, file_paths: List[str]) -> Tuple[List[Dict[str, Any]], str, List[str]]:
         """Fonction analyze_ai_files_for_deanonymization."""
         deanonymizer = DocumentDeanonymizer(self.resolve_workspace_paths(ini_path))
@@ -312,10 +296,7 @@ class AnonymizerGuiController:
         out_dir: str = os.path.join(self.resolve_workspace_paths(ini_path)["workspace_root"], "retour_ia_nominatif")
         exported: List[str] = [DocumentDeanonymizer.export_deanonymized_file(fp, out_dir, proposals) for fp in file_paths if os.path.isfile(fp)]
         return exported, out_dir
-
-    def analyze_ai_report_for_dossier(
-        self, ini_path: str, raw_ai_text: str
-    ) -> Tuple[str, List[Dict[str, Any]]]:
+    def analyze_ai_report_for_dossier(self, ini_path: str, raw_ai_text: str) -> Tuple[str, List[Dict[str, Any]]]:
         """Désanonymise le compte-rendu IA et résout les pièces citées."""
         paths = self.resolve_workspace_paths(ini_path)
         deanon = DocumentDeanonymizer(paths)
@@ -324,32 +305,14 @@ class AnonymizerGuiController:
         cited_items = AuditReviewService.resolve_ai_cited_pieces_details(paths, raw_ai_text)
         return nominative_text, cited_items
 
-    def build_complete_dossier_from_ai(
-        self,
-        ini_path: str,
-        nominative_report_text: str,
-        selected_extracted_files: Optional[Set[str]] = None,
-        create_zip: bool = True,
-        export_dir: Optional[str] = None,
-    ) -> Tuple[int, str, str]:
+    def build_complete_dossier_from_ai(self, ini_path: str, nominative_report_text: str, selected_extracted_files: Optional[Set[str]] = None, create_zip: bool = True, export_dir: Optional[str] = None) -> Tuple[int, str, str]:
         """Constitue le dossier complet nominatif + bordereau + pièces originales."""
         from doc_anonymizer.dossier_exporter import LawyerDossierExporter
-
         paths = self.resolve_workspace_paths(ini_path)
         cfg = PipelineConfig(ini_path)
         target_dir: str = export_dir or os.path.join(paths["workspace_root"], "dossier_complet_ia")
-        exporter = LawyerDossierExporter(
-            results_dir=paths["results_dir"],
-            export_dir=target_dir,
-            transcriptions_dir=paths["transcriptions_dir"],
-            sources_dir=paths["sources_dir"],
-            mapping_file=paths["mapping_file"],
-            selected_extracted_files=selected_extracted_files,
-            date_filter=cfg.date_filter,
-        )
-        return exporter.export_ai_complete_dossier(
-            nominative_report_text=nominative_report_text, create_zip=create_zip
-        )
+        exporter = LawyerDossierExporter(results_dir=paths["results_dir"], export_dir=target_dir, transcriptions_dir=paths["transcriptions_dir"], sources_dir=paths["sources_dir"], mapping_file=paths["mapping_file"], selected_extracted_files=selected_extracted_files, date_filter=cfg.date_filter, clean_metadata=cfg.clean_metadata_before_export)
+        return exporter.export_ai_complete_dossier(nominative_report_text=nominative_report_text, create_zip=create_zip)
 
     def redact_workspace_pdfs(self, ini_path: str) -> Tuple[int, int, str]:
         """Caviarde visuellement tous les PDF du dossier actif."""
@@ -363,7 +326,6 @@ class AnonymizerGuiController:
     def ensure_manual_contacts_file(self, ini_path: str) -> str:
         """Fonction ensure_manual_contacts_file."""
         from tools.sync_contacts import ContactsSynchronizer
-
         manual_path: str = self.resolve_workspace_paths(ini_path)["manual_contacts_file"]
         ContactsSynchronizer.ensure_manual_contacts_file(manual_path)
         return manual_path

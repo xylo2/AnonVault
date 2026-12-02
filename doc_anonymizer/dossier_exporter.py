@@ -10,6 +10,7 @@ import shutil
 import zipfile
 from typing import Dict, List, Optional, Set, Tuple
 from doc_anonymizer.date_range_filter import DateRangeFilter
+from doc_anonymizer.metadata_cleaner import MetadataCleaner
 from doc_anonymizer.text_utils import DocumentTextUtils
 
 try:
@@ -45,6 +46,7 @@ class LawyerDossierExporter:
         mapping_file: Optional[str] = None,
         selected_extracted_files: Optional[Set[str]] = None,
         date_filter: Optional[DateRangeFilter] = None,
+        clean_metadata: bool = True,
     ) -> None:
         """Fonction __init__."""
         self.results_dir: str = results_dir
@@ -61,6 +63,7 @@ class LawyerDossierExporter:
             else None
         )
         self.date_filter: Optional[DateRangeFilter] = date_filter
+        self.clean_metadata: bool = clean_metadata
     def _load_source_lookup(self) -> Tuple[Dict[str, str], Dict[str, str]]:
         """Fonction _load_source_lookup."""
         ext_to_orig: Dict[str, str] = {}
@@ -231,6 +234,9 @@ class LawyerDossierExporter:
         if docx is None:
             return
         doc = docx.Document()
+        if self.clean_metadata:
+            doc.core_properties.author = ""
+            doc.core_properties.last_modified_by = ""
         title = doc.add_heading("RECUEIL CHRONOLOGIQUE DES PIÈCES DU DOSSIER", level=0)
         if title.runs:
             next(iter(title.runs)).font.color.rgb = RGBColor(0x1F, 0x4E, 0x79)
@@ -290,7 +296,11 @@ class LawyerDossierExporter:
                     orig_copied = f"Piece_{idx:03d}_{d_tag}_{clean_st}_ORIGINAL{orig_ext.lower()}"
                     p["fichier_original_copie"] = orig_copied
                 if orig_copied and src_p and os.path.isfile(src_p):
-                    shutil.copy2(src_p, os.path.join(pieces_sub, orig_copied))
+                    dest_orig: str = os.path.join(pieces_sub, orig_copied)
+                    if self.clean_metadata:
+                        MetadataCleaner.clean_file(src_p, dest_orig)
+                    else:
+                        shutil.copy2(src_p, dest_orig)
                 writer.writerow([
                     p["numero"],
                     p["date"],
@@ -347,6 +357,9 @@ class LawyerDossierExporter:
         report_docx: str = os.path.join(self.export_dir, "00_Compte_Rendu_IA_Nominatif.docx")
         if docx is not None:
             doc_rep = docx.Document()
+            if self.clean_metadata:
+                doc_rep.core_properties.author = ""
+                doc_rep.core_properties.last_modified_by = ""
             h_rep = doc_rep.add_heading("COMPTE-RENDU D'ANALYSE NOMINATIF", level=0)
             if h_rep.runs:
                 next(iter(h_rep.runs)).font.color.rgb = RGBColor(0x1F, 0x4E, 0x79)

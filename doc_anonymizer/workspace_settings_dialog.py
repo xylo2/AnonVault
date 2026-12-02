@@ -36,6 +36,7 @@ class WorkspaceSettingsManager:
             "mask_financial_and_admin_ids": cfg.getboolean("anonymization", "mask_financial_and_admin_ids", fallback=True),
             "mask_urls": cfg.getboolean("anonymization", "mask_urls", fallback=True),
             "visual_pdf_redaction": cfg.getboolean("anonymization", "visual_pdf_redaction", fallback=False),
+            "clean_metadata_before_export": cfg.getboolean("anonymization", "clean_metadata_before_export", fallback=True),
             "extra_locations": cfg.get("anonymizer", "extra_locations", fallback="").strip(),
             "enable_ocr": cfg.getboolean("extraction", "enable_ocr", fallback=True),
             "enable_audio": cfg.getboolean("extraction", "enable_audio", fallback=True),
@@ -44,7 +45,6 @@ class WorkspaceSettingsManager:
             "date_from": cfg.get("extraction", "date_from", fallback="").strip(),
             "date_to": cfg.get("extraction", "date_to", fallback="").strip(),
         }
-
     @staticmethod
     def save_settings(ini_path: str, values: Dict[str, Any]) -> None:
         """Sauvegarde les paramètres d'anonymisation et d'extraction dans config.ini."""
@@ -61,6 +61,7 @@ class WorkspaceSettingsManager:
         cfg.set("anonymization", "mask_financial_and_admin_ids", "true" if values.get("mask_financial_and_admin_ids") else "false")
         cfg.set("anonymization", "mask_urls", "true" if values.get("mask_urls") else "false")
         cfg.set("anonymization", "visual_pdf_redaction", "true" if values.get("visual_pdf_redaction") else "false")
+        cfg.set("anonymization", "clean_metadata_before_export", "true" if values.get("clean_metadata_before_export", True) else "false")
         cfg.set("anonymizer", "extra_locations", str(values.get("extra_locations") or "").strip())
         cfg.set("extraction", "enable_ocr", "true" if values.get("enable_ocr") else "false")
         cfg.set("extraction", "enable_audio", "true" if values.get("enable_audio") else "false")
@@ -71,6 +72,8 @@ class WorkspaceSettingsManager:
         cfg.set("extraction", "whisper_model", wm if wm in WorkspaceSettingsManager.WHISPER_MODELS else "base")
         with open(ini_path, "w", encoding="utf-8") as f_out:
             cfg.write(f_out)
+
+
 class WorkspaceSettingsDialog(tk.Toplevel):
     """Fenêtre modale permettant de configurer les paramètres du dossier actif."""
 
@@ -82,7 +85,7 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         self.title("Paramètres du dossier actif")
         scale: float = max(1.0, float(getattr(_gw, "UI_FONT_SCALE", 1.0)))
         win_w: int = min(int(round(760 * scale)), max(640, self.winfo_screenwidth() - 60))
-        win_h: int = min(int(round(700 * scale)), max(540, self.winfo_screenheight() - 80))
+        win_h: int = min(int(round(730 * scale)), max(540, self.winfo_screenheight() - 80))
         self.initial_size: Tuple[int, int] = (win_w, win_h)
         self.geometry(f"{win_w}x{win_h}")
         self.minsize(640, 540)
@@ -91,7 +94,6 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         self.grab_set()
         data = WorkspaceSettingsManager.load_settings(ini_path)
         self._build_ui(data)
-
     def _build_ui(self, data: Dict[str, Any]) -> None:
         """Construit les en-têtes, cartes d'options et boutons de la modale."""
         hdr = tk.Frame(self, bg=UI_COLORS["sidebar"], padx=18, pady=12)
@@ -123,6 +125,7 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         self.fin_var = tk.BooleanVar(value=bool(data["mask_financial_and_admin_ids"]))
         self.url_var = tk.BooleanVar(value=bool(data["mask_urls"]))
         self.visual_pdf_var = tk.BooleanVar(value=bool(data["visual_pdf_redaction"]))
+        self.clean_meta_var = tk.BooleanVar(value=bool(data.get("clean_metadata_before_export", True)))
         for var, txt in (
             (self.numbered_var, "Balises numérotées ([LIEU_01], [DATE_01]) pour désanonymisation exacte"),
             (self.ssn_var, "Masquer les numéros de Sécurité sociale (NIR)"),
@@ -130,6 +133,7 @@ class WorkspaceSettingsDialog(tk.Toplevel):
             (self.fin_var, "Masquer IBAN, références bancaires, CNI, plaques et dossiers"),
             (self.url_var, "Masquer les liens web (URLs)"),
             (self.visual_pdf_var, "Caviardage PDF visuel irréversible (rectangles noirs sur copies PDF)"),
+            (self.clean_meta_var, "Nettoyer les métadonnées cachées avant export (EXIF/GPS, auteur Word/PDF)"),
         ):
             tk.Checkbutton(card_anon, text=txt, variable=var, bg=UI_COLORS["card"], fg=UI_COLORS["text"], font=("Segoe UI", 9)).pack(anchor="w")
 
@@ -166,6 +170,7 @@ class WorkspaceSettingsDialog(tk.Toplevel):
             "mask_financial_and_admin_ids": self.fin_var.get(),
             "mask_urls": self.url_var.get(),
             "visual_pdf_redaction": self.visual_pdf_var.get(),
+            "clean_metadata_before_export": self.clean_meta_var.get(),
             "enable_ocr": self.ocr_var.get(),
             "enable_audio": self.audio_var.get(),
             "enable_diarization": self.diarization_var.get(),

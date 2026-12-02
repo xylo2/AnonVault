@@ -219,6 +219,7 @@ class GuiAuditExportMixin:
             mapping_file=paths["mapping_file"],
             selected_extracted_files=selected_set,
             date_filter=cfg.date_filter,
+            clean_metadata=cfg.clean_metadata_before_export,
         )
         count, out_folder = exporter.export_lawyer_pack()
         if count == 0:
@@ -289,6 +290,7 @@ class GuiAuditExportMixin:
         )
         self._render_deanon_tree()
         self.status_var.set(f"Analyse terminée : {len(proposals)} terme(s) détecté(s).")
+
     def _render_deanon_tree(self) -> None:
         """Affiche les propositions de désanonymisation dans le tableau."""
         if not hasattr(self, "deanon_tree"):

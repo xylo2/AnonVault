@@ -18,6 +18,7 @@ class TestCleanupDuplicateDir(unittest.TestCase):
         self.assertFalse(os.path.exists(nested_dup))
 
         obsolete_files = (
+            os.path.join(ROOT_DIR, "tools", "check_rules.py"),
             os.path.join(ROOT_DIR, "tests", "run_all_tests.py"),
             os.path.join(ROOT_DIR, "tests", "test_links_tree_display.py"),
             os.path.join(ROOT_DIR, "tests", "test_settings_button_visibility.py"),
