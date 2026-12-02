@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module gui_runner_mixin.py."""
+import json
 import os
 import re
 import subprocess
@@ -16,6 +17,8 @@ class GuiRunnerMixin(GuiIngestMixin):
     """Exécution des traitements en arrière-plan, suivi de progression et compteurs."""
 
     PROGRESS_LINE_RE = re.compile(r"^\[(\d+)/(\d+)\]\s*Extrait\s*:\s*(.+)$")
+    ANON_PROGRESS_RE = re.compile(r"^\[Anonymisation\s+(\d+)/(\d+)\]\s*(.+)$")
+    STATS_LIVE_PREFIX = "[STATS_LIVE]"
 
     controller: Any
     current_ini_var: tk.StringVar
@@ -45,27 +48,64 @@ class GuiRunnerMixin(GuiIngestMixin):
         """Affiche ou masque le journal détaillé d'exécution."""
         self.log_visible = not self.log_visible
         self.log_text.pack(fill="both", expand=True, pady=(0, 8)) if self.log_visible else self.log_text.pack_forget()  # type: ignore[attr-defined]
+    def _apply_live_stats_line(self, stripped: str) -> bool:
+        """Met à jour en direct les 5 tuiles de compteurs depuis [STATS_LIVE]."""
+        if not stripped.startswith(self.STATS_LIVE_PREFIX):
+            return False
+        raw_json: str = stripped[len(self.STATS_LIVE_PREFIX) :].strip()
+        try:
+            data = json.loads(raw_json)
+        except (ValueError, json.JSONDecodeError):
+            return True
+        if isinstance(data, dict) and hasattr(self, "stat_vars"):
+            for k in ("docs", "names", "coords", "ids", "locs"):
+                if k in data and k in self.stat_vars:  # type: ignore[attr-defined]
+                    self.stat_vars[k].set(str(int(data[k])))  # type: ignore[attr-defined]
+        return True
+
+    def _update_phase_progress_ui(
+        self, phase_label: str, cur_i: int, tot_i: int, item_name: str
+    ) -> None:
+        """Synchronise la barre de progression, le libellé et la bannière bleue."""
+        pct: float = min(100.0, (cur_i / max(1, tot_i)) * 100.0)
+        if hasattr(self, "progress"):
+            self.progress.stop()  # type: ignore[attr-defined]
+            self.progress.configure(mode="determinate", maximum=100.0, value=pct)  # type: ignore[attr-defined]
+        if hasattr(self, "run_progress_label_var"):
+            self.run_progress_label_var.set(  # type: ignore[attr-defined]
+                f"{phase_label} : {int(round(pct))} % ({cur_i}/{tot_i}) — {item_name}"
+            )
+        if hasattr(self, "_set_background_task") and getattr(self, "is_running", False):
+            self._set_background_task(  # type: ignore[attr-defined]
+                "pipeline_run", f"{phase_label} [{cur_i}/{tot_i}] : {item_name}"
+            )
+
     def _append_log(self, line: str) -> None:
-        """Ajoute une ligne au journal et met à jour la barre de progression et globale."""
+        """Ajoute une ligne au journal et met à jour progression et compteurs en direct."""
+        stripped: str = line.strip()
+        if self._apply_live_stats_line(stripped):
+            return
         self.log_text.configure(state="normal")  # type: ignore[attr-defined]
         self.log_text.insert("end", line + "\n")  # type: ignore[attr-defined]
         self.log_text.see("end")  # type: ignore[attr-defined]
         self.log_text.configure(state="disabled")  # type: ignore[attr-defined]
-        stripped: str = line.strip()
-        m = self.PROGRESS_LINE_RE.match(stripped)
-        if m and hasattr(self, "progress"):
-            cur_i, tot_i, fname = int(m.group(1)), max(1, int(m.group(2))), m.group(3).strip()
-            pct: float = min(100.0, (cur_i / tot_i) * 100.0)
-            self.progress.stop()  # type: ignore[attr-defined]
-            self.progress.configure(mode="determinate", maximum=100.0, value=pct)  # type: ignore[attr-defined]
-            if hasattr(self, "run_progress_label_var"):
-                self.run_progress_label_var.set(f"{int(round(pct))} % ({cur_i}/{tot_i}) — {fname}")  # type: ignore[attr-defined]
-            if hasattr(self, "_set_background_task") and getattr(self, "is_running", False):
-                self._set_background_task("pipeline_run", f"Extraction [{cur_i}/{tot_i}] : {fname}")  # type: ignore[attr-defined]
-        elif stripped and hasattr(self, "_set_background_task") and getattr(self, "is_running", False):
-            if "anonymis" in stripped.lower():
-                self._set_background_task("pipeline_run", f"Anonymisation : {stripped[:65]}")  # type: ignore[attr-defined]
-
+        m_ext = self.PROGRESS_LINE_RE.match(stripped)
+        if m_ext:
+            self._update_phase_progress_ui(
+                "Extraction", int(m_ext.group(1)), int(m_ext.group(2)), m_ext.group(3).strip()
+            )
+            return
+        m_anon = self.ANON_PROGRESS_RE.match(stripped)
+        if m_anon:
+            self._update_phase_progress_ui(
+                "Anonymisation", int(m_anon.group(1)), int(m_anon.group(2)), m_anon.group(3).strip()
+            )
+            return
+        if stripped and hasattr(self, "_set_background_task") and getattr(self, "is_running", False):
+            if "SECONDE PASSE" in stripped:
+                if hasattr(self, "run_progress_label_var"):
+                    self.run_progress_label_var.set("Seconde passe d'anonymisation (contacts découverts)...")  # type: ignore[attr-defined]
+                self._set_background_task("pipeline_run", "Seconde passe d'anonymisation...")  # type: ignore[attr-defined]
     def _open_discovered_contacts_review(self) -> None:
         """Ouvre l'étape 2 filtrée sur les contacts découverts et propose la ré-anonymisation."""
         self._reviewing_discovered_contacts = True
@@ -106,6 +146,7 @@ class GuiRunnerMixin(GuiIngestMixin):
             self.btn_main_run.configure(text="Lancer l'extraction et l'anonymisation")  # type: ignore[attr-defined]
             self.btn_fast_reanon.pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
             self.btn_after_run_next.configure(text="Étape suivante : Vérifier les noms ->")  # type: ignore[attr-defined]
+
     def _start_primary_workflow_job(self) -> None:
         """Lance le traitement principal selon le mode choisi."""
         self._start_job("extract_only" if self.workflow_mode == "lawyer" else "full_with_contacts", go_export_after=(self.workflow_mode == "lawyer"))
@@ -113,7 +154,6 @@ class GuiRunnerMixin(GuiIngestMixin):
     def _go_to_step_after_run(self) -> None:
         """Navigue vers l'étape suivant l'exécution."""
         self._show_page("export" if self.workflow_mode == "lawyer" else "audit")  # type: ignore[attr-defined]
-
     def _refresh_workspace_counters(self) -> None:
         """Actualise le tableau des sources référencées et les compteurs de pièces."""
         ini_path: str = self.current_ini_var.get()
@@ -188,8 +228,8 @@ class GuiRunnerMixin(GuiIngestMixin):
         self._set_buttons_state(False)
         self.progress.configure(mode="indeterminate", value=0)  # type: ignore[attr-defined]
         self.progress.start()  # type: ignore[attr-defined]
-        if hasattr(self, "run_progress_label_var"): self.run_progress_label_var.set("Analyse et extraction en cours...")  # type: ignore[attr-defined]
-        if hasattr(self, "_set_background_task"): self._set_background_task("pipeline_run", "Démarrage de l'extraction et de l'anonymisation...")  # type: ignore[attr-defined]
+        if hasattr(self, "run_progress_label_var"): self.run_progress_label_var.set("Extraction en cours...")  # type: ignore[attr-defined]
+        if hasattr(self, "_set_background_task"): self._set_background_task("pipeline_run", "Extraction en cours...")  # type: ignore[attr-defined]
         self._show_page("run")  # type: ignore[attr-defined]
         self.status_var.set("Traitement en cours, veuillez patienter...")
         threading.Thread(target=self._run_cli_worker, args=([self.controller.build_cli_command(ini_path, mode)], mode, go_export_after), daemon=True).start()

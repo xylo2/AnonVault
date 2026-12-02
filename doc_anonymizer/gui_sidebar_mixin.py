@@ -24,7 +24,7 @@ class GuiSidebarMixin:
         ("mode", "5", "Objectif (IA / Avocat)"),
         ("run", "6", "Lancer le traitement"),
         ("audit", "7", "Vérification humaine"),
-        ("contacts_export", "7b", "Export carnet (facultatif)"),
+        ("contacts_export", "7b", "Export carnet"),
         ("export", "8", "Résultats & Export"),
         ("deanon", "9", "Désanonymiser IA"),
         ("dossier_builder", "10", "Constituer dossier IA"),
@@ -59,13 +59,13 @@ class GuiSidebarMixin:
                 if is_active
                 else ("#cbd5e1" if enabled else "#64748b")
             )
-            btn_text: str = f"  {step_num}.  {label}"
+            btn_text: str = f" {step_num}. {label}"
             if use_ctk and ctk is not None:
                 btn = ctk.CTkButton(
                     parent,
                     text=btn_text,
                     anchor="w",
-                    height=34,
+                    height=33,
                     corner_radius=8,
                     fg_color=bg_c,
                     hover_color=UI_COLORS["primary_hover"] if is_active else UI_COLORS["sidebar_hover"],
@@ -75,7 +75,7 @@ class GuiSidebarMixin:
                     command=lambda k=key: on_select_page(k),
                 )
                 register_scalable_font(btn, "Segoe UI", 9, "bold" if is_active else "normal")
-                btn.pack(fill="x", padx=10, pady=2)
+                btn.pack(fill="x", padx=8, pady=2)
             else:
                 btn = tk.Button(
                     parent,
@@ -83,8 +83,8 @@ class GuiSidebarMixin:
                     anchor="w",
                     relief="flat",
                     bd=0,
-                    padx=12,
-                    pady=7,
+                    padx=8,
+                    pady=6,
                     bg=bg_c,
                     fg=fg_c,
                     activebackground=UI_COLORS["sidebar_hover"],
@@ -95,5 +95,5 @@ class GuiSidebarMixin:
                     command=lambda k=key: on_select_page(k),
                 )
                 register_scalable_font(btn, "Segoe UI", 9, "bold" if is_active else "normal")
-                btn.pack(fill="x", padx=10, pady=2)
+                btn.pack(fill="x", padx=8, pady=2)
             self.nav_buttons[key] = btn

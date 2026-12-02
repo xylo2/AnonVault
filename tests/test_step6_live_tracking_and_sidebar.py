@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+
+import os
+import shutil
+import sys
+import tempfile
+import tkinter as tk
+import unittest
+
+ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+from doc_anonymizer.config_manager import PipelineConfig
+from doc_anonymizer.gui_widgets import set_button_enabled_style
+from doc_anonymizer.pipeline_runner import DocAnonymizerPipelineRunner
+import gui_anonymizer
+
+
+class TestStep6LiveTrackingAndSidebar(unittest.TestCase):
+    """Vérifie le suivi en direct de l'Étape 6, la barre latérale et le contraste."""
+
+    def setUp(self) -> None:
+        self.tmp_root: str = tempfile.mkdtemp(prefix="test_step6_live_")
+        os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
+        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
+            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+                f_d.write("# Data\n")
+        self._orig_root: str = gui_anonymizer.ROOT_DIR
+        gui_anonymizer.ROOT_DIR = self.tmp_root
+        try:
+            self.app = gui_anonymizer.AnonymizerGuiApp()
+            self.app.withdraw()
+            self.app._sync_docs_tasks = True  # type: ignore[attr-defined]
+        except tk.TclError as exc:
+            gui_anonymizer.ROOT_DIR = self._orig_root
+            shutil.rmtree(self.tmp_root, ignore_errors=True)
+            self.skipTest(f"Environnement headless : {exc}")
+
+    def tearDown(self) -> None:
+        if hasattr(self, "app") and self.app is not None:
+            try:
+                self.app.destroy()
+            except tk.TclError:
+                pass
+        gui_anonymizer.ROOT_DIR = self._orig_root
+        shutil.rmtree(self.tmp_root, ignore_errors=True)
+
+    def test_sidebar_workspace_label_step7b_and_disabled_button_contrast(self) -> None:
+        self.assertEqual(self.app.sidebar_ws_var.get(), "Aucun dossier actif")
+        self.app.gate_new_name_var.set("Dossier_Suivi_Direct")
+        self.app._confirm_gate_and_workspace()
+        self.assertEqual(self.app.sidebar_ws_var.get(), "Dossier : Dossier_Suivi_Direct")
+
+        btn_7b = self.app.nav_buttons["contacts_export"]
+        self.assertEqual(btn_7b.cget("text").strip(), "7b. Export carnet")
+
+        btn_test = tk.Button(self.app, text="Action")
+        set_button_enabled_style(btn_test, False, active_variant="primary")
+        self.assertEqual(btn_test.cget("fg"), "#64748b")
+        btn_test.destroy()
+
+        self.app._refresh_workspaces(select_ini=os.path.join(self.tmp_root, "inexistant.ini"))
+        self.assertEqual(self.app.sidebar_ws_var.get(), "Aucun dossier actif")
+
+    def test_live_stats_and_phase_progress_updates(self) -> None:
+        self.app.gate_new_name_var.set("Dossier_Progression")
+        self.app._confirm_gate_and_workspace()
+        ini_p: str = self.app.current_ini_var.get()
+        paths = self.app.controller.resolve_workspace_paths(ini_p)
+
+        self.app._show_page("run")
+        self.app.is_running = True
+        self.app._append_log("[1/2] Extrait : piece_a.txt")
+        self.assertIn("Extraction : 50 % (1/2)", self.app.run_progress_label_var.get())
+
+        self.app._append_log('[STATS_LIVE] {"docs": 2, "names": 5, "coords": 3, "ids": 1, "locs": 4}')
+        self.assertEqual(self.app.stat_vars["docs"].get(), "2")
+        self.assertEqual(self.app.stat_vars["names"].get(), "5")
+        self.assertEqual(self.app.stat_vars["coords"].get(), "3")
+        self.assertEqual(self.app.stat_vars["ids"].get(), "1")
+        self.assertEqual(self.app.stat_vars["locs"].get(), "4")
+
+        self.app._append_log("    [Anonymisation 2/2] piece_b.txt")
+        self.assertIn("Anonymisation : 100 % (2/2)", self.app.run_progress_label_var.get())
+        self.app._append_log("=== SECONDE PASSE D'ANONYMISATION ===")
+        self.assertIn("Seconde passe", self.app.run_progress_label_var.get())
+        self.app.is_running = False
+
+        with open(os.path.join(paths["sources_dir"], "note.txt"), "w", encoding="utf-8") as f_s:
+            f_s.write("Document de test pour émission [STATS_LIVE].\n")
+        DocAnonymizerPipelineRunner(PipelineConfig(ini_p), prevent_sleep=False).run_all()
+        self.app._refresh_dashboard_cards()
+        self.assertEqual(self.app.stat_vars["docs"].get(), "1")
+
+
+if __name__ == "__main__":
+    unittest.main()

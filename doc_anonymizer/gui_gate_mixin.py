@@ -65,7 +65,6 @@ class GuiGateMixin:
         (self.frame_gate_existing if is_open else self.frame_gate_create).pack(
             fill="x", pady=(8, 4)
         )
-
     def _refresh_gate_workspace_panel(self) -> None:
         """Actualise la liste des dossiers isolés disponibles à l'accueil."""
         self.workspaces = self.controller.list_workspaces()
@@ -129,16 +128,28 @@ class GuiGateMixin:
             self._show_page("documents")  # type: ignore[attr-defined]
         except (ValueError, OSError) as exc:
             messagebox.showerror("Erreur", str(exc))
+    def _set_active_workspace_labels(self, workspace_label: str) -> None:
+        """Met à jour les libellés de dossier actif (badge, barre latérale, titre)."""
+        sr_suffix: str = " [Lecteur d'écran]" if _gw.SCREEN_READER_MODE else ""
+        base_title: str = "AnonVault — Pièces protégées"
+        sidebar_var = getattr(self, "sidebar_ws_var", None)
+        if workspace_label:
+            self.active_ws_badge_var.set(f"Dossier actif : {workspace_label}")
+            if sidebar_var is not None:
+                sidebar_var.set(f"Dossier : {workspace_label}")
+            self.title(f"{base_title} — Dossier : {workspace_label}{sr_suffix}")  # type: ignore[attr-defined]
+        else:
+            self.active_ws_badge_var.set("Dossier : aucun")
+            if sidebar_var is not None:
+                sidebar_var.set("Aucun dossier actif")
+            self.title(f"{base_title}{sr_suffix}")  # type: ignore[attr-defined]
 
     def _refresh_workspaces(self, select_ini: Optional[str] = None) -> None:
         """Active le dossier sélectionné et réinitialise les caches d'affichage."""
-        sr_suffix: str = " [Lecteur d'écran]" if _gw.SCREEN_READER_MODE else ""
-        base_title: str = "AnonVault — Pièces protégées"
         self.workspaces = self.controller.list_workspaces()
         if not self.workspaces:
             self.current_ini_var.set("")
-            self.active_ws_badge_var.set("Dossier : aucun")
-            self.title(f"{base_title}{sr_suffix}")  # type: ignore[attr-defined]
+            self._set_active_workspace_labels("")
             return
         target_ref: str = select_ini or self.current_ini_var.get()
         target_idx: int = next(
@@ -151,14 +162,12 @@ class GuiGateMixin:
         )
         if target_idx < 0:
             self.current_ini_var.set("")
-            self.active_ws_badge_var.set("Dossier : aucun")
-            self.title(f"{base_title}{sr_suffix}")  # type: ignore[attr-defined]
+            self._set_active_workspace_labels("")
             return
         lbl, selected_ini = self.workspaces[target_idx]
         self.current_ini_var.set(selected_ini)
         self.controller.save_last_opened_workspace(selected_ini)
-        self.active_ws_badge_var.set(f"Dossier actif : {lbl}")
-        self.title(f"{base_title} — Dossier : {lbl}{sr_suffix}")  # type: ignore[attr-defined]
+        self._set_active_workspace_labels(lbl)
         self._prewarm_cache_result = None
         self.duplicate_filter_items = []
         self._audit_loaded_for_ini = ""
