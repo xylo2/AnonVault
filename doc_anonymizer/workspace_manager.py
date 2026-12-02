@@ -173,7 +173,8 @@ class WorkspaceManager:
             "enable_audio": "true",
             "ignored_dirs": (
                 "extracted_texts, anonymized_results, output_contacts, audits, "
-                "pack_avocat, filtered_exports, retour_ia_brut, retour_ia_nominatif, "
+                "pack_avocat, filtered_exports, dossier_complet_ia, "
+                "retour_ia_brut, retour_ia_nominatif, "
                 "data, docs, venv, .venv, .git, __pycache__, common, tools, tests"
             ),
         }

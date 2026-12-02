@@ -5,7 +5,7 @@
 import json
 import os
 import sys
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from doc_anonymizer.audit_review_service import AuditReviewService
 from doc_anonymizer.chat_filter_manager import ChatFilterManager
@@ -302,6 +302,42 @@ class AnonymizerGuiController:
         out_dir: str = os.path.join(self.resolve_workspace_paths(ini_path)["workspace_root"], "retour_ia_nominatif")
         exported: List[str] = [DocumentDeanonymizer.export_deanonymized_file(fp, out_dir, proposals) for fp in file_paths if os.path.isfile(fp)]
         return exported, out_dir
+
+    def analyze_ai_report_for_dossier(
+        self, ini_path: str, raw_ai_text: str
+    ) -> Tuple[str, List[Dict[str, Any]]]:
+        """Désanonymise le compte-rendu IA et résout les pièces citées."""
+        paths = self.resolve_workspace_paths(ini_path)
+        deanon = DocumentDeanonymizer(paths)
+        proposals = deanon.analyze_text(raw_ai_text)
+        nominative_text: str = deanon.apply_replacements_to_text(raw_ai_text, proposals)
+        cited_items = AuditReviewService.resolve_ai_cited_pieces_details(paths, raw_ai_text)
+        return nominative_text, cited_items
+
+    def build_complete_dossier_from_ai(
+        self,
+        ini_path: str,
+        nominative_report_text: str,
+        selected_extracted_files: Optional[Set[str]] = None,
+        create_zip: bool = True,
+        export_dir: Optional[str] = None,
+    ) -> Tuple[int, str, str]:
+        """Constitue le dossier complet nominatif + bordereau + pièces originales."""
+        from doc_anonymizer.dossier_exporter import LawyerDossierExporter
+
+        paths = self.resolve_workspace_paths(ini_path)
+        target_dir: str = export_dir or os.path.join(paths["workspace_root"], "dossier_complet_ia")
+        exporter = LawyerDossierExporter(
+            results_dir=paths["results_dir"],
+            export_dir=target_dir,
+            transcriptions_dir=paths["transcriptions_dir"],
+            sources_dir=paths["sources_dir"],
+            mapping_file=paths["mapping_file"],
+            selected_extracted_files=selected_extracted_files,
+        )
+        return exporter.export_ai_complete_dossier(
+            nominative_report_text=nominative_report_text, create_zip=create_zip
+        )
 
     def detect_zip_files(self, ini_path: str) -> List[str]:
         """Fonction detect_zip_files."""

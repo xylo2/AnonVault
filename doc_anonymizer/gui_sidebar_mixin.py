@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Construction de la barre latérale de navigation (étapes 0 à 9)."""
+"""Construction de la barre latérale de navigation (étapes 0 à 10)."""
 
 import tkinter as tk
 from typing import Any, Callable, Dict, List, Tuple
@@ -27,11 +27,11 @@ class GuiSidebarMixin:
         ("audit", "7", "Vérification humaine"),
         ("export", "8", "Résultats & Export"),
         ("deanon", "9", "Désanonymiser IA"),
+        ("dossier_builder", "10", "Constituer dossier IA"),
     ]
 
     nav_buttons: Dict[str, Any]
     active_page_key: str
-
     def _build_sidebar_steps(
         self,
         parent: tk.Frame,

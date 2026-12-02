@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, Tuple
 from doc_anonymizer.gui_scroll_area import ScrollablePageContainer
 from doc_anonymizer.gui_sidebar_mixin import GuiSidebarMixin
 from doc_anonymizer.gui_widgets import (
-    UI_COLORS, make_styled_button, register_scalable_font, scaled_size,
+    UI_COLORS, register_scalable_font, scaled_size,
 )
 
 
@@ -65,6 +65,10 @@ class GuiNavigationMixin(GuiSidebarMixin):
             "Étape 9 — Désanonymiser les documents retournés par l'IA",
             "Restituez automatiquement les vraies identités dans la réponse rédigée par l'IA.",
         ),
+        "dossier_builder": (
+            "Étape 10 — Constituer un dossier complet depuis le compte-rendu IA",
+            "Assemblez le compte-rendu IA désanonymisé, le bordereau CSV, le recueil et les pièces originales citées.",
+        ),
     }
     def _set_background_task(self, task_key: str, message: str) -> None:
         """Met à jour une tâche de fond et actualise la bannière globale."""
@@ -112,6 +116,7 @@ class GuiNavigationMixin(GuiSidebarMixin):
             ("setup", self._build_page_setup), ("contacts_export", self._build_page_contacts_export), ("sms", self._build_page_sms),  # type: ignore[attr-defined]
             ("chats", self._build_page_chats), ("mode", self._build_page_mode), ("run", self._build_page_run),  # type: ignore[attr-defined]
             ("audit", self._build_page_audit), ("export", self._build_page_export), ("deanon", self._build_page_deanonymize),  # type: ignore[attr-defined]
+            ("dossier_builder", self._build_page_dossier_builder),  # type: ignore[attr-defined]
         )
         for key, build_fn in page_builders:
             frame = tk.Frame(self.page_container, bg=UI_COLORS["bg"])
@@ -126,6 +131,7 @@ class GuiNavigationMixin(GuiSidebarMixin):
         lbl_st = tk.Label(status_bar, textvariable=self.status_var, bg="#e2e8f0", fg="#1e293b", font=("Segoe UI", scaled_size(9)), anchor="w", padx=14)
         lbl_st.pack(side="left", fill="x", expand=True)
         register_scalable_font(lbl_st, "Segoe UI", 9, "normal")
+
     def _set_workflow_mode(self, mode: str, navigate: bool = False) -> None:
         """Définit l'objectif actif ('ia' ou 'lawyer') et navigue si demandé."""
         self.workflow_mode = mode if mode in {"ia", "lawyer"} else "ia"

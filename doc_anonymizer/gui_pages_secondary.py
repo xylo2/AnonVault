@@ -7,6 +7,7 @@ from tkinter import ttk
 from typing import Any, Dict
 from doc_anonymizer import gui_widgets as _gw
 from doc_anonymizer.gui_deanon_page_mixin import GuiDeanonPageMixin
+from doc_anonymizer.gui_dossier_builder_page import GuiDossierBuilderPageMixin
 from doc_anonymizer.gui_duplicates_page import GuiDuplicatesPageMixin
 from doc_anonymizer.gui_export_page_mixin import GuiExportPageMixin
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
@@ -17,9 +18,9 @@ from doc_anonymizer.gui_widgets import (
 
 
 class GuiSecondaryPagesMixin(
-    GuiDuplicatesPageMixin, GuiExportPageMixin, GuiDeanonPageMixin
+    GuiDuplicatesPageMixin, GuiExportPageMixin, GuiDeanonPageMixin, GuiDossierBuilderPageMixin
 ):
-    """Écrans doublons, mode, traitement, audit, export, désanonymisation."""
+    """Écrans doublons, mode, traitement, audit, export, désanonymisation et dossier IA."""
 
     pages: Dict[str, Any]
     controller: Any
@@ -112,6 +113,7 @@ class GuiSecondaryPagesMixin(
         make_styled_button(nav_row, text="<- Retour (Choisir l'objectif)", command=lambda: self._show_page("mode"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]
         self.btn_after_run_next = make_styled_button(nav_row, text="Étape suivante ->", command=self._go_to_step_after_run, variant="primary")  # type: ignore[attr-defined]
         self.btn_after_run_next.pack(side="right")
+
     def _build_page_audit(self) -> None:
         """Construit l'écran de contrôle qualité humain des noms résiduels."""
         parent = self.pages["audit"]

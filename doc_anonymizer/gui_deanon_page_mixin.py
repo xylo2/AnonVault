@@ -32,7 +32,6 @@ class GuiDeanonPageMixin:
         make_styled_button(bar, text="Vider la liste", command=self._clear_deanon_files, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
         self.deanon_files_var = tk.StringVar(value="Aucun document IA sélectionné pour le moment.")
         tk.Label(top, textvariable=self.deanon_files_var, bg=UI_COLORS["card"], fg="#1d4ed8", font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(8, 0))
-
         table_card = tk.Frame(parent, bg=UI_COLORS["card"], highlightbackground=UI_COLORS["border"], highlightthickness=1, padx=4, pady=4)
         table_card.pack(fill="both", expand=True, pady=(0, 8))
         cols = ("apply", "token", "proposed", "status", "count", "context")
@@ -75,4 +74,5 @@ class GuiDeanonPageMixin:
         nav_row = tk.Frame(parent, bg=UI_COLORS["bg"])
         nav_row.pack(fill="x", pady=(2, 0))
         make_styled_button(nav_row, text="<- Retour", command=lambda: self._show_page("export"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]
-        make_styled_button(nav_row, text="Générer les fichiers _nominatif ->", command=self._export_deanonymized_files, variant="success").pack(side="right")  # type: ignore[attr-defined]
+        make_styled_button(nav_row, text="Constituer dossier complet ->", command=lambda: self._show_page("dossier_builder"), variant="primary").pack(side="right", padx=(8, 0))  # type: ignore[attr-defined]
+        make_styled_button(nav_row, text="Générer les fichiers _nominatif", command=self._export_deanonymized_files, variant="success").pack(side="right")  # type: ignore[attr-defined]

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : pip install python-docx
 
 """Module dossier_exporter.py."""
 import csv
@@ -214,16 +213,50 @@ class LawyerDossierExporter:
     def collect_anonymized_pieces(self) -> List[Dict[str, str]]:
         """Fonction collect_anonymized_pieces."""
         return self.collect_nominative_pieces()
-    def export_lawyer_pack(self) -> Tuple[int, str]:
-        """Fonction export_lawyer_pack."""
-        pieces: List[Dict[str, str]] = self.collect_nominative_pieces()
-        if os.path.isdir(self.export_dir):
-            shutil.rmtree(self.export_dir, ignore_errors=True)
-        os.makedirs(self.export_dir, exist_ok=True)
-        pieces_sub: str = os.path.join(self.export_dir, "Pieces_Numerotees")
-        os.makedirs(pieces_sub, exist_ok=True)
+    def _write_recueil_docx(self, docx_path: str, pieces: List[Dict[str, str]]) -> None:
+        """Écrit le recueil chronologique Word des pièces retenues."""
+        if docx is None:
+            return
+        doc = docx.Document()
+        title = doc.add_heading("RECUEIL CHRONOLOGIQUE DES PIÈCES DU DOSSIER", level=0)
+        if title.runs:
+            next(iter(title.runs)).font.color.rgb = RGBColor(0x1F, 0x4E, 0x79)
+        doc.add_paragraph(
+            f"Total des pièces classées chronologiquement : {len(pieces)}.\n"
+            "Note : Les enregistrements audio sont accompagnés de leur transcription intégrale "
+            "et les images de leur extraction texte (OCR) ainsi que du fichier original numéroté."
+        )
+        doc.add_heading("Bordereau récapitulatif des pièces", level=1)
+        table = doc.add_table(rows=1, cols=4)
+        table.style = "Table Grid"
+        c0, c1, c2, c3 = next(iter(table.rows)).cells
+        c0.text, c1.text, c2.text, c3.text = "N° Pièce", "Date", "Intitulé", "Média original joint"
+        for p in pieces:
+            r0, r1, r2, r3 = table.add_row().cells
+            r0.text, r1.text, r2.text, r3.text = p["numero"], p["date"], p["intitule"], p["fichier_original_copie"] or "—"
+        for p in pieces:
+            doc.add_page_break()
+            h = doc.add_heading(f"{p['numero']} ({p['date']}) — {p['intitule']}", level=2)
+            if h.runs:
+                next(iter(h.runs)).font.color.rgb = RGBColor(0x1F, 0x4E, 0x79)
+            if p["fichier_original_copie"]:
+                note_p = doc.add_paragraph(f"Pièce originale jointe : {p['fichier_original_copie']}")
+                if note_p.runs:
+                    next(iter(note_p.runs)).bold = True
+            if p["type_media"] == "image" and p["chemin_original_source"] and os.path.isfile(p["chemin_original_source"]):
+                try:
+                    doc.add_picture(p["chemin_original_source"], width=Inches(5.6))
+                except Exception:
+                    pass
+            para = doc.add_paragraph(p["contenu"])
+            para.style.font.size = Pt(10)
+        doc.save(docx_path)
 
-        bordereau_csv: str = os.path.join(self.export_dir, "Bordereau_des_Pieces.csv")
+    def _populate_pieces_dir(
+        self, pieces_sub: str, bordereau_csv: str, pieces: List[Dict[str, str]], copy_all_originals: bool = False
+    ) -> None:
+        """Écrit le bordereau CSV, les transcriptions et copie les fichiers originaux."""
+        orig_col_header: str = "Fichier original joint" if copy_all_originals else "Fichier média original joint"
         with open(bordereau_csv, "w", encoding="utf-8-sig", newline="") as f_csv:
             writer = csv.writer(f_csv, delimiter=";")
             writer.writerow([
@@ -232,13 +265,19 @@ class LawyerDossierExporter:
                 "Type",
                 "Intitulé / Fichier source",
                 "Transcription / Texte OCR",
-                "Fichier média original joint",
+                orig_col_header,
             ])
-            for p in pieces:
+            for idx, p in enumerate(pieces, start=1):
                 orig_copied: str = p["fichier_original_copie"]
-                if orig_copied and p["chemin_original_source"] and os.path.isfile(p["chemin_original_source"]):
-                    shutil.copy2(p["chemin_original_source"], os.path.join(pieces_sub, orig_copied))
-
+                src_p: str = p["chemin_original_source"]
+                if copy_all_originals and not orig_copied and src_p and os.path.isfile(src_p):
+                    base_stem, orig_ext = os.path.splitext(os.path.basename(src_p))
+                    clean_st: str = re.sub(r"[^\w\-. ]+", "_", base_stem).strip("_")[:42] or f"Document_{idx:03d}"
+                    d_tag: str = p["date"] if p["date"] != "Date non précisée" else "0000-00"
+                    orig_copied = f"Piece_{idx:03d}_{d_tag}_{clean_st}_ORIGINAL{orig_ext.lower()}"
+                    p["fichier_original_copie"] = orig_copied
+                if orig_copied and src_p and os.path.isfile(src_p):
+                    shutil.copy2(src_p, os.path.join(pieces_sub, orig_copied))
                 writer.writerow([
                     p["numero"],
                     p["date"],
@@ -251,46 +290,23 @@ class LawyerDossierExporter:
                 with open(p_path, "w", encoding="utf-8") as f_p:
                     f_p.write(f"{p['numero']} — {p['date']} — {p['intitule']}\n")
                     if orig_copied:
-                        f_p.write(f"Média original joint : {orig_copied}\n")
+                        f_p.write(f"Fichier original joint : {orig_copied}\n")
                     f_p.write("=" * 70 + "\n\n")
                     f_p.write(p["contenu"] + "\n")
 
+    def export_lawyer_pack(self) -> Tuple[int, str]:
+        """Fonction export_lawyer_pack."""
+        pieces: List[Dict[str, str]] = self.collect_nominative_pieces()
+        if os.path.isdir(self.export_dir):
+            shutil.rmtree(self.export_dir, ignore_errors=True)
+        os.makedirs(self.export_dir, exist_ok=True)
+        pieces_sub: str = os.path.join(self.export_dir, "Pieces_Numerotees")
+        os.makedirs(pieces_sub, exist_ok=True)
+
+        bordereau_csv: str = os.path.join(self.export_dir, "Bordereau_des_Pieces.csv")
+        self._populate_pieces_dir(pieces_sub, bordereau_csv, pieces, copy_all_originals=False)
         docx_path: str = os.path.join(self.export_dir, "Recueil_Chronologique_Avocat.docx")
-        if docx is not None:
-            doc = docx.Document()
-            title = doc.add_heading("RECUEIL CHRONOLOGIQUE DES PIÈCES DU DOSSIER", level=0)
-            if title.runs:
-                next(iter(title.runs)).font.color.rgb = RGBColor(0x1F, 0x4E, 0x79)
-            doc.add_paragraph(
-                f"Total des pièces classées chronologiquement : {len(pieces)}.\n"
-                "Note : Les enregistrements audio sont accompagnés de leur transcription intégrale "
-                "et les images de leur extraction texte (OCR) ainsi que du fichier original numéroté."
-            )
-            doc.add_heading("Bordereau récapitulatif des pièces", level=1)
-            table = doc.add_table(rows=1, cols=4)
-            table.style = "Table Grid"
-            c0, c1, c2, c3 = next(iter(table.rows)).cells
-            c0.text, c1.text, c2.text, c3.text = "N° Pièce", "Date", "Intitulé", "Média original joint"
-            for p in pieces:
-                r0, r1, r2, r3 = table.add_row().cells
-                r0.text, r1.text, r2.text, r3.text = p["numero"], p["date"], p["intitule"], p["fichier_original_copie"] or "—"
-            for p in pieces:
-                doc.add_page_break()
-                h = doc.add_heading(f"{p['numero']} ({p['date']}) — {p['intitule']}", level=2)
-                if h.runs:
-                    next(iter(h.runs)).font.color.rgb = RGBColor(0x1F, 0x4E, 0x79)
-                if p["fichier_original_copie"]:
-                    note_p = doc.add_paragraph(f"Pièce originale jointe dans Pieces_Numerotees/ : {p['fichier_original_copie']}")
-                    if note_p.runs:
-                        next(iter(note_p.runs)).bold = True
-                if p["type_media"] == "image" and p["chemin_original_source"] and os.path.isfile(p["chemin_original_source"]):
-                    try:
-                        doc.add_picture(p["chemin_original_source"], width=Inches(5.6))
-                    except Exception:
-                        pass
-                para = doc.add_paragraph(p["contenu"])
-                para.style.font.size = Pt(10)
-            doc.save(docx_path)
+        self._write_recueil_docx(docx_path, pieces)
 
         zip_path: str = os.path.join(self.export_dir, "Pack_Avocat_Complet.zip")
         with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -301,3 +317,46 @@ class LawyerDossierExporter:
                 zf.write(os.path.join(pieces_sub, fn), arcname=os.path.join("Pieces_Numerotees", fn))
 
         return len(pieces), self.export_dir
+
+    def export_ai_complete_dossier(
+        self, nominative_report_text: str, create_zip: bool = True
+    ) -> Tuple[int, str, str]:
+        """Constitue le dossier complet nominatif depuis le compte-rendu IA."""
+        pieces: List[Dict[str, str]] = self.collect_nominative_pieces()
+        if os.path.isdir(self.export_dir):
+            shutil.rmtree(self.export_dir, ignore_errors=True)
+        os.makedirs(self.export_dir, exist_ok=True)
+        pieces_sub: str = os.path.join(self.export_dir, "Pieces_Originales")
+        os.makedirs(pieces_sub, exist_ok=True)
+
+        report_md: str = os.path.join(self.export_dir, "00_Compte_Rendu_IA_Nominatif.md")
+        DocumentTextUtils.atomic_write_text(report_md, nominative_report_text.strip() + "\n")
+        report_docx: str = os.path.join(self.export_dir, "00_Compte_Rendu_IA_Nominatif.docx")
+        if docx is not None:
+            doc_rep = docx.Document()
+            h_rep = doc_rep.add_heading("COMPTE-RENDU D'ANALYSE NOMINATIF", level=0)
+            if h_rep.runs:
+                next(iter(h_rep.runs)).font.color.rgb = RGBColor(0x1F, 0x4E, 0x79)
+            for para_ln in nominative_report_text.splitlines():
+                doc_rep.add_paragraph(para_ln)
+            doc_rep.save(report_docx)
+
+        bordereau_csv: str = os.path.join(self.export_dir, "01_Bordereau_des_Pieces.csv")
+        self._populate_pieces_dir(pieces_sub, bordereau_csv, pieces, copy_all_originals=True)
+        recueil_docx: str = os.path.join(self.export_dir, "02_Recueil_Chronologique.docx")
+        self._write_recueil_docx(recueil_docx, pieces)
+
+        zip_path: str = ""
+        if create_zip:
+            zip_path = os.path.join(self.export_dir, "Dossier_Complet_Nominatif.zip")
+            with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.write(report_md, arcname="00_Compte_Rendu_IA_Nominatif.md")
+                if os.path.isfile(report_docx):
+                    zf.write(report_docx, arcname="00_Compte_Rendu_IA_Nominatif.docx")
+                zf.write(bordereau_csv, arcname="01_Bordereau_des_Pieces.csv")
+                if os.path.isfile(recueil_docx):
+                    zf.write(recueil_docx, arcname="02_Recueil_Chronologique.docx")
+                for fn in sorted(os.listdir(pieces_sub)):
+                    zf.write(os.path.join(pieces_sub, fn), arcname=os.path.join("Pieces_Originales", fn))
+
+        return len(pieces), self.export_dir, zip_path

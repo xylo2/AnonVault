@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module audit_review_service.py."""
 import json
 import os
 import re
 from typing import Any, Dict, List, Set, Tuple
+from doc_anonymizer.text_utils import DocumentTextUtils
 
 
 class AuditReviewService:
@@ -48,7 +48,6 @@ class AuditReviewService:
         except OSError:
             pass
         return candidates
-
     @staticmethod
     def load_audit_occurrences(paths: Dict[str, str], candidate: str) -> List[Dict[str, str]]:
         """Fonction load_audit_occurrences."""
@@ -93,6 +92,7 @@ class AuditReviewService:
                         if len(occurrences) >= 25:
                             return occurrences
         return occurrences
+
     @staticmethod
     def remove_candidate_from_audit_files(paths: Dict[str, str], candidate: str) -> None:
         """Fonction remove_candidate_from_audit_files."""
@@ -143,18 +143,19 @@ class AuditReviewService:
                 if len(tok) >= 2:
                     f_ex.write(f"{tok.lower()}\n")
         cls.remove_candidate_from_audit_files(paths, clean_cand)
-
     @staticmethod
-    def resolve_ai_selected_extracted_files(paths: Dict[str, str], raw_ai_text: str) -> Set[str]:
-        """Fonction resolve_ai_selected_extracted_files."""
+    def resolve_ai_cited_pieces_details(
+        paths: Dict[str, str], raw_ai_text: str
+    ) -> List[Dict[str, Any]]:
+        """Résout chaque référence anonymisée citée par l'IA vers ses fichiers réels."""
         ws_root: str = paths["workspace_root"]
         trans_dir: str = paths["transcriptions_dir"]
-        mapping_lookup: Dict[str, str] = {}
+        mapping_lookup: Dict[str, Dict[str, str]] = {}
         for map_path in (
-            paths["mapping_file"],
+            paths.get("mapping_file", ""),
             os.path.join(os.path.dirname(paths["audit_report_file"]), "source_files_mapping.json"),
         ):
-            if not os.path.isfile(map_path):
+            if not map_path or not os.path.isfile(map_path):
                 continue
             try:
                 with open(map_path, "r", encoding="utf-8") as f_m:
@@ -163,26 +164,65 @@ class AuditReviewService:
                 if isinstance(files_map, dict):
                     for k, meta in files_map.items():
                         if isinstance(meta, dict) and meta.get("extracted_file"):
-                            mapping_lookup[str(k).strip().replace("\\", "/").lower()] = str(meta["extracted_file"])
+                            mapping_lookup[str(k).strip().replace("\\", "/").lower()] = {
+                                "extracted_file": str(meta.get("extracted_file") or ""),
+                                "original_source_file": str(meta.get("original_source_file") or ""),
+                            }
             except (OSError, json.JSONDecodeError):
                 pass
-        resolved: Set[str] = set()
+        items: List[Dict[str, Any]] = []
+        seen_ext: Set[str] = set()
         for raw_ln in (raw_ai_text or "").splitlines():
-            m = re.search(r"([^\s`\"':#]+\.txt)\b", raw_ln.strip(), re.IGNORECASE)
-            if not m:
-                continue
-            rel_candidate: str = m.group(1).replace("\\", "/").lstrip("./")
-            rel_low: str = rel_candidate.lower()
-            mapped: str = mapping_lookup.get(rel_low, "")
-            if not mapped:
-                mapped = next((ext_p for k_low, ext_p in mapping_lookup.items() if k_low.endswith(rel_low)), "")
-            if mapped and os.path.isfile(mapped):
-                resolved.add(os.path.normpath(mapped))
-                continue
-            trimmed_rel: str = re.sub(r"^extracted_texts/", "", rel_candidate, flags=re.IGNORECASE)
-            for base, rel_opt in ((ws_root, rel_candidate), (trans_dir, rel_candidate), (trans_dir, trimmed_rel)):
-                cand_p: str = os.path.normpath(os.path.join(base, rel_opt))
-                if os.path.isfile(cand_p):
-                    resolved.add(cand_p)
-                    break
-        return resolved
+            for m in re.finditer(r"([^\s`\"':#<>|;*?]+\.txt)\b", raw_ln.strip(), re.IGNORECASE):
+                rel_cand: str = m.group(1).replace("\\", "/").lstrip("./")
+                rel_low: str = rel_cand.lower()
+                meta_hit = mapping_lookup.get(rel_low)
+                if meta_hit is None:
+                    meta_hit = next((v for k_low, v in mapping_lookup.items() if k_low.endswith(rel_low)), None)
+                ext_p: str = ""
+                orig_p: str = ""
+                if meta_hit:
+                    ext_p = meta_hit.get("extracted_file", "")
+                    orig_p = meta_hit.get("original_source_file", "")
+                if not ext_p or not os.path.isfile(ext_p):
+                    trimmed: str = re.sub(r"^extracted_texts/", "", rel_cand, flags=re.IGNORECASE)
+                    for base, r_opt in ((ws_root, rel_cand), (trans_dir, rel_cand), (trans_dir, trimmed)):
+                        cand_p: str = os.path.normpath(os.path.join(base, r_opt))
+                        if os.path.isfile(cand_p):
+                            ext_p = cand_p
+                            break
+                if not ext_p or not os.path.isfile(ext_p):
+                    continue
+                norm_ext: str = os.path.normpath(ext_p)
+                if norm_ext.lower() in seen_ext:
+                    continue
+                seen_ext.add(norm_ext.lower())
+                parent_per: str = os.path.basename(os.path.dirname(os.path.dirname(norm_ext)))
+                period: str = (
+                    parent_per
+                    if re.fullmatch(r"20\d{2}-(?:0[1-9]|1[0-2])", parent_per)
+                    else (DocumentTextUtils.detect_period_in_text(os.path.basename(norm_ext)) or "Date non précisée")
+                )
+                real_label: str = (
+                    os.path.basename(orig_p)
+                    if (orig_p and os.path.isfile(orig_p))
+                    else os.path.basename(norm_ext)
+                )
+                items.append({
+                    "anon_ref": rel_cand,
+                    "extracted_file": norm_ext,
+                    "original_source_file": os.path.normpath(orig_p) if orig_p else "",
+                    "real_label": real_label,
+                    "period": period,
+                    "status": "Original disponible" if (orig_p and os.path.isfile(orig_p)) else "Transcription seule",
+                    "selected": True,
+                })
+        return items
+
+    @classmethod
+    def resolve_ai_selected_extracted_files(cls, paths: Dict[str, str], raw_ai_text: str) -> Set[str]:
+        """Retourne l'ensemble des chemins extraits cités dans le retour IA."""
+        return {
+            it["extracted_file"]
+            for it in cls.resolve_ai_cited_pieces_details(paths, raw_ai_text)
+        }
