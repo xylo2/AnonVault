@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 from typing import Dict, List, Optional, Pattern, Set
+from doc_anonymizer.date_range_filter import DateRangeFilter
 from doc_anonymizer.text_utils import DocumentTextUtils
 
 
@@ -181,6 +182,15 @@ class PipelineConfig:
         )
         self.extraction_workers: int = self._parser.getint(
             "extraction", "extraction_workers", fallback=0
+        )
+        self.date_from: str = self._parser.get(
+            "extraction", "date_from", fallback=""
+        ).strip()
+        self.date_to: str = self._parser.get(
+            "extraction", "date_to", fallback=""
+        ).strip()
+        self.date_filter: DateRangeFilter = DateRangeFilter(
+            date_from=self.date_from, date_to=self.date_to
         )
 
         raw_ignored: str = self._parser.get(

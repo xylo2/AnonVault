@@ -41,6 +41,8 @@ class WorkspaceSettingsManager:
             "enable_audio": cfg.getboolean("extraction", "enable_audio", fallback=True),
             "enable_diarization": cfg.getboolean("extraction", "enable_diarization", fallback=True),
             "whisper_model": cfg.get("extraction", "whisper_model", fallback="base").strip() or "base",
+            "date_from": cfg.get("extraction", "date_from", fallback="").strip(),
+            "date_to": cfg.get("extraction", "date_to", fallback="").strip(),
         }
 
     @staticmethod
@@ -63,6 +65,8 @@ class WorkspaceSettingsManager:
         cfg.set("extraction", "enable_ocr", "true" if values.get("enable_ocr") else "false")
         cfg.set("extraction", "enable_audio", "true" if values.get("enable_audio") else "false")
         cfg.set("extraction", "enable_diarization", "true" if values.get("enable_diarization", True) else "false")
+        cfg.set("extraction", "date_from", str(values.get("date_from") or "").strip())
+        cfg.set("extraction", "date_to", str(values.get("date_to") or "").strip())
         wm: str = str(values.get("whisper_model") or "base").strip()
         cfg.set("extraction", "whisper_model", wm if wm in WorkspaceSettingsManager.WHISPER_MODELS else "base")
         with open(ini_path, "w", encoding="utf-8") as f_out:
@@ -78,7 +82,7 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         self.title("Paramètres du dossier actif")
         scale: float = max(1.0, float(getattr(_gw, "UI_FONT_SCALE", 1.0)))
         win_w: int = min(int(round(760 * scale)), max(640, self.winfo_screenwidth() - 60))
-        win_h: int = min(int(round(680 * scale)), max(540, self.winfo_screenheight() - 80))
+        win_h: int = min(int(round(700 * scale)), max(540, self.winfo_screenheight() - 80))
         self.initial_size: Tuple[int, int] = (win_w, win_h)
         self.geometry(f"{win_w}x{win_h}")
         self.minsize(640, 540)
@@ -130,8 +134,16 @@ class WorkspaceSettingsDialog(tk.Toplevel):
             tk.Checkbutton(card_anon, text=txt, variable=var, bg=UI_COLORS["card"], fg=UI_COLORS["text"], font=("Segoe UI", 9)).pack(anchor="w")
 
     def _build_extraction_card(self, body: tk.Frame, data: Dict[str, Any]) -> None:
-        """Construit la carte des options OCR et transcription vocale."""
-        card_ext = make_card(body, title="Extraction OCR & Transcription Audio", accent_color="#059669")
+        """Construit la carte des options OCR, transcription vocale et période."""
+        card_ext = make_card(body, title="Extraction OCR, Audio & Période chronologique", accent_color="#059669")
+        row_dates = tk.Frame(card_ext, bg=UI_COLORS["card"])
+        row_dates.pack(fill="x", pady=(0, 6))
+        tk.Label(row_dates, text="Filtre chronologique — Du :", bg=UI_COLORS["card"], fg=UI_COLORS["text"], font=("Segoe UI", 9, "bold")).pack(side="left")
+        self.date_from_var = tk.StringVar(value=str(data["date_from"]))
+        make_modern_entry(row_dates, self.date_from_var, width=130, placeholder="JJ/MM/AAAA").pack(side="left", padx=(6, 10))
+        tk.Label(row_dates, text="au :", bg=UI_COLORS["card"], fg=UI_COLORS["text"], font=("Segoe UI", 9, "bold")).pack(side="left")
+        self.date_to_var = tk.StringVar(value=str(data["date_to"]))
+        make_modern_entry(row_dates, self.date_to_var, width=130, placeholder="JJ/MM/AAAA").pack(side="left", padx=(6, 0))
         self.ocr_var = tk.BooleanVar(value=bool(data["enable_ocr"]))
         self.audio_var = tk.BooleanVar(value=bool(data["enable_audio"]))
         self.diarization_var = tk.BooleanVar(value=bool(data["enable_diarization"]))
@@ -157,6 +169,8 @@ class WorkspaceSettingsDialog(tk.Toplevel):
             "enable_ocr": self.ocr_var.get(),
             "enable_audio": self.audio_var.get(),
             "enable_diarization": self.diarization_var.get(),
+            "date_from": self.date_from_var.get(),
+            "date_to": self.date_to_var.get(),
             "whisper_model": self.whisper_var.get(),
         })
         if self.on_saved is not None:

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module anonymization_runner.py."""
 from concurrent.futures import ThreadPoolExecutor
@@ -60,6 +59,19 @@ class DocumentAnonymizationRunner:
     def set_skipped_zips(self, skipped_zips: List[str]) -> None:
         """Fonction set_skipped_zips."""
         self.audit.stats["zip_ignores"] = list(skipped_zips)
+
+    def _is_transcription_in_date_range(self, norm_path: str) -> bool:
+        """Vérifie si la transcription entre dans la plage chronologique configurée."""
+        date_filter = getattr(self.config, "date_filter", None)
+        if date_filter is None or not date_filter.is_active:
+            return True
+        parent_period: str = os.path.basename(os.path.dirname(os.path.dirname(norm_path)))
+        detected: str = (
+            parent_period
+            if len(parent_period) == 7 and parent_period[4] == "-"
+            else (DocumentTextUtils.detect_period_in_text(os.path.basename(norm_path)) or "")
+        )
+        return date_filter.matches_period(detected)
 
     def initialize(self) -> bool:
         """Fonction initialize."""
@@ -136,6 +148,8 @@ class DocumentAnonymizationRunner:
     ) -> bool:
         """Fonction anonymize_single_file."""
         norm_path: str = os.path.normpath(transcription_path)
+        if not self._is_transcription_in_date_range(norm_path):
+            return False
         if not force_reprocess and norm_path in self.audit.already_processed:
             return False
         return self._process_single_file(norm_path)
@@ -182,7 +196,10 @@ class DocumentAnonymizationRunner:
                 ):
                     continue
                 norm_p: str = os.path.normpath(os.path.join(root_p, fname))
-                if norm_p not in self.audit.already_processed:
+                if (
+                    norm_p not in self.audit.already_processed
+                    and self._is_transcription_in_date_range(norm_p)
+                ):
                     pending.append(norm_p)
         if pending:
             workers: int = min(6, max(1, os.cpu_count() or 2), len(pending))

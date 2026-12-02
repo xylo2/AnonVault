@@ -158,7 +158,10 @@ class DocumentExtractionRunner:
     def _write_period_output(
         self, period: str, category: str, out_name: str, text: str
     ) -> Optional[str]:
-        """Nettoie, dédoublonne par empreinte SHA-256 et écrit la pièce extraite."""
+        """Nettoie, filtre par période, dédoublonne et écrit la pièce extraite."""
+        resolved_period: str = period or "Date_Inconnue"
+        if not self.config.date_filter.matches_period(resolved_period):
+            return None
         cleaned: str = DocumentTextUtils.clean_extracted_text(text)
         if not cleaned:
             return None
@@ -168,7 +171,7 @@ class DocumentExtractionRunner:
                 return None
             self._seen_content_hashes.add(digest)
         out_dir: str = os.path.join(
-            self.config.transcriptions_dir, period or "Date_Inconnue", category
+            self.config.transcriptions_dir, resolved_period, category
         )
         os.makedirs(out_dir, exist_ok=True)
         safe_fn: str = DocumentTextUtils.sanitize_filename_component(out_name)

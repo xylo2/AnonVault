@@ -7,6 +7,7 @@ import os
 import tkinter as tk
 from tkinter import messagebox
 from typing import Any, Dict, List, Optional, Set, Tuple
+from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.gui_dialogs import BeforeAfterPreviewDialog
 from doc_anonymizer.text_utils import DocumentTextUtils
 
@@ -201,6 +202,7 @@ class GuiAuditExportMixin:
         if not ini_path:
             return
         paths = self.controller.resolve_workspace_paths(ini_path)
+        cfg = PipelineConfig(ini_path)
         selected_set: Optional[Set[str]] = None
         if self.lawyer_filter_mode_var.get() == "ai_list":  # type: ignore[attr-defined]
             raw_list: str = self.txt_ai_pieces_list.get("1.0", "end-1c").strip()  # type: ignore[attr-defined]
@@ -216,6 +218,7 @@ class GuiAuditExportMixin:
             sources_dir=paths["sources_dir"],
             mapping_file=paths["mapping_file"],
             selected_extracted_files=selected_set,
+            date_filter=cfg.date_filter,
         )
         count, out_folder = exporter.export_lawyer_pack()
         if count == 0:

@@ -336,6 +336,7 @@ class AnonymizerGuiController:
         from doc_anonymizer.dossier_exporter import LawyerDossierExporter
 
         paths = self.resolve_workspace_paths(ini_path)
+        cfg = PipelineConfig(ini_path)
         target_dir: str = export_dir or os.path.join(paths["workspace_root"], "dossier_complet_ia")
         exporter = LawyerDossierExporter(
             results_dir=paths["results_dir"],
@@ -344,6 +345,7 @@ class AnonymizerGuiController:
             sources_dir=paths["sources_dir"],
             mapping_file=paths["mapping_file"],
             selected_extracted_files=selected_extracted_files,
+            date_filter=cfg.date_filter,
         )
         return exporter.export_ai_complete_dossier(
             nominative_report_text=nominative_report_text, create_zip=create_zip

@@ -9,6 +9,7 @@ import re
 import shutil
 import zipfile
 from typing import Dict, List, Optional, Set, Tuple
+from doc_anonymizer.date_range_filter import DateRangeFilter
 from doc_anonymizer.text_utils import DocumentTextUtils
 
 try:
@@ -43,6 +44,7 @@ class LawyerDossierExporter:
         sources_dir: Optional[str] = None,
         mapping_file: Optional[str] = None,
         selected_extracted_files: Optional[Set[str]] = None,
+        date_filter: Optional[DateRangeFilter] = None,
     ) -> None:
         """Fonction __init__."""
         self.results_dir: str = results_dir
@@ -58,6 +60,7 @@ class LawyerDossierExporter:
             if selected_extracted_files is not None
             else None
         )
+        self.date_filter: Optional[DateRangeFilter] = date_filter
     def _load_source_lookup(self) -> Tuple[Dict[str, str], Dict[str, str]]:
         """Fonction _load_source_lookup."""
         ext_to_orig: Dict[str, str] = {}
@@ -115,6 +118,12 @@ class LawyerDossierExporter:
             return from_body
         m_fallback = cls.MONTH_RE.search(filename)
         return m_fallback.group(1).replace("/", "-") if m_fallback else "0000-00"
+    def _matches_date_filter(self, date_tag: str) -> bool:
+        """Indique si la période AAAA-MM de la pièce entre dans date_filter."""
+        if self.date_filter is None or not self.date_filter.is_active:
+            return True
+        return self.date_filter.matches_period(date_tag)
+
     def collect_nominative_pieces(self) -> List[Dict[str, str]]:
         """Fonction collect_nominative_pieces."""
         ext_to_orig, stem_to_orig = self._load_source_lookup()
@@ -146,6 +155,8 @@ class LawyerDossierExporter:
                         continue
 
                     date_tag: str = self._resolve_piece_date(parent_period, fn, body)
+                    if not self._matches_date_filter(date_tag):
+                        continue
                     stem_low, _ = os.path.splitext(fn.lower())
                     orig_path: str = ext_to_orig.get(full_txt.lower()) or stem_to_orig.get(stem_low, "")
                     media_kind: str = self._detect_media_kind(orig_path, sub_cat)
@@ -165,7 +176,8 @@ class LawyerDossierExporter:
                     matches = list(self.HEADER_RE.finditer(content))
                     if not matches:
                         d_tag: str = self._resolve_piece_date("", fn, content)
-                        raw_entries.append((d_tag, fn, content.strip(), "", "document"))
+                        if self._matches_date_filter(d_tag):
+                            raw_entries.append((d_tag, fn, content.strip(), "", "document"))
                         continue
                     for idx, match in enumerate(matches):
                         src_label: str = match.group(1).strip()
@@ -175,7 +187,8 @@ class LawyerDossierExporter:
                         if not body_part:
                             continue
                         d_tag = self._resolve_piece_date("", src_label, body_part)
-                        raw_entries.append((d_tag, src_label, body_part, "", "document"))
+                        if self._matches_date_filter(d_tag):
+                            raw_entries.append((d_tag, src_label, body_part, "", "document"))
 
         raw_entries.sort(key=lambda item: (next(iter(item)), item[1].lower()))
         pieces: List[Dict[str, str]] = []
