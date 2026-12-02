@@ -325,12 +325,14 @@ class ContactCatalogImporter:
             item["decision"], item["selected"] = dec, (dec != "ignore")
             if d_name:
                 decisions_out[d_name.lower()] = dec
+            is_sms_disc: bool = str(item.get("source_origin") or "") == "SMS découvert"
             if dec != "ignore":
                 kept_contacts += 1
-                for ident in item.get("identifiers", []):
-                    val: str = str(ident).lstrip("* ").strip()
-                    if val and val not in kept_entries:
-                        kept_entries.append(val)
+                if not (is_sms_disc and dec == "undecided"):
+                    for ident in item.get("identifiers", []):
+                        val: str = str(ident).lstrip("* ").strip()
+                        if val and val not in kept_entries:
+                            kept_entries.append(val)
                 if d_name and d_name not in kept_entries:
                     kept_entries.append(d_name)
         with open(dec_path, "w", encoding="utf-8") as f_d:
