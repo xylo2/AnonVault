@@ -7,6 +7,7 @@ import re
 import sys
 import threading
 import tkinter as tk
+from tkinter import messagebox
 from typing import Any, Dict, List, Tuple
 
 
@@ -56,6 +57,7 @@ class GuiSmsTableMixin:
             self.sms_files_summary_var.set("Analyse des exports SMS en cours...")  # type: ignore[attr-defined]
         if hasattr(self, "_set_background_task"):
             self._set_background_task("sms_load", "Analyse des exports SMS...")  # type: ignore[attr-defined]
+
         def _bg() -> None:
             """Inspecte les exports SMS hors du thread principal."""
             try:
@@ -97,7 +99,6 @@ class GuiSmsTableMixin:
         )
         m = re.search(r"(\d+)", raw)
         return int(m.group(1)) if m else 0
-
     def _on_sms_view_changed(self) -> None:
         """Réinitialise la pagination, le scroll et rafraîchit la vue SMS."""
         self.sms_page_index = 0
@@ -114,6 +115,7 @@ class GuiSmsTableMixin:
             self.sms_filter_search_var.set(self.ent_sms_search.get())  # type: ignore[attr-defined]
         self.sms_page_index = 0
         self._render_sms_filter_tree(reset_scroll=True)
+
     def _sort_sms_by_column(self, col_id: str) -> None:
         """Trie les numéros SMS selon la colonne cliquée."""
         cur_col: str = getattr(self, "sms_sort_col", "count")
@@ -146,7 +148,6 @@ class GuiSmsTableMixin:
         if "is_short" in item:
             return bool(item["is_short"])
         return SmsFilterManager.is_short_number(str(item.get("phone") or ""))
-
     def _render_sms_filter_tree(self, reset_scroll: bool = False) -> None:
         """Affiche la page courante des numéros SMS dans le Treeview."""
         if not hasattr(self, "sms_filter_tree"):
@@ -156,85 +157,73 @@ class GuiSmsTableMixin:
             tree.delete(iid)
         tree.tag_configure("kept", background="#ecfdf5", foreground="#065f46")
         tree.tag_configure("ignored", background="#fef2f2", foreground="#991b1b")
-        cols_lbl = {
-            "keep": "STATUT", "phone": "NUMÉRO DE TÉLÉPHONE",
-            "name": "CONTACT ASSOCIÉ", "count": "MESSAGES",
-        }
+        cols_lbl = {"keep": "STATUT", "phone": "NUMÉRO DE TÉLÉPHONE", "name": "CONTACT ASSOCIÉ", "count": "MESSAGES"}
         cur_col: str = getattr(self, "sms_sort_col", "count")
         cur_rev: bool = getattr(self, "sms_sort_reverse", True)
         for col_id, base_lbl in cols_lbl.items():
             arrow: str = (" ▼" if cur_rev else " ▲") if cur_col == col_id else ""
-            tree.heading(
-                col_id, text=f"{base_lbl}{arrow}",
-                command=lambda c=col_id: self._sort_sms_by_column(c),
-            )
-        query: str = (
-            self.sms_filter_search_var.get().strip().lower()  # type: ignore[attr-defined]
-            if hasattr(self, "sms_filter_search_var")
-            else ""
-        )
-        view_mode: str = (
-            self.sms_filter_view_var.get()  # type: ignore[attr-defined]
-            if hasattr(self, "sms_filter_view_var")
-            else "Tous"
-        )
+            tree.heading(col_id, text=f"{base_lbl}{arrow}", command=lambda c=col_id: self._sort_sms_by_column(c))
+        query: str = self.sms_filter_search_var.get().strip().lower() if hasattr(self, "sms_filter_search_var") else ""  # type: ignore[attr-defined]
+        view_mode: str = self.sms_filter_view_var.get() if hasattr(self, "sms_filter_view_var") else "Tous"  # type: ignore[attr-defined]
         min_msgs: int = self._get_sms_min_messages()
         items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
         kept_total: int = sum(1 for it in items_list if it.get("selected"))
         short_total: int = sum(1 for it in items_list if self._is_short_sms_item(it))
         ignored_total: int = len(items_list) - kept_total
-        indexed = sorted(
-            enumerate(items_list),
-            key=lambda pair: self._sms_sort_key(next(reversed(pair))),
-            reverse=cur_rev,
-        )
+        indexed = sorted(enumerate(items_list), key=lambda pair: self._sms_sort_key(next(reversed(pair))), reverse=cur_rev)
         filtered: List[Tuple[int, Dict[str, Any]]] = []
         for orig_idx, item in indexed:
             is_kept: bool = bool(item.get("selected"))
             is_short: bool = self._is_short_sms_item(item)
-            if view_mode == "Gardés" and not is_kept:
+            if (view_mode == "Gardés" and not is_kept) or (view_mode == "Mis de côté" and is_kept) or (view_mode == "Numéros courts" and not is_short):
                 continue
-            if view_mode == "Mis de côté" and is_kept:
-                continue
-            if view_mode == "Numéros courts" and not is_short:
-                continue
-            if int(item.get("count", 0)) < min_msgs:
-                continue
-            if not self._matches_search_query(  # type: ignore[attr-defined]
-                query, str(item.get("phone") or ""), str(item.get("display_name") or "")
-            ):
+            if int(item.get("count", 0)) < min_msgs or not self._matches_search_query(query, str(item.get("phone") or ""), str(item.get("display_name") or "")):  # type: ignore[attr-defined]
                 continue
             filtered.append((orig_idx, item))
-        page_rows = self._paginate_and_update_controls(  # type: ignore[attr-defined]
-            filtered, "sms_page_index", "sms_page_info_var",
-            "btn_sms_prev_page", "btn_sms_next_page",
-        )
-        for orig_idx, item in page_rows:
+        for orig_idx, item in self._paginate_and_update_controls(filtered, "sms_page_index", "sms_page_info_var", "btn_sms_prev_page", "btn_sms_next_page"):  # type: ignore[attr-defined]
             is_kept = bool(item.get("selected"))
-            tree.insert(
-                "", "end", iid=str(orig_idx),
-                values=(
-                    "✓ Garder" if is_kept else "✕ Supprimer",
-                    str(item.get("phone") or ""),
-                    str(item.get("display_name") or ""),
-                    f"{item.get('count', 0)} SMS",
-                ),
-                tags=("kept" if is_kept else "ignored",),
-            )
+            tree.insert("", "end", iid=str(orig_idx), values=("✓ Garder" if is_kept else "✕ Supprimer", str(item.get("phone") or ""), str(item.get("display_name") or ""), f"{item.get('count', 0)} SMS"), tags=("kept" if is_kept else "ignored",))
         if reset_scroll:
             self._scroll_tree_to_top(tree)  # type: ignore[attr-defined]
         if hasattr(self, "sms_filter_summary_var"):
-            self.sms_filter_summary_var.set(  # type: ignore[attr-defined]
-                f"{kept_total} conservé(s) (vert) • {ignored_total} supprimé(s) (rouge) "
-                f"• {short_total} numéro(s) court(s) — Total : {len(items_list)}."
-            )
+            self.sms_filter_summary_var.set(f"{kept_total} conservé(s) (vert) • {ignored_total} supprimé(s) (rouge) • {short_total} numéro(s) court(s) — Total : {len(items_list)}.")  # type: ignore[attr-defined]
         if hasattr(self, "tabs_sms_view"):
-            self.tabs_sms_view.set_option_labels({  # type: ignore[attr-defined]
-                "Tous": f"Tous ({len(items_list)})",
-                "Gardés": f"Gardés ({kept_total})",
-                "Mis de côté": f"Mis de côté ({ignored_total})",
-                "Numéros courts": f"Numéros courts ({short_total})",
-            })
+            self.tabs_sms_view.set_option_labels({"Tous": f"Tous ({len(items_list)})", "Gardés": f"Gardés ({kept_total})", "Mis de côté": f"Mis de côté ({ignored_total})", "Numéros courts": f"Numéros courts ({short_total})"})  # type: ignore[attr-defined]
+    def _set_sms_row_decision(self, idx: int, selected: bool) -> None:
+        """Applique la décision garder/exclure à un numéro SMS et sauvegarde."""
+        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
+        if 0 <= idx < len(items_list):
+            items_list[idx]["selected"] = selected
+            self._render_sms_filter_tree()
+            self._persist_sms_filter_now()
+
+    def _open_sms_preview_dialog(self) -> None:
+        """Ouvre la modale d'aperçu des premiers et derniers SMS du correspondant."""
+        from doc_anonymizer.gui_sms_preview_dialog import SmsConversationPreviewDialog
+        from doc_anonymizer.sms_preview_service import SmsPreviewService
+
+        tree = getattr(self, "sms_filter_tree", None)
+        sel = tree.selection() if tree is not None else ()
+        if not sel:
+            messagebox.showinfo("Sélection requise", "Sélectionnez un correspondant SMS dans le tableau.")
+            return
+        iid: str = str(next(iter(sel)))
+        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
+        if not iid.isdigit() or not (0 <= int(iid) < len(items_list)):
+            return
+        idx: int = int(iid)
+        item = items_list[idx]
+        phone: str = str(item.get("phone") or "")
+        disp: str = str(item.get("display_name") or phone)
+        ini_path: str = self.current_ini_var.get()
+        xml_files: List[str] = self.controller.list_sms_export_files(ini_path) if ini_path else []
+        preview_data = SmsPreviewService.load_preview_messages(xml_files, phone)
+        SmsConversationPreviewDialog(
+            self, phone=phone, display_name=disp, preview_data=preview_data,  # type: ignore[arg-type]
+            on_keep=lambda: self._set_sms_row_decision(idx, True),
+            on_exclude=lambda: self._set_sms_row_decision(idx, False),
+        )
+
     def _toggle_sms_row_by_id(self, row_id: str) -> None:
         """Inverse l'état sélectionné d'une ligne SMS."""
         items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
@@ -263,9 +252,7 @@ class GuiSmsTableMixin:
     def _deselect_short_sms_numbers(self) -> None:
         """Désélectionne en masse les numéros SMS courts."""
         items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
-        changed: int = sum(
-            1 for it in items_list if self._is_short_sms_item(it) and it.get("selected")
-        )
+        changed: int = sum(1 for it in items_list if self._is_short_sms_item(it) and it.get("selected"))
         for item in items_list:
             if self._is_short_sms_item(item) and item.get("selected"):
                 item["selected"] = False
@@ -274,41 +261,21 @@ class GuiSmsTableMixin:
         self._persist_sms_filter_now()
         self.status_var.set(f"{changed} numéro(s) court(s) désélectionné(s).")
 
-    def _set_all_sms_numbers_selected(
-        self, selected: bool, exclusive: bool = False
-    ) -> None:
+    def _set_all_sms_numbers_selected(self, selected: bool, exclusive: bool = False) -> None:
         """Coche ou décoche les numéros SMS sélectionnés (ou tous ceux visibles)."""
         items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
-        sel = (
-            self.sms_filter_tree.selection()  # type: ignore[attr-defined]
-            if hasattr(self, "sms_filter_tree")
-            else ()
-        )
+        sel = self.sms_filter_tree.selection() if hasattr(self, "sms_filter_tree") else ()  # type: ignore[attr-defined]
         if sel and not exclusive:
             for iid in sel:
                 if str(iid).isdigit() and 0 <= int(iid) < len(items_list):
                     items_list[int(iid)]["selected"] = selected
         else:
-            query: str = (
-                self.sms_filter_search_var.get().strip().lower()  # type: ignore[attr-defined]
-                if hasattr(self, "sms_filter_search_var")
-                else ""
-            )
-            view_mode: str = (
-                self.sms_filter_view_var.get()  # type: ignore[attr-defined]
-                if hasattr(self, "sms_filter_view_var")
-                else "Tous"
-            )
+            query: str = self.sms_filter_search_var.get().strip().lower() if hasattr(self, "sms_filter_search_var") else ""  # type: ignore[attr-defined]
+            view_mode: str = self.sms_filter_view_var.get() if hasattr(self, "sms_filter_view_var") else "Tous"  # type: ignore[attr-defined]
             min_msgs: int = self._get_sms_min_messages()
             for item in items_list:
-                in_view: bool = (
-                    view_mode != "Numéros courts" or self._is_short_sms_item(item)
-                )
-                matches_q: bool = self._matches_search_query(  # type: ignore[attr-defined]
-                    query,
-                    str(item.get("phone") or ""),
-                    str(item.get("display_name") or ""),
-                )
+                in_view: bool = view_mode != "Numéros courts" or self._is_short_sms_item(item)
+                matches_q: bool = self._matches_search_query(query, str(item.get("phone") or ""), str(item.get("display_name") or ""))  # type: ignore[attr-defined]
                 if in_view and int(item.get("count", 0)) >= min_msgs and matches_q:
                     item["selected"] = selected
                 elif exclusive and selected:

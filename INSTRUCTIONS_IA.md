@@ -11,11 +11,12 @@ Consulter `docs/TOOLS_ENVIRONMENT_INTERFACE.md` (ou `../tools/docs/TOOLS_ENVIRON
 
 ## 1. Format & limites des blocs Markdown (transport uniquement)
 * **Encadrement obligatoire** : encadre **chaque** fichier ou fragment dans un bloc de code Markdown (trois backticks ouvrants et fermants), avec `=== END_FILE ===` placé **à l'extérieur** du bloc.
+* **Préfixe racine exact (mode multi-projet)** : conserve **impérativement** le préfixe de dossier tel qu'il apparaît dans les en-têtes de l'export (`--- AnonVault/... ---` -> `=== FILE: AnonVault/... ===`, `--- tools/... ---` -> `=== FILE: tools/... ===`), sans `/` initial ni `..`.
 * **Balise en 1re ligne à l'intérieur du bloc** :
-  * Fichier complet (≤ 65 lignes) : `=== FILE: chemin/relatif/fichier.ext ===`
-  * Fichier découpé (> 65 lignes sur disque, en `N` fragments de ≤ 65 lignes) : `=== FILE_PART: chemin/relatif/fichier.ext | 1/N ===`
+  * Fichier complet (≤ 65 lignes) : `=== FILE: Projet/chemin/relatif/fichier.ext ===`
+  * Fichier découpé (> 65 lignes sur disque, en `N` fragments de ≤ 65 lignes) : `=== FILE_PART: Projet/chemin/relatif/fichier.ext | 1/N ===`
   * Message de commit : `=== COMMIT_MESSAGE ===`
-* **Chemins & anti-virtualisation** : chemins relatifs à la racine sans `/` initial ni `..` ; **≤ 65 lignes par bloc Markdown** (viser 45–62), **≤ 88 car./ligne**, **max 2 à 3 blocs/réponse**.
+* **Limites anti-troncature** : **≤ 65 lignes par bloc Markdown** (viser 45–62), **≤ 88 car./ligne**, **max 2 à 3 blocs/réponse**.
 * **Zéro ellipse & intégrité `1/N..N/N`** : toujours livrer le code intégral de chaque bloc (`...` ou diffs interdits) et l'ensemble des fragments `1/N` à `N/N`.
 
 ## 2. Lisibilité humaine & taille des fichiers sur disque
