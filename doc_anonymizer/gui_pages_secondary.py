@@ -154,4 +154,5 @@ class GuiSecondaryPagesMixin(
         nav_row = tk.Frame(parent, bg=UI_COLORS["bg"])
         nav_row.pack(fill="x", pady=(2, 0))
         make_styled_button(nav_row, text="<- Retour (Traitement)", command=lambda: self._show_page("run"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]
-        make_styled_button(nav_row, text="Appliquer et passer à l'étape finale ->", command=self._apply_audit_and_go_export, variant="success").pack(side="right")  # type: ignore[attr-defined]
+        make_styled_button(nav_row, text="Export carnet (facultatif) ->", command=lambda: self._show_page("contacts_export"), variant="secondary").pack(side="right", padx=(8, 0))  # type: ignore[attr-defined]
+        make_styled_button(nav_row, text="Appliquer et passer aux résultats ->", command=self._apply_audit_and_go_export, variant="success").pack(side="right")  # type: ignore[attr-defined]

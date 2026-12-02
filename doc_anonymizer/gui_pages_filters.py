@@ -213,7 +213,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         ).pack(side="left")
         if use_ctk:
             btn_next_c = ctk.CTkButton(
-                nav_c, text="Étape suivante : Export contacts (opt.) ->",
+                nav_c, text="Étape suivante : Exports SMS ->",
                 command=self._save_contact_filter_and_continue,  # type: ignore[attr-defined]
                 fg_color=UI_COLORS["primary"], hover_color=UI_COLORS["primary_hover"],
                 text_color="#ffffff", corner_radius=10, height=40,
@@ -223,7 +223,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
             btn_next_c.pack(side="right")
         else:
             make_styled_button(
-                nav_c, text="Étape suivante : Export contacts (opt.) ->",
+                nav_c, text="Étape suivante : Exports SMS ->",
                 command=self._save_contact_filter_and_continue, variant="primary",  # type: ignore[attr-defined]
             ).pack(side="right")
     def _build_page_sms(self) -> None:
@@ -332,8 +332,8 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin):
         nav_s = tk.Frame(page, bg=UI_COLORS["bg"])
         nav_s.pack(fill="x", pady=(6, 0))
         make_styled_button(
-            nav_s, text="<- Retour (Export contacts)",
-            command=lambda: self._show_page("contacts_export"), variant="secondary",  # type: ignore[attr-defined]
+            nav_s, text="<- Retour (Contacts)",
+            command=lambda: self._show_page("setup"), variant="secondary",  # type: ignore[attr-defined]
         ).pack(side="left")
         if use_ctk:
             btn_next_s = ctk.CTkButton(

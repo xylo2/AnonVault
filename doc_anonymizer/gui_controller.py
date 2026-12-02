@@ -233,12 +233,21 @@ class AnonymizerGuiController:
                 pass
         return clean_new
     def export_clean_contacts_roster(
-        self, ini_path: str, items: List[Dict[str, Any]], output_path: str, format_label: str, scope: str = "both"
+        self,
+        ini_path: str,
+        items: List[Dict[str, Any]],
+        output_path: str,
+        format_label: str,
+        scope: str = "both",
+        source_filter: str = "all",
     ) -> int:
-        """Exporte un carnet de contacts nettoyé selon le périmètre et le format choisis."""
+        """Exporte un carnet de contacts nettoyé selon statut, source et format."""
         from doc_anonymizer.clean_contacts_exporter import CleanContactsRosterExporter
 
-        return CleanContactsRosterExporter.export_to_file(ini_path, items, output_path, format_label, scope=scope)
+        return CleanContactsRosterExporter.export_to_file(
+            ini_path, items, output_path, format_label,
+            scope=scope, source_filter=source_filter,
+        )
 
     def merge_contact_items(
         self, ini_path: str, selected_items: List[Dict[str, Any]], target_name: str, all_items: List[Dict[str, Any]]

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Tests unitaires de l'étape 2 bis : export facultatif du carnet de contacts."""
+"""Tests de l'étape 7 bis : export facultatif du carnet nettoyé en fin de parcours."""
 
+import csv
 import os
 import shutil
 import sys
@@ -19,7 +20,7 @@ import gui_anonymizer
 
 
 class TestContactsExportStep2B(unittest.TestCase):
-    """Vérifie le flux étape 2 -> 2 bis -> 3, les périmètres, formats et l'aide."""
+    """Vérifie le parcours Étape 2 -> 3, l'export après Étape 7, les filtres et les métadonnées."""
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_step2b_")
@@ -47,47 +48,62 @@ class TestContactsExportStep2B(unittest.TestCase):
                 pass
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-    def test_step2b_scopes_formats_and_help_popup(self) -> None:
-        """Vérifie l'exclusion des contacts ignorés, les 3 périmètres, les formats et l'aide."""
-        self.app.gate_new_name_var.set("Dossier_Step2B")
+    def test_end_of_workflow_export_scopes_sources_rich_fields_and_help(self) -> None:
+        """Vérifie Étape 2 -> 3, filtres statut/source, BDAY/ADR/NOTES et popup d'aide."""
+        self.app.gate_new_name_var.set("Dossier_Step7B")
         self.app._confirm_gate_and_workspace()
+        ini_p: str = self.app.current_ini_var.get()
+        paths = self.app.controller.resolve_workspace_paths(ini_p)
+
+        src_csv: str = os.path.join(paths["input_contacts_dir"], "carnet_initial.csv")
+        with open(src_csv, "w", encoding="utf-8-sig", newline="") as f_c:
+            f_c.write(
+                "First Name,Last Name,E-mail 1 - Value,Phone 1 - Value,Birthday,Address 1 - Formatted,Notes\n"
+                "Alice,Gardee,alice@ex.fr,0601020304,1988-04-12,\"10 rue Victor Hugo, Caen\",Note carnet Alice\n"
+            )
+
         self.app.contact_filter_items = [
-            {"display_name": "Alice Gardee", "alias": "Alice G.", "identifiers": ["alice@ex.fr", "0601020304"], "count": 4, "decision": "keep", "selected": True},
-            {"display_name": "Bob ATrier", "alias": "Bob A.", "identifiers": ["bob@ex.fr"], "count": 1, "decision": "undecided", "selected": True},
-            {"display_name": "Charlie Ignore", "alias": "Charlie I.", "identifiers": ["charlie@ex.fr"], "count": 0, "decision": "ignore", "selected": False},
+            {"display_name": "Alice Gardee", "alias": "Alice G.", "identifiers": ["alice@ex.fr", "0601020304"], "source_origin": "Carnet", "is_discovered": False, "count": 4, "decision": "keep", "selected": True},
+            {"display_name": "Bob Decouvert", "alias": "Bob D.", "identifiers": ["bob@ex.fr"], "source_origin": "E-mail découvert", "is_discovered": True, "count": 1, "decision": "undecided", "selected": True},
+            {"display_name": "Charlie Ignore", "alias": "Charlie I.", "identifiers": ["charlie@ex.fr"], "source_origin": "Carnet", "is_discovered": False, "count": 0, "decision": "ignore", "selected": False},
         ]
         self.app._save_contact_filter_and_continue()
-        self.assertEqual(self.app.active_page_key, "contacts_export")
+        self.assertEqual(self.app.active_page_key, "sms")
+
+        self.app._show_page("contacts_export")
         self.assertIn("2 contact(s) sélectionné(s)", self.app.contacts_export_summary_var.get())
         self.assertIn("1 contact(s) mis de côté exclu(s)", self.app.contacts_export_summary_var.get())
 
-        keep_lbl = next(lbl for lbl, code in CleanContactsRosterExporter.SCOPE_OPTIONS if code == CleanContactsRosterExporter.SCOPE_KEEP_ONLY)
-        self.app.contacts_export_scope_var.set(keep_lbl)
+        cat_only_lbl = next(lbl for lbl, code in CleanContactsRosterExporter.SOURCE_OPTIONS if code == CleanContactsRosterExporter.SOURCE_CATALOG_ONLY)
+        self.app.contacts_export_source_var.set(cat_only_lbl)
         self.app._refresh_contacts_export_summary()
         self.assertIn("1 contact(s) sélectionné(s)", self.app.contacts_export_summary_var.get())
 
-        out_vcf: str = os.path.join(self.tmp_root, "export_keep.vcf")
+        out_google: str = os.path.join(self.tmp_root, "export_rich.csv")
+        self.app.contacts_export_format_var.set(CleanContactsRosterExporter.FORMAT_GOOGLE_CSV)
+        with patch("tkinter.filedialog.asksaveasfilename", return_value=out_google):
+            self.app._export_clean_contacts_roster_ui()
+        with open(out_google, "r", encoding="utf-8-sig") as f_g:
+            rows = list(csv.DictReader(f_g))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["Name"], "Alice Gardee")
+        self.assertEqual(rows[0]["Birthday"], "1988-04-12")
+        self.assertEqual(rows[0]["Address 1 - Formatted"], "10 rue Victor Hugo, Caen")
+        self.assertEqual(rows[0]["Notes"], "Note carnet Alice")
+
+        disc_only_lbl = next(lbl for lbl, code in CleanContactsRosterExporter.SOURCE_OPTIONS if code == CleanContactsRosterExporter.SOURCE_DISCOVERED_ONLY)
+        self.app.contacts_export_source_var.set(disc_only_lbl)
+        out_vcf: str = os.path.join(self.tmp_root, "export_disc.vcf")
         self.app.contacts_export_format_var.set(CleanContactsRosterExporter.FORMAT_VCARD)
         with patch("tkinter.filedialog.asksaveasfilename", return_value=out_vcf):
             self.app._export_clean_contacts_roster_ui()
         with open(out_vcf, "r", encoding="utf-8") as f_v:
             vcf_txt: str = f_v.read()
-        self.assertIn("FN:Alice Gardee", vcf_txt)
-        self.assertNotIn("Bob ATrier", vcf_txt)
-        self.assertNotIn("Charlie Ignore", vcf_txt)
-
-        undec_lbl = next(lbl for lbl, code in CleanContactsRosterExporter.SCOPE_OPTIONS if code == CleanContactsRosterExporter.SCOPE_UNDECIDED_ONLY)
-        self.app.contacts_export_scope_var.set(undec_lbl)
-        out_outlook: str = os.path.join(self.tmp_root, "export_undec.csv")
-        self.app.contacts_export_format_var.set(CleanContactsRosterExporter.FORMAT_OUTLOOK_CSV)
-        with patch("tkinter.filedialog.asksaveasfilename", return_value=out_outlook):
-            self.app._export_clean_contacts_roster_ui()
-        with open(out_outlook, "r", encoding="utf-8-sig") as f_o:
-            out_txt: str = f_o.read()
-        self.assertIn("Bob ATrier", out_txt)
-        self.assertNotIn("Alice Gardee", out_txt)
-        self.assertNotIn("Charlie Ignore", out_txt)
+        self.assertIn("FN:Bob Decouvert", vcf_txt)
+        self.assertNotIn("Alice Gardee", vcf_txt)
 
         with patch("tkinter.messagebox.showinfo") as mock_help:
             self.app._show_contacts_export_help_popup()
-            mock_help.assert_called_once()
+            call_args = mock_help.call_args[0]
+            self.assertIn("https://", call_args[1])
+            self.assertIn("Importer", call_args[1])

@@ -33,10 +33,6 @@ class GuiNavigationMixin(GuiSidebarMixin):
             "Étape 2 / 8 — Vérifier les carnets détectés et les contacts à anonymiser",
             "Triez vos contacts (À trier / Garder / Mis de côté) avant l'anonymisation.",
         ),
-        "contacts_export": (
-            "Étape 2 bis — Exporter un carnet de contacts nettoyé (Facultatif)",
-            "Exportez vos contacts retenus (hors contacts mis de côté) vers Gmail, Apple iPhone/Mac ou Outlook.",
-        ),
         "sms": (
             "Étape 3 / 8 — Vérifier les exports SMS détectés et filtrer les numéros",
             "Les exports SMS (.xml) sont détectés automatiquement. Décochez les numéros hors dossier.",
@@ -56,6 +52,10 @@ class GuiNavigationMixin(GuiSidebarMixin):
         "audit": (
             "Étape 7 / 8 — Contrôle qualité humain (noms propres restants)",
             "Vérifiez les noms encore visibles : masquez-les ou ignorez les faux positifs.",
+        ),
+        "contacts_export": (
+            "Étape 7 bis — Exporter un carnet de contacts nettoyé (facultatif)",
+            "Exportez vos contacts retenus (hors contacts mis de côté) vers Gmail, Apple iPhone/Mac ou Outlook.",
         ),
         "export": (
             "Étape 8 / 8 — Consulter les résultats et exporter pour l'IA",

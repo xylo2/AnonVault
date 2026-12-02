@@ -135,7 +135,7 @@ class GuiContactActionsMixin:
         return "break"
 
     def _save_contact_filter_and_continue(self) -> None:
-        """Enregistre la sélection et propose la ré-anonymisation après revue des découverts."""
+        """Enregistre la sélection et passe directement à l'étape 3 (SMS)."""
         self._persist_contact_filter_now()  # type: ignore[attr-defined]
         ini_path: str = self.current_ini_var.get()
         was_reviewing: bool = bool(getattr(self, "_reviewing_discovered_contacts", False))
@@ -152,4 +152,4 @@ class GuiContactActionsMixin:
             ):
                 self._start_job("reset_anonymize_only")  # type: ignore[attr-defined]
                 return
-        self._show_page("contacts_export")  # type: ignore[attr-defined]
+        self._show_page("sms")  # type: ignore[attr-defined]
