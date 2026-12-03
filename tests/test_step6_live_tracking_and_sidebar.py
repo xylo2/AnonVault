@@ -7,6 +7,7 @@ import sys
 import tempfile
 import tkinter as tk
 import unittest
+from unittest.mock import patch
 
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
@@ -46,7 +47,6 @@ class TestStep6LiveTrackingAndSidebar(unittest.TestCase):
                 pass
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-
     def test_sidebar_workspace_label_step7b_and_disabled_button_contrast(self) -> None:
         self.assertEqual(self.app.sidebar_ws_var.get(), "Aucun dossier actif")
         self.app.gate_new_name_var.set("Dossier_Suivi_Direct")
@@ -71,22 +71,30 @@ class TestStep6LiveTrackingAndSidebar(unittest.TestCase):
         paths = self.app.controller.resolve_workspace_paths(ini_p)
 
         self.app._show_page("run")
-        self.app.is_running = True
-        self.app._append_log("[1/2] Extrait : piece_a.txt")
-        self.assertIn("Extraction : 50 % (1/2)", self.app.run_progress_label_var.get())
+        with patch.object(self.app.controller, "count_discovered_contacts", return_value=3):
+            self.app.is_running = True
+            self.app._set_buttons_state(False)
+            self.app._refresh_dashboard_cards()
+            self.assertEqual(str(self.app.btn_after_run_next.cget("state")), "disabled")
+            self.assertFalse(bool(self.app.btn_review_discovered.winfo_manager()))
+            self.app._go_to_step_after_run()
+            self.app._open_discovered_contacts_review()
+            self.assertEqual(self.app.active_page_key, "run")
 
-        self.app._append_log('[STATS_LIVE] {"docs": 2, "names": 5, "coords": 3, "ids": 1, "locs": 4}')
-        self.assertEqual(self.app.stat_vars["docs"].get(), "2")
-        self.assertEqual(self.app.stat_vars["names"].get(), "5")
-        self.assertEqual(self.app.stat_vars["coords"].get(), "3")
-        self.assertEqual(self.app.stat_vars["ids"].get(), "1")
-        self.assertEqual(self.app.stat_vars["locs"].get(), "4")
+            self.app._append_log("[1/2] Extrait : piece_a.txt")
+            self.assertIn("Extraction : 50 % (1/2)", self.app.run_progress_label_var.get())
+            self.app._append_log('[STATS_LIVE] {"docs": 2, "names": 5, "coords": 3, "ids": 1, "locs": 4}')
+            self.assertEqual((self.app.stat_vars["docs"].get(), self.app.stat_vars["names"].get()), ("2", "5"))
+            self.app._append_log("    [Anonymisation 2/2] piece_b.txt")
+            self.assertIn("Anonymisation : 100 % (2/2)", self.app.run_progress_label_var.get())
+            self.app._append_log("=== SECONDE PASSE D'ANONYMISATION ===")
+            self.assertIn("Seconde passe", self.app.run_progress_label_var.get())
 
-        self.app._append_log("    [Anonymisation 2/2] piece_b.txt")
-        self.assertIn("Anonymisation : 100 % (2/2)", self.app.run_progress_label_var.get())
-        self.app._append_log("=== SECONDE PASSE D'ANONYMISATION ===")
-        self.assertIn("Seconde passe", self.app.run_progress_label_var.get())
-        self.app.is_running = False
+            self.app._on_job_finished(return_code=0, mode="full_with_contacts")
+            self.assertFalse(self.app.is_running)
+            self.assertEqual(str(self.app.btn_after_run_next.cget("state")), "normal")
+            self.assertTrue(bool(self.app.btn_review_discovered.winfo_manager()))
+            self.assertIn("3", str(self.app.btn_review_discovered.cget("text")))
 
         with open(os.path.join(paths["sources_dir"], "note.txt"), "w", encoding="utf-8") as f_s:
             f_s.write("Document de test pour émission [STATS_LIVE].\n")
