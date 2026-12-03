@@ -1,20 +1,29 @@
-[tool.coverage.run]
-source = ["common", "doc_anonymizer", "tools"]
-omit = [
-    "*/__init__.py",
-    "*/tests/*",
-    "*/.venv/*",
-    "*/venv/*",
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anon-vault"
+version = "0.1.0"
+description = "Application 100 % locale et hors-ligne de préparation et d'anonymisation de pièces confidentielles."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+
+[project.optional-dependencies]
+dev = [
+    "coverage>=7.0",
 ]
 
-[tool.coverage.report]
-fail_under = 85.0
-show_missing = true
-skip_empty = true
-exclude_lines = [
-    "pragma: no cover",
-    "if __name__ == .__main__.:",
-    "if TYPE_CHECKING:",
-    "except tk\\.TclError:",
-    "raise NotImplementedError",
-]
+[tool.setuptools.packages.find]
+include = ["common*", "doc_anonymizer*", "tools*"]
+
+[tool.tests-runner]
+source_dirs = ["common", "doc_anonymizer", "tools"]
+extra_excluded_dirs = ["dossiers", "input_documents", "input_contacts", "extracted_texts", "anonymized_results", "output_contacts", "audits", "pack_avocat"]
+max_file_lines = 500
+warn_function_lines = 60
+max_function_lines = 250
+
+[tool.tests-runner.canonical_domains]
+"thunderbird.net" = "www.thunderbird.net"

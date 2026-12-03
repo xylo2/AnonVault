@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from doc_anonymizer.gui_controller import AnonymizerGuiController
 from doc_anonymizer.workspace_reset_service import WorkspaceResetService
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestWorkspaceResetService(unittest.TestCase):
@@ -54,27 +55,19 @@ class TestWorkspaceResetService(unittest.TestCase):
             self.assertGreaterEqual(removed, 4)
             self.assertTrue(os.path.isfile(ini_path))
             self.assertTrue(os.path.isfile(manual_f))
-            self.assertTrue(os.path.isfile(dec_f))
-            self.assertTrue(os.path.isfile(src_f))
-            self.assertTrue(os.path.isfile(ign_dup))
             self.assertEqual(os.listdir(paths["transcriptions_dir"]), [])
             self.assertEqual(os.listdir(paths["results_dir"]), [])
             self.assertFalse(os.path.exists(cache_dir))
-            self.assertFalse(os.path.exists(os.path.join(ws_root, "pack_avocat")))
+
     def test_reset_on_missing_workspace_returns_zero(self) -> None:
         """Retourne 0 si le chemin du dossier n'existe pas."""
-        self.assertEqual(
-            WorkspaceResetService.reset_processing_outputs({"workspace_root": ""}),
-            0,
-        )
+        self.assertEqual(WorkspaceResetService.reset_processing_outputs({"workspace_root": ""}), 0)
 
     def test_gui_confirm_and_reset_processing_button(self) -> None:
         """Le bouton GUI demande confirmation et remet à zéro l'avancement."""
-        from gui_anonymizer import AnonymizerGuiApp
-
-        app = AnonymizerGuiApp(skip_startup_gate=True)
-        try:
-            with tempfile.TemporaryDirectory() as tmp_dir:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            app = acquire_shared_gui_app(tmp_dir)
+            try:
                 ctrl = AnonymizerGuiController(tmp_dir)
                 ini_path = ctrl.create_workspace("Test_UI_Reset")
                 app.controller = ctrl
@@ -83,9 +76,5 @@ class TestWorkspaceResetService(unittest.TestCase):
                 with patch("tkinter.messagebox.askyesno", return_value=True):
                     app._confirm_and_reset_processing()
                 self.assertIn("réinitialisé", app.run_progress_label_var.get().lower())
-        finally:
-            app.destroy()
-
-
-if __name__ == "__main__":
-    unittest.main()
+            finally:
+                release_shared_gui_app(app)

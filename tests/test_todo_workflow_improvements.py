@@ -18,33 +18,30 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestTodoWorkflowImprovements(unittest.TestCase):
     """Vérifie la barre globale d'arrière-plan, la navigation fluide et le verrouillage."""
 
     def setUp(self) -> None:
-        """Initialise un dossier de test isolé et une instance GUI."""
+        """Initialise un dossier de test isolé et récupère l'instance GUI partagée."""
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_todo_ux_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
         for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
             with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
-        gui_anonymizer.ROOT_DIR = self.tmp_root
         try:
-            self.app = gui_anonymizer.AnonymizerGuiApp()
-            self.app.withdraw()
+            self.app = acquire_shared_gui_app(self.tmp_root)
         except tk.TclError as exc:
             gui_anonymizer.ROOT_DIR = self._orig_root
             shutil.rmtree(self.tmp_root, ignore_errors=True)
             self.skipTest(f"Environnement headless : {exc}")
         self.app.gate_new_name_var.set("Dossier_UX_Test")
         self.app._confirm_gate_and_workspace()
-        self.app.update()
     def tearDown(self) -> None:
-        """Stoppe toutes les progressbars, détruit la fenêtre et nettoie le dossier."""
-        self.app._closing = True
+        """Stoppe les progressbars, libère l'instance partagée et nettoie le dossier."""
         stack = [self.app]
         while stack:
             w = stack.pop()
@@ -58,11 +55,7 @@ class TestTodoWorkflowImprovements(unittest.TestCase):
                 stack.extend(w.winfo_children())
             except Exception:
                 pass
-        try:
-            self.app.update_idletasks()
-            self.app.destroy()
-        except Exception:
-            pass
+        release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
 

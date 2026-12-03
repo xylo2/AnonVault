@@ -17,6 +17,7 @@ if ROOT_DIR not in sys.path:
 
 from doc_anonymizer.clean_contacts_exporter import CleanContactsRosterExporter
 import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestContactsExportStep2B(unittest.TestCase):
@@ -29,23 +30,15 @@ class TestContactsExportStep2B(unittest.TestCase):
             with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
-        gui_anonymizer.ROOT_DIR = self.tmp_root
         try:
-            self.app = gui_anonymizer.AnonymizerGuiApp()
-            self.app.withdraw()
-            self.app._sync_docs_tasks = True  # type: ignore[attr-defined]
-            self.app._last_focus_refresh_ts = float("inf")
+            self.app = acquire_shared_gui_app(self.tmp_root)
         except tk.TclError as exc:
             gui_anonymizer.ROOT_DIR = self._orig_root
             shutil.rmtree(self.tmp_root, ignore_errors=True)
             self.skipTest(f"Environnement headless : {exc}")
 
     def tearDown(self) -> None:
-        if hasattr(self, "app") and self.app is not None:
-            try:
-                self.app.destroy()
-            except tk.TclError:
-                pass
+        release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
     def test_end_of_workflow_export_scopes_sources_rich_fields_and_help(self) -> None:

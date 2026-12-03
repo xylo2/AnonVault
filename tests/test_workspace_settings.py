@@ -19,6 +19,7 @@ from doc_anonymizer.workspace_settings_dialog import (
     WorkspaceSettingsDialog,
     WorkspaceSettingsManager,
 )
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestWorkspaceSettings(unittest.TestCase):
@@ -55,8 +56,7 @@ class TestWorkspaceSettings(unittest.TestCase):
     def test_dialog_geometry_scales_with_zoom(self) -> None:
         ini_path: str = self.ctrl.create_workspace("Dossier_Zoom_Parametres")
         try:
-            root = tk.Tk()
-            root.withdraw()
+            root = acquire_shared_gui_app(self.tmp_root)
         except tk.TclError as exc:
             self.skipTest(f"Environnement headless : {exc}")
         try:
@@ -68,4 +68,4 @@ class TestWorkspaceSettings(unittest.TestCase):
             self.assertEqual(dlg.minsize(), (640, 540))
             dlg.destroy()
         finally:
-            root.destroy()
+            release_shared_gui_app(root)

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from doc_anonymizer.audit_review_service import AuditReviewService
 from doc_anonymizer.gui_controller import AnonymizerGuiController
-from gui_anonymizer import AnonymizerGuiApp
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestAuditOccurrencesSync(unittest.TestCase):
@@ -47,7 +47,7 @@ class TestAuditOccurrencesSync(unittest.TestCase):
             self.assertEqual(occs[0]["matched_term"], "Valmont Élodie")
             self.assertIn("Elodie V.", occs[0]["anon_excerpt"])
 
-            app = AnonymizerGuiApp(skip_startup_gate=True)
+            app = acquire_shared_gui_app(tmp_dir)
             try:
                 app.controller = ctrl
                 app.current_ini_var.set(ini_path)
@@ -59,8 +59,4 @@ class TestAuditOccurrencesSync(unittest.TestCase):
                 self.assertEqual(rows[0], ("2x", "Elodie Valmont", "Elodie V."))
                 self.assertEqual(rows[1], ("0x (obsolète)", "Ancien Fantome", "Ancien F."))
             finally:
-                app.destroy()
-
-
-if __name__ == "__main__":
-    unittest.main()
+                release_shared_gui_app(app)

@@ -9,6 +9,7 @@ import tkinter as tk
 import unittest
 from doc_anonymizer.gui_dropdown import CleanDropdown
 import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestContactCumulativeFilters(unittest.TestCase):
@@ -21,22 +22,15 @@ class TestContactCumulativeFilters(unittest.TestCase):
             with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
-        gui_anonymizer.ROOT_DIR = self.tmp_root
         try:
-            self.app = gui_anonymizer.AnonymizerGuiApp()
-            self.app.withdraw()
-            self.app._sync_docs_tasks = True  # type: ignore[attr-defined]
+            self.app = acquire_shared_gui_app(self.tmp_root)
         except tk.TclError as exc:
             gui_anonymizer.ROOT_DIR = self._orig_root
             shutil.rmtree(self.tmp_root, ignore_errors=True)
             self.skipTest(f"Environnement headless : {exc}")
 
     def tearDown(self) -> None:
-        if hasattr(self, "app") and self.app is not None:
-            try:
-                self.app.destroy()
-            except tk.TclError:
-                pass
+        release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
     def test_cumulative_filters_no_domain_and_contextual_menu(self) -> None:
@@ -108,7 +102,4 @@ class TestContactCumulativeFilters(unittest.TestCase):
         dd = CleanDropdown(self.app, dd_var, [f"Opt {i}" for i in range(15)])
         dd._open_menu()
         dd._close_menu()
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.app.update_idletasks()

@@ -16,6 +16,7 @@ if ROOT_DIR not in sys.path:
 from doc_anonymizer.anonymization_runner import DocumentAnonymizationRunner
 from doc_anonymizer.config_manager import PipelineConfig
 import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestSmsContactLinker(unittest.TestCase):
@@ -31,25 +32,19 @@ class TestSmsContactLinker(unittest.TestCase):
         with open(os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8") as f_p:
             f_p.write("camille\nmarc\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
-        gui_anonymizer.ROOT_DIR = self.tmp_root
         try:
-            self.app = gui_anonymizer.AnonymizerGuiApp()
-            self.app.withdraw()
-            self.app._sync_docs_tasks = True  # type: ignore[attr-defined]
+            self.app = acquire_shared_gui_app(self.tmp_root)
         except tk.TclError as exc:
             gui_anonymizer.ROOT_DIR = self._orig_root
             shutil.rmtree(self.tmp_root, ignore_errors=True)
             self.skipTest(f"Environnement headless : {exc}")
 
     def tearDown(self) -> None:
-        """Détruit la fenêtre Tkinter et nettoie le répertoire temporaire."""
-        if hasattr(self, "app") and self.app is not None:
-            try:
-                self.app.destroy()
-            except tk.TclError:
-                pass
+        """Libère l'instance partagée et nettoie le répertoire temporaire."""
+        release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+
     def test_gui_assign_existing_and_create_new_contact_for_sms(self) -> None:
         """Vérifie l'association existante, la création manuelle et l'anonymisation."""
         self.app.gate_new_name_var.set("Dossier_SMS_Liaison")
@@ -77,6 +72,8 @@ class TestSmsContactLinker(unittest.TestCase):
         dlg = next(iter(dialogs))
         dlg.listbox.selection_set(0)  # type: ignore[attr-defined]
         dlg._confirm_existing()  # type: ignore[attr-defined]
+        if dlg.winfo_exists():
+            dlg.destroy()
 
         self.assertEqual(self.app.sms_filter_items[0]["display_name"], "Camille Dupont")
         self.assertTrue(self.app.sms_filter_items[0]["selected"])
@@ -87,6 +84,8 @@ class TestSmsContactLinker(unittest.TestCase):
         dlg2 = next(iter(dialogs2))
         dlg2.new_name_var.set("Marc Lefevre")  # type: ignore[attr-defined]
         dlg2._confirm_new()  # type: ignore[attr-defined]
+        if dlg2.winfo_exists():
+            dlg2.destroy()
 
         self.assertEqual(self.app.sms_filter_items[1]["display_name"], "Marc Lefevre")
         runner = DocumentAnonymizationRunner(PipelineConfig(ini_p))
@@ -94,7 +93,3 @@ class TestSmsContactLinker(unittest.TestCase):
         masked = runner.anonymize_text("Appels de 06 00 00 00 01 et 06 00 00 00 02.")
         self.assertIn("Camille D.", masked)
         self.assertIn("Marc L.", masked)
-
-
-if __name__ == "__main__":
-    unittest.main()

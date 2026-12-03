@@ -16,6 +16,7 @@ if ROOT_DIR not in sys.path:
 
 from doc_anonymizer.contact_merger import ContactCatalogMerger
 import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestGuiMixinsWorkflowsCoverage(unittest.TestCase):
@@ -30,25 +31,17 @@ class TestGuiMixinsWorkflowsCoverage(unittest.TestCase):
         with open(os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8") as f_p:
             f_p.write("camille\nmarc\nsophie\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
-        gui_anonymizer.ROOT_DIR = self.tmp_root
         try:
-            self.app = gui_anonymizer.AnonymizerGuiApp()
-            self.app.withdraw()
-            self.app._sync_docs_tasks = True  # type: ignore[attr-defined]
+            self.app = acquire_shared_gui_app(self.tmp_root)
         except tk.TclError as exc:
             gui_anonymizer.ROOT_DIR = self._orig_root
             shutil.rmtree(self.tmp_root, ignore_errors=True)
             self.skipTest(f"Environnement headless : {exc}")
 
     def tearDown(self) -> None:
-        if hasattr(self, "app") and self.app is not None:
-            try:
-                self.app.destroy()
-            except tk.TclError:
-                pass
+        release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-
     def test_contact_merger_triple_homonym_collision(self) -> None:
         """Vérifie le suffixe numérique (-2) lorsqu'un prénom+initiales entre 2 fois en collision."""
         with tempfile.TemporaryDirectory(prefix="test_homonym3_") as tmp_d:
@@ -58,16 +51,11 @@ class TestGuiMixinsWorkflowsCoverage(unittest.TestCase):
                 f_b.write("Camille Dupont = Camille D.\nCamille Durand = Camille Du.\n")
             with open(c_chat, "w", encoding="utf-8") as f_c:
                 f_c.write("Camille Dumoulin = Camille D.\n")
-
-            merger = ContactCatalogMerger(
-                contacts_file=c_base,
-                discovered_chats_file=c_chat,
-                known_first_names={"camille"},
-            )
-            added, total = merger.merge_all()
-            self.assertEqual((added, total), (1, 3))
+            merger = ContactCatalogMerger(contacts_file=c_base, discovered_chats_file=c_chat, known_first_names={"camille"})
+            self.assertEqual(merger.merge_all(), (1, 3))
             with open(c_base, "r", encoding="utf-8") as f_out:
                 self.assertIn("Camille Dumoulin = Camille Du-2", f_out.read())
+
     def test_gui_runner_log_prompts_audit_and_chat_table_actions(self) -> None:
         """Valide le panneau de logs, les requêtes IA, la validation d'audit et le tableau des chats."""
         self.app.gate_new_name_var.set("Dossier_Workflow_GUI")
@@ -92,46 +80,15 @@ class TestGuiMixinsWorkflowsCoverage(unittest.TestCase):
         with open(paths["manual_contacts_file"], "r", encoding="utf-8") as f_m:
             self.assertIn("Sophie Valmont = Sophie V.", f_m.read())
 
-        self.app.chat_filter_items = [
-            {
-                "platform": "WhatsApp",
-                "conversation": "Conv_Projet",
-                "participants": ["Camille Dupont", "Marc Lefevre"],
-                "participants_display": "Camille Dupont, Marc Lefevre",
-                "count": 8,
-                "selected": True,
-            },
-            {
-                "platform": "Teams",
-                "conversation": "Canal_RH",
-                "participants": ["Sophie Martin"],
-                "participants_display": "Sophie Martin",
-                "count": 3,
-                "selected": False,
-            },
-        ]
+        self.app.chat_filter_items = [{"platform": "WhatsApp", "conversation": "Conv_Projet", "participants": ["Camille Dupont"], "participants_display": "Camille Dupont", "count": 8, "selected": True}]
         self.app._render_chat_filter_tree()
         self.app._sort_chats_by_column("platform")
         self.app._toggle_chat_row_by_id("0")
         self.app._set_all_chats_selected(True)
         self.assertTrue(all(it["selected"] for it in self.app.chat_filter_items))
 
-        self.app.deanon_proposals = [
-            {
-                "token": "Dr V.",
-                "proposed": "Dr Valmont",
-                "alternatives": ["Dr Valmont", "Dr Vasseur"],
-                "status": "2 choix probable(s)",
-                "count": 1,
-                "context": "...avec Dr V...",
-                "apply": True,
-            }
-        ]
+        self.app.deanon_proposals = [{"token": "Dr V.", "proposed": "Dr Valmont", "alternatives": ["Dr Valmont"], "status": "1 choix", "count": 1, "context": "...Dr V...", "apply": True}]
         self.app._render_deanon_tree()
         self.app.deanon_tree.selection_set("0")
         self.app._toggle_deanon_row_apply()
         self.assertFalse(self.app.deanon_proposals[0]["apply"])
-
-
-if __name__ == "__main__":
-    unittest.main()

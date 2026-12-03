@@ -1,4 +1,5 @@
 # Dépendances de base (GUI & extraction documentaire hors-ligne)
+tests-runner @ git+https://github.com/xylo2/TestsRunner.git
 document-extractor @ git+https://github.com/xylo2/DocumentExtractor.git
 text-anonymizer @ git+https://github.com/xylo2/TextAnonymizer.git
 contact-normalizer @ git+https://github.com/xylo2/ContactsNormalizer.git

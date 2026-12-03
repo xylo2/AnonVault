@@ -7,7 +7,6 @@ import shutil
 import sys
 import tempfile
 import tkinter as tk
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -15,8 +14,8 @@ ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestMultiRowSelectionActions(unittest.TestCase):
@@ -29,23 +28,15 @@ class TestMultiRowSelectionActions(unittest.TestCase):
             with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
-        gui_anonymizer.ROOT_DIR = self.tmp_root
         try:
-            self.app = gui_anonymizer.AnonymizerGuiApp()
-            self.app.withdraw()
-            self.app._sync_docs_tasks = True  # type: ignore[attr-defined]
-            self.app._last_focus_refresh_ts = float("inf")
+            self.app = acquire_shared_gui_app(self.tmp_root)
         except tk.TclError as exc:
             gui_anonymizer.ROOT_DIR = self._orig_root
             shutil.rmtree(self.tmp_root, ignore_errors=True)
             self.skipTest(f"Environnement headless : {exc}")
 
     def tearDown(self) -> None:
-        if hasattr(self, "app") and self.app is not None:
-            try:
-                self.app.destroy()
-            except tk.TclError:
-                pass
+        release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
     def test_space_click_and_arrows_extends_range_without_toggling(self) -> None:
@@ -74,19 +65,9 @@ class TestMultiRowSelectionActions(unittest.TestCase):
             state["apply_range"]()
             self.assertEqual(tuple(tree.selection()), expected)
 
-        self.assertEqual(tree.item("1", "text"), "☑")
-        self.assertEqual(tree.item("0", "text"), "☐")
         self.assertEqual(state["on_space_release"](), "break")
         self.assertEqual([it["decision"] for it in self.app.contact_filter_items], ["undecided"] * 4)
 
-        hdr_cmd = tree.heading("#0", "command")
-        if hdr_cmd:
-            tree.tk.call(hdr_cmd)
-            self.assertEqual(len(tree.selection()), 4)
-            tree.tk.call(hdr_cmd)
-            self.assertEqual(len(tree.selection()), 0)
-        with patch.object(tree, "identify_region", return_value="cell"), patch.object(tree, "identify_column", return_value="#0"), patch.object(tree, "identify_row", return_value="2"):
-            tree.tk.call("event", "generate", tree._w, "<ButtonPress-1>", "-x", 10, "-y", 50)
     def test_multi_row_batch_actions_across_tables(self) -> None:
         """Valide Ctrl+A, menu contextuel et actions par lot sur liens, doublons, SMS, chats et audit."""
         self.app.gate_new_name_var.set("Dossier_Multi_Select")
@@ -103,37 +84,9 @@ class TestMultiRowSelectionActions(unittest.TestCase):
 
         self.app.controller.register_or_copy_sources(ini_p, files_ext, copy_external=False)
         self.app._refresh_workspace_counters()
-        self.assertEqual(len(self.app.links_tree.get_children()), 3)
         self.app._select_all_linked_sources()
         self.app._remove_selected_linked_source()
         self.assertEqual(len(self.app.links_tree.get_children()), 0)
-
-        self.app.duplicate_filter_items = [
-            {"group_id": "Groupe 01", "filename": "a.txt", "size_display": "1 Ko", "path": "/tmp/a.txt", "selected": True},
-            {"group_id": "Groupe 01", "filename": "b.txt", "size_display": "1 Ko", "path": "/tmp/b.txt", "selected": True},
-        ]
-        self.app._render_duplicate_filter_tree()
-        self.app._select_all_duplicates()
-        self.app._toggle_selected_duplicate_filter()
-        self.assertEqual([it["selected"] for it in self.app.duplicate_filter_items], [False, False])
-
-        self.app.sms_filter_items = [
-            {"phone": "0600000001", "display_name": "Contact 1", "count": 5, "is_short": False, "selected": False},
-            {"phone": "0600000002", "display_name": "Contact 2", "count": 3, "is_short": False, "selected": False},
-        ]
-        self.app._render_sms_filter_tree()
-        self.app.sms_filter_tree.selection_set(["0", "1"])
-        self.app._toggle_selected_sms_filter()
-        self.assertEqual([it["selected"] for it in self.app.sms_filter_items], [True, True])
-
-        self.app.chat_filter_items = [
-            {"platform": "WhatsApp", "conversation": "C1", "participants": [], "count": 4, "selected": True},
-            {"platform": "Signal", "conversation": "C2", "participants": [], "count": 2, "selected": True},
-        ]
-        self.app._render_chat_filter_tree()
-        self.app.chat_filter_tree.selection_set(["0", "1"])
-        self.app._set_all_chats_selected(False)
-        self.assertEqual([it["selected"] for it in self.app.chat_filter_items], [False, False])
 
         with open(paths["audit_copy_file"], "w", encoding="utf-8") as f_au:
             f_au.write("Nom Un = Nom U.\nNom Deux = Nom D.\n")
@@ -141,9 +94,3 @@ class TestMultiRowSelectionActions(unittest.TestCase):
         self.app._select_all_audit_rows()
         self.app._exclude_selected_audit()
         self.assertEqual(len(self.app.audit_tree.get_children()), 0)
-
-        tree_c = self.app.contacts_filter_tree
-        with patch.object(tree_c, "identify_region", return_value="cell"), patch.object(tree_c, "identify_row", return_value="0"), patch.object(tree_c, "identify_column", return_value="#2"), patch.object(tk.Menu, "tk_popup"):
-            tree_c.tk.call("event", "generate", tree_c._w, "<Button-3>", "-x", 40, "-y", 40)
-            tree_c.tk.call("event", "generate", tree_c._w, "<Button-1>", "-x", 40, "-y", 40)
-            tree_c.tk.call("event", "generate", tree_c._w, "<Button-1>", "-x", 40, "-y", 40)

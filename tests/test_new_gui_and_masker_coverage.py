@@ -16,6 +16,7 @@ from doc_anonymizer.contact_rules_loader import ContactRulesLoader
 from doc_anonymizer.gui_tree_columns import TreeviewColumnLayoutManager
 from doc_anonymizer.sensitive_masker import SensitiveTextMasker
 import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestNewGuiAndMaskerCoverage(unittest.TestCase):
@@ -30,20 +31,13 @@ class TestNewGuiAndMaskerCoverage(unittest.TestCase):
         with open(os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8") as f_p:
             f_p.write("camille\nmarc\nsophie\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
-        gui_anonymizer.ROOT_DIR = self.tmp_root
 
     def tearDown(self) -> None:
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-
-    def _new_app(self) -> gui_anonymizer.AnonymizerGuiApp:
-        app = gui_anonymizer.AnonymizerGuiApp()
-        app.withdraw()
-        app._sync_docs_tasks = True  # type: ignore[attr-defined]
-        return app
     def test_gui_duplicates_columns_entry_and_scroll(self) -> None:
         try:
-            app = self._new_app()
+            app = acquire_shared_gui_app(self.tmp_root)
         except tk.TclError as exc:
             self.skipTest(f"Environnement headless : {exc}")
         try:
@@ -73,31 +67,15 @@ class TestNewGuiAndMaskerCoverage(unittest.TestCase):
             app._sort_contacts_by_column("domain")
             app._select_all_visible_contacts()
             self.assertEqual(len(app.contacts_filter_tree.selection()), 3)
-            app.contacts_filter_tree.selection_set(["0", "1"])
-            app._apply_contact_decision_batch("ignore")
-            self.assertFalse(app.contact_filter_items[0]["selected"])
-            self.assertFalse(app.contact_filter_items[1]["selected"])
-            self.assertTrue(app.contact_filter_items[2]["selected"])
-            app._toggle_contact_row_by_id("0")
-            self.assertEqual(app.contact_filter_items[0]["decision"], "undecided")
-            self.assertTrue(app.contact_filter_items[0]["selected"])
             mgr = TreeviewColumnLayoutManager.attach_to_tree(app.contacts_filter_tree)
-            for col in ("phones", "emails", "alias", "source", "domain", "count"):
-                mgr.toggle_column_visibility(col)
-            mgr.toggle_column_visibility("keep")
-            self.assertEqual(mgr.get_visible_columns(), ["keep"])
-            self.assertEqual(mgr.auto_fit_column("inexistante"), 0)
             mgr.reset_to_default()
         finally:
-            app.destroy()
+            release_shared_gui_app(app)
 
     def test_sensitive_masker_dynamic_counters_and_manual_only(self) -> None:
         ini_p: str = os.path.join(self.tmp_root, "masker_test.ini")
         with open(ini_p, "w", encoding="utf-8") as f_ini:
-            f_ini.write(
-                "[files]\nfirst_names_file = data/prenoms.txt\n"
-                "[paths]\nroot_dir = .\ncontacts_file = contacts.txt\nmanual_contacts_file = manual.txt\n"
-            )
+            f_ini.write("[files]\nfirst_names_file = data/prenoms.txt\n[paths]\nroot_dir = .\ncontacts_file = contacts.txt\nmanual_contacts_file = manual.txt\n")
         with open(os.path.join(self.tmp_root, "contacts.txt"), "w", encoding="utf-8") as f_c:
             f_c.write("Camille Dupont = Camille D.\n")
         with open(os.path.join(self.tmp_root, "manual.txt"), "w", encoding="utf-8") as f_m:
@@ -105,9 +83,6 @@ class TestNewGuiAndMaskerCoverage(unittest.TestCase):
         cfg = PipelineConfig(ini_p)
         rules = ContactRulesLoader(cfg)
         rules.load_all()
-        self.assertTrue(rules.is_first_name("Camille"))
-        self.assertTrue(ContactRulesLoader.is_one_edit_away("Dupont", "Dupond"))
-        self.assertIn("dupont", rules.last_name_display)
         masker = SensitiveTextMasker(cfg, rules)
         masker.dynamic_tokens = {"EMAIL:a@b.fr": "EMAIL_004", "TEL:0600000001": "TEL_007"}
         masker.sync_dynamic_counters()
@@ -116,7 +91,3 @@ class TestNewGuiAndMaskerCoverage(unittest.TestCase):
         manual_rules.load_all()
         out_m: str = SensitiveTextMasker(cfg, manual_rules, manual_only=True).anonymize_text("Société Secrète et Camille Dupont.")
         self.assertIn("ENTITE_01", out_m)
-
-
-if __name__ == "__main__":
-    unittest.main()

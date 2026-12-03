@@ -1,99 +1,72 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Adaptateur léger vers text_anonymizer.masker.SensitiveTextMasker."""
+"""Adaptateur mince vers text_anonymizer.SensitiveTextMasker pour AnonVault."""
 
-import os
+import inspect
 import re
-import sys
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
+
+from text_anonymizer import ContactRulesLoader, SensitiveTextMasker as _CoreMasker
+
 from doc_anonymizer.config_manager import PipelineConfig
-from doc_anonymizer.contact_rules_loader import ContactRulesLoader
-from doc_anonymizer.masker_lexicons import MaskerLexicons
-
-_ROOT: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _cand in (
-    os.path.join(os.path.dirname(_ROOT), "TextAnonymizer"),
-    os.path.join(os.path.dirname(_ROOT), "TextAnonymizer", "src"),
-):
-    if os.path.isdir(_cand):
-        if _cand in sys.path:
-            sys.path.remove(_cand)
-        sys.path.insert(0, _cand)
-
-from text_anonymizer.masker import (  # noqa: E402
-    SensitiveTextMasker as _LibSensitiveTextMasker,
-)
 
 
-class SensitiveTextMasker:
-    """Délègue le masquage contextuel multi-passes à TextAnonymizer."""
+class _MaskerMeta(type):
+    """Délègue automatiquement les attributs de classe à _CoreMasker."""
 
-    SAFE_UPPER_WORDS = MaskerLexicons.SAFE_UPPER_WORDS
-    EXTRA_SAFE_UPPER = MaskerLexicons.EXTRA_SAFE_UPPER
-    VERBS_AND_PRONOUNS_FOLLOWING_FIRSTNAME = (
-        MaskerLexicons.VERBS_AND_PRONOUNS_FOLLOWING_FIRSTNAME
-    )
-    CASE_SENSITIVE_LOCATIONS = MaskerLexicons.CASE_SENSITIVE_LOCATIONS
-    _EN_STREET_RE = re.compile(
-        r"\b\d{1,5}\s+[A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,3}\s+"
-        r"(?:[Ss]treet|[Ss][Tt]\.|[Rr]oad|[Rr][Dd]\.|[Aa]venue|[Aa][Vv][Ee]\.|[Ll]ane|[Dd]rive)\b"
-    )
+    def __getattr__(cls, name: str) -> Any:
+        """Retourne l'attribut de classe correspondant sur _CoreMasker."""
+        return getattr(_CoreMasker, name)
 
-    def __init__(
-        self,
-        config: PipelineConfig,
-        rules: ContactRulesLoader,
-        manual_only: bool = False,
-        vault: Optional[Any] = None,
-    ) -> None:
-        """Initialise l'adaptateur autour de lib_config et lib_rules partagés."""
-        self.config: PipelineConfig = config
-        self.rules: ContactRulesLoader = rules
-        self.manual_only: bool = manual_only
-        self.vault: Optional[Any] = vault
-        self.dynamic_tokens: Dict[str, str] = {}
-        self.email_counter: int = 1
-        self.phone_counter: int = 1
-        self.regex_compiled: bool = False
-        self._engine = _LibSensitiveTextMasker(
-            rules.lib_config, rules.lib_rules, manual_only=manual_only, vault=vault
-        )
+
+class SensitiveTextMasker(metaclass=_MaskerMeta):
+    """Façade compatible avec AnonVault délégant le masquage à text_anonymizer."""
+
+    def __init__(self, config: PipelineConfig, rules: ContactRulesLoader, manual_only: bool = False, vault: Optional[Any] = None, **kwargs: Any) -> None:
+        """Initialise le moteur de masquage partagé avec les règles chargées."""
+        self.config, self.rules, self.manual_only = config, rules, manual_only
+        core_cfg, core_rules, core_vault = getattr(config, "_core", config), getattr(rules, "_core", rules), getattr(vault, "_core", vault)
+        try:
+            self._engine: _CoreMasker = _CoreMasker(core_cfg, core_rules, manual_only=manual_only, vault=core_vault, **kwargs)
+        except TypeError:
+            self._engine = _CoreMasker(core_cfg, core_rules, manual_only=manual_only)
+            if core_vault is not None:
+                self._engine.vault = core_vault
+        self._accepts_stats: bool = "stats" in inspect.signature(self._engine.anonymize_text).parameters
+
+    def __getattr__(self, name: str) -> Any:
+        """Délègue tout attribut ou méthode non redéfini au moteur _CoreMasker."""
+        return getattr(self._engine, name)
+
+    @property
+    def dynamic_tokens(self) -> Dict[str, str]:
+        """Expose le cache des jetons dynamiques attribués."""
+        return self._engine.dynamic_tokens
+
+    @dynamic_tokens.setter
+    def dynamic_tokens(self, value: Dict[str, str]) -> None:
+        """Met à jour le cache des jetons dynamiques et resynchronise les compteurs."""
+        self._engine.dynamic_tokens = value
+        self.sync_dynamic_counters()
 
     def sync_dynamic_counters(self) -> None:
-        """Synchronise les compteurs EMAIL_XXX et TEL_XXX avec le moteur externe."""
-        self._engine.dynamic_tokens = self.dynamic_tokens
-        self._engine.email_counter = self.email_counter
-        self._engine.phone_counter = self.phone_counter
-        self._engine.sync_dynamic_counters()
-        self.email_counter = self._engine.email_counter
-        self.phone_counter = self._engine.phone_counter
+        """Recalibre les compteurs dynamiques selon les jetons déjà alloués."""
+        counters: Dict[str, int] = getattr(self._engine, "dynamic_counters", {})
+        for tok in getattr(self._engine, "dynamic_tokens", {}).values():
+            match = re.fullmatch(r"([A-Z_]+)_(\d+)", str(tok))
+            if match:
+                prefix, num_val = match.group(1), int(match.group(2))
+                counters[prefix] = max(int(counters.get(prefix, 0)), num_val)
+                if prefix == "EMAIL" and hasattr(self._engine, "email_counter"):
+                    self._engine.email_counter = max(int(self._engine.email_counter), num_val + 1)
+                elif prefix == "TEL" and hasattr(self._engine, "phone_counter"):
+                    self._engine.phone_counter = max(int(self._engine.phone_counter), num_val + 1)
 
-    def compile_patterns(self) -> None:
-        """Synchronise la configuration et compile les motifs dans TextAnonymizer."""
-        self.rules._sync_config()
-        self.sync_dynamic_counters()
-        self._engine.compile_patterns()
-        self.regex_compiled = True
+    def get_dynamic_mapping_entries(self) -> List[Tuple[str, str]]:
+        """Retourne les correspondances dynamiques (valeur_brute, jeton) triées."""
+        return self._engine.get_dynamic_mapping_entries()
 
-    def anonymize_text(
-        self, text: str, stats_collector: Optional[Dict[str, int]] = None
-    ) -> str:
-        """Exécute le masquage via TextAnonymizer en conservant les compteurs."""
-        if not text:
-            return text
-        if not self.regex_compiled:
-            self.compile_patterns()
-        self._engine.dynamic_tokens = self.dynamic_tokens
-        self._engine.email_counter = self.email_counter
-        self._engine.phone_counter = self.phone_counter
-        prepared: str = (
-            self._EN_STREET_RE.sub("[ADRESSE_MASQUEE]", text)
-            if (not self.manual_only and self.config.mask_addresses)
-            else text
-        )
-        result: str = self._engine.anonymize_text(
-            prepared, stats_collector=stats_collector
-        )
-        self.email_counter = self._engine.email_counter
-        self.phone_counter = self._engine.phone_counter
-        return result
+    def anonymize_text(self, text: str, stats: Optional[Dict[str, int]] = None, stats_collector: Optional[Dict[str, int]] = None) -> str:
+        """Applique les règles explicites puis les détections contextuelles."""
+        target_stats = stats if stats is not None else stats_collector
+        return self._engine.anonymize_text(text, stats=target_stats) if self._accepts_stats else self._engine.anonymize_text(text)

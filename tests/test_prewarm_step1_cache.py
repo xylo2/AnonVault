@@ -4,6 +4,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import tkinter as tk
 import unittest
 from unittest.mock import patch
@@ -15,6 +16,7 @@ if ROOT_DIR not in sys.path:
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
 from doc_anonymizer.gui_widgets import set_ui_font_scale
 import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestPrewarmStep1CacheAndEntryFont(unittest.TestCase):
@@ -27,11 +29,9 @@ class TestPrewarmStep1CacheAndEntryFont(unittest.TestCase):
             with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
-        gui_anonymizer.ROOT_DIR = self.tmp_root
         try:
-            self.app = gui_anonymizer.AnonymizerGuiApp()
-            self.app.withdraw()
-            self.app._sync_docs_tasks = True  # type: ignore[attr-defined]
+            self.app = acquire_shared_gui_app(self.tmp_root)
+            self.app._force_async_bg = False  # type: ignore[attr-defined]
         except tk.TclError as exc:
             gui_anonymizer.ROOT_DIR = self._orig_root
             shutil.rmtree(self.tmp_root, ignore_errors=True)
@@ -40,10 +40,10 @@ class TestPrewarmStep1CacheAndEntryFont(unittest.TestCase):
     def tearDown(self) -> None:
         set_ui_font_scale(1.0)
         if hasattr(self, "app") and self.app is not None:
-            try:
-                self.app.destroy()
-            except tk.TclError:
-                pass
+            deadline: float = time.monotonic() + 2.0
+            while getattr(self.app, "_bg_tasks", None) and time.monotonic() < deadline:
+                time.sleep(0.02)
+        release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
 
@@ -52,28 +52,22 @@ class TestPrewarmStep1CacheAndEntryFont(unittest.TestCase):
         self.app._confirm_gate_and_workspace()
         ini_path: str = self.app.current_ini_var.get()
         paths = self.app.controller.resolve_workspace_paths(ini_path)
-
         ext_dir: str = os.path.join(self.tmp_root, "externe")
         os.makedirs(ext_dir, exist_ok=True)
         csv_p: str = os.path.join(ext_dir, "contacts.csv")
         with open(csv_p, "w", encoding="utf-8") as f_c:
             f_c.write("First Name,Last Name,E-mail 1 - Value\nCamille,Dupont,contact1@exemple.test\n")
-
-        self.app._ingest_selected_paths([csv_p])
+        with patch.object(self.app, "_trigger_silent_prewarm"):
+            self.app._ingest_selected_paths([csv_p])
+        self.app.controller.ws_manager.scan_workspace_step1(ini_path)
         cache_file: str = os.path.join(paths["workspace_root"], "audits", ".step1_scan_cache.json")
         self.assertTrue(os.path.isfile(cache_file))
-
         with patch.object(ContactCatalogImporter, "import_contact_file") as mock_imp:
             self.app._show_page("documents")
             self.app._advance_from_documents()
             mock_imp.assert_not_called()
-
         self.assertEqual(self.app.active_page_key, "setup")
 
     def test_entry_font_scales_with_ui_zoom(self) -> None:
         set_ui_font_scale(1.3)
         self.assertIn("13", str(self.app.entry_gate_new.cget("font")))
-
-
-if __name__ == "__main__":
-    unittest.main()

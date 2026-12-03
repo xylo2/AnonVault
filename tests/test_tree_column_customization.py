@@ -15,6 +15,7 @@ if ROOT_DIR not in sys.path:
 
 from doc_anonymizer.gui_tree_columns import TreeviewColumnLayoutManager
 import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestTreeColumnCustomization(unittest.TestCase):
@@ -27,20 +28,13 @@ class TestTreeColumnCustomization(unittest.TestCase):
             with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
-        gui_anonymizer.ROOT_DIR = self.tmp_root
 
     def tearDown(self) -> None:
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-
-    def _new_app(self) -> gui_anonymizer.AnonymizerGuiApp:
-        app = gui_anonymizer.AnonymizerGuiApp()
-        app.withdraw()
-        app._sync_docs_tasks = True  # type: ignore[attr-defined]
-        return app
     def test_reorder_hide_autofit_persist_and_reset(self) -> None:
         try:
-            app1 = self._new_app()
+            app1 = acquire_shared_gui_app(self.tmp_root)
         except tk.TclError as exc:
             self.skipTest(f"Environnement headless : {exc}")
 
@@ -78,9 +72,9 @@ class TestTreeColumnCustomization(unittest.TestCase):
             self.assertEqual(mgr1.get_visible_columns(), expected_reordered)
             self.assertTrue(os.path.isfile(app1._ui_prefs_file))
         finally:
-            app1.destroy()
+            release_shared_gui_app(app1)
 
-        app2 = self._new_app()
+        app2 = acquire_shared_gui_app(self.tmp_root)
         try:
             app2._refresh_workspaces(select_ini=ini_p)
             app2._show_page("setup")
@@ -94,8 +88,4 @@ class TestTreeColumnCustomization(unittest.TestCase):
             self.assertEqual(mgr2.get_visible_columns(), expected_all)
             self.assertEqual(int(tree2.column("alias", "width")), 150)
         finally:
-            app2.destroy()
-
-
-if __name__ == "__main__":
-    unittest.main()
+            release_shared_gui_app(app2)
