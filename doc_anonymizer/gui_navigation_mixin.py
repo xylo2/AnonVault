@@ -70,9 +70,8 @@ class GuiNavigationMixin(GuiSidebarMixin):
             "Assemblez le compte-rendu IA désanonymisé, le bordereau CSV, le recueil et les pièces originales citées.",
         ),
     }
-
     def _format_page_header(self, page_key: str) -> Tuple[str, str]:
-        """Calcule le titre avec compteur 'Étape X / Y' synchronisé et le sous-titre."""
+        """Calcule le titre avec compteur 'Étape X / Y' synchronisé."""
         base_title, sub = self.PAGE_TITLES.get(page_key, ("AnonVault", ""))
         if page_key == "export" and getattr(self, "workflow_mode", "ia") == "lawyer":
             base_title = "Générer et exporter le Pack Avocat Nominatif"
@@ -90,6 +89,23 @@ class GuiNavigationMixin(GuiSidebarMixin):
         if step_pos > 0 and total_steps > 0:
             return f"Étape {step_pos} / {total_steps} — {base_title}", sub
         return base_title, sub
+
+    def _sync_header_and_sidebar(self, page_key: str = "") -> None:
+        """Synchronise le compteur d'en-tête et la barre latérale."""
+        target_key: str = page_key or getattr(self, "active_page_key", "")
+        if not target_key:
+            return
+        title, sub = self._format_page_header(target_key)
+        if hasattr(self, "header_title_var"):
+            self.header_title_var.set(title)  # type: ignore[attr-defined]
+        if hasattr(self, "header_sub_var"):
+            self.header_sub_var.set(sub)  # type: ignore[attr-defined]
+        if hasattr(self, "sidebar_nav_frame"):
+            has_ws: bool = bool(self.current_ini_var.get())  # type: ignore[attr-defined]
+            self._build_sidebar_steps(
+                self.sidebar_nav_frame, self._show_page, has_workspace=has_ws  # type: ignore[attr-defined]
+            )
+
     def _set_background_task(self, task_key: str, message: str) -> None:
         """Met à jour une tâche de fond et actualise la bannière globale."""
         tasks = getattr(self, "_bg_tasks", {})
@@ -114,7 +130,6 @@ class GuiNavigationMixin(GuiSidebarMixin):
             self.global_bg_var.set("")
             if self.global_bg_frame.winfo_manager():
                 self.global_bg_frame.pack_forget()
-
     def _build_status_bars_and_pages(self, content_area: tk.Frame) -> None:
         """Construit les barres de statut, le conteneur défilant et toutes les pages."""
         self._bg_tasks: Dict[str, str] = {}
@@ -151,6 +166,7 @@ class GuiNavigationMixin(GuiSidebarMixin):
         lbl_st = tk.Label(status_bar, textvariable=self.status_var, bg="#e2e8f0", fg="#1e293b", font=("Segoe UI", scaled_size(9)), anchor="w", padx=14)
         lbl_st.pack(side="left", fill="x", expand=True)
         register_scalable_font(lbl_st, "Segoe UI", 9, "normal")
+
     def _set_workflow_mode(self, mode: str, navigate: bool = False) -> None:
         """Définit l'objectif actif ('ia' ou 'lawyer') et actualise navigation et en-tête."""
         self.workflow_mode = mode if mode in {"ia", "lawyer"} else "ia"
@@ -163,18 +179,7 @@ class GuiNavigationMixin(GuiSidebarMixin):
         if navigate:
             self._show_page("run")
             return
-        cur_key: str = getattr(self, "active_page_key", "")
-        if cur_key:
-            title, sub = self._format_page_header(cur_key)
-            if hasattr(self, "header_title_var"):
-                self.header_title_var.set(title)  # type: ignore[attr-defined]
-            if hasattr(self, "header_sub_var"):
-                self.header_sub_var.set(sub)  # type: ignore[attr-defined]
-            if hasattr(self, "sidebar_nav_frame"):
-                has_ws: bool = bool(self.current_ini_var.get())  # type: ignore[attr-defined]
-                self._build_sidebar_steps(
-                    self.sidebar_nav_frame, self._show_page, has_workspace=has_ws  # type: ignore[attr-defined]
-                )
+        self._sync_header_and_sidebar()
 
     def _show_page(self, page_key: str) -> None:
         """Affiche la page demandée et rafraîchit ses données."""
@@ -194,13 +199,8 @@ class GuiNavigationMixin(GuiSidebarMixin):
         self.pages[page_key].tkraise()  # type: ignore[attr-defined]
         if hasattr(self, "page_scroller"):
             self.page_scroller.reset_scroll()
-        title, sub = self._format_page_header(page_key)
-        self.header_title_var.set(title)  # type: ignore[attr-defined]
-        self.header_sub_var.set(sub)  # type: ignore[attr-defined]
         has_ws: bool = bool(self.current_ini_var.get())  # type: ignore[attr-defined]
-        self._build_sidebar_steps(
-            self.sidebar_nav_frame, self._show_page, has_workspace=has_ws  # type: ignore[attr-defined]
-        )
+        self._sync_header_and_sidebar(page_key)
         btn_ws = getattr(self, "btn_workspace_settings", None)
         if btn_ws is not None:
             if has_ws and page_key != "gate":

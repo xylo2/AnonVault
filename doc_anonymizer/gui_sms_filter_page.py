@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Construction de l'écran de filtrage des exports SMS (Étape 3)."""
+"""Construction de l'écran de filtrage des exports SMS."""
 
 import tkinter as tk
 from typing import Any, Dict
@@ -14,17 +14,17 @@ from doc_anonymizer.gui_widgets import (
 
 
 class GuiSmsFilterPageMixin:
-    """Construit l'écran étape 3 avec aperçu contextuel et association de contact."""
+    """Construit l'écran SMS avec aperçu contextuel et association de contact."""
 
     pages: Dict[str, Any]
 
     def _build_page_sms(self) -> None:
-        """Construit l'écran étape 3 (filtres, actions et aperçu des SMS)."""
+        """Construit l'écran SMS (filtres, actions et aperçu des messages)."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["sms"]
         card_s = make_card(
             page,
-            title="Étape 3 — Vérifier les exports SMS détectés et filtrer les numéros",
+            title="Vérifier les exports SMS détectés et filtrer les numéros",
             subtitle="Entrée : Aperçu des messages • Double-clic : basculer • Clic droit ou Ctrl+A.",
             accent_color=UI_COLORS["primary"],
         )

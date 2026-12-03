@@ -13,19 +13,19 @@ from doc_anonymizer.gui_widgets import (
 
 
 class GuiChatFilterPageMixin:
-    """Construit l'écran de filtrage des messageries et chats (Étape 4)."""
+    """Construit l'écran de filtrage des messageries et chats."""
 
     pages: Dict[str, Any]
 
     def _build_page_chats(self) -> None:
-        """Construit l'écran étape 4 (séparation visuelle Filtres vs Actions)."""
+        """Construit l'écran des messageries (séparation Filtres vs Actions)."""
         use_ctk: bool = bool(
             HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE
         )
         page = self.pages["chats"]
         card_ch = make_card(
             page,
-            title="Étape 4 — Vérifier les exports de messageries et sélectionner les conversations",
+            title="Vérifier les exports de messageries et sélectionner les conversations",
             subtitle="Double-clic : basculer. Clic droit, Maj/Ctrl+Clic ou Ctrl+A pour traiter un lot.",
             accent_color=UI_COLORS["primary"],
         )
@@ -140,7 +140,7 @@ class GuiChatFilterPageMixin:
         nav_ch = tk.Frame(page, bg=UI_COLORS["bg"])
         nav_ch.pack(fill="x", pady=(6, 0))
         make_styled_button(
-            nav_ch, text="<- Retour (Étape 3)",
+            nav_ch, text="<- Retour (Exports SMS)",
             command=lambda: self._show_page("sms"), variant="secondary",  # type: ignore[attr-defined]
         ).pack(side="left")
         if use_ctk:

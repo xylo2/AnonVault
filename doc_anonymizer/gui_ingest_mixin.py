@@ -128,6 +128,7 @@ class GuiIngestMixin:
             self._prewarm_cache_result = None
             self._refresh_workspace_counters()  # type: ignore[attr-defined]
             self.status_var.set(f"{removed_count} référence(s) externe(s) retirée(s).")
+
     def _ingest_selected_paths(self, paths_list: List[str]) -> None:
         """Référence ou copie les éléments sélectionnés et lance le pré-scan."""
         ini_path: str = self.current_ini_var.get()
@@ -206,9 +207,12 @@ class GuiIngestMixin:
         self._update_step1_bg_label("", token)
 
         def _finish_ui() -> None:
-            """Rafraîchit les compteurs et l'écran actif sur le thread Tkinter."""
+            """Rafraîchit les compteurs, l'en-tête et l'écran actif."""
             if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
                 return
+            self.duplicate_filter_items = list(dups)
+            if hasattr(self, "_sync_header_and_sidebar"):
+                self._sync_header_and_sidebar()  # type: ignore[attr-defined]
             if hasattr(self, "_refresh_workspace_counters"):
                 self._refresh_workspace_counters()  # type: ignore[attr-defined]
             cur_page: str = getattr(self, "active_page_key", "")
@@ -219,7 +223,6 @@ class GuiIngestMixin:
             elif cur_page == "chats" and hasattr(self, "_refresh_chat_filter_list"):
                 self._refresh_chat_filter_list()  # type: ignore[attr-defined]
             elif cur_page == "duplicates" and dups:
-                self.duplicate_filter_items = dups
                 if hasattr(self, "_render_duplicate_filter_tree"):
                     self._render_duplicate_filter_tree()  # type: ignore[attr-defined]
 
@@ -283,8 +286,8 @@ class GuiIngestMixin:
                 self._refresh_workspace_counters()  # type: ignore[attr-defined]
             else:
                 self._trigger_silent_prewarm()
+        self.duplicate_filter_items = dups
         if dups:
-            self.duplicate_filter_items = dups
             self._show_page("duplicates")  # type: ignore[attr-defined]
         else:
             self._show_page("setup")  # type: ignore[attr-defined]

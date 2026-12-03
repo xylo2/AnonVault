@@ -20,7 +20,7 @@ import gui_anonymizer
 
 
 class TestStep6LiveTrackingAndSidebar(unittest.TestCase):
-    """Vérifie le suivi en direct de l'Étape 6, la barre latérale et le contraste."""
+    """Vérifie le suivi en direct de l'Étape 6, la barre latérale et le compteur d'étapes."""
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_step6_live_")
@@ -63,6 +63,31 @@ class TestStep6LiveTrackingAndSidebar(unittest.TestCase):
 
         self.app._refresh_workspaces(select_ini=os.path.join(self.tmp_root, "inexistant.ini"))
         self.assertEqual(self.app.sidebar_ws_var.get(), "Aucun dossier actif")
+
+    def test_header_step_counter_synchronized_across_modes_and_duplicates(self) -> None:
+        self.app.gate_new_name_var.set("Dossier_Compteur_Etapes")
+        self.app._confirm_gate_and_workspace()
+
+        self.app._set_workflow_mode("ia", navigate=False)
+        self.app._show_page("documents")
+        self.assertTrue(self.app.header_title_var.get().startswith("Étape 1 / 11 —"))
+        self.app._show_page("contacts_export")
+        self.assertTrue(self.app.header_title_var.get().startswith("Étape 8 / 11 —"))
+        self.app._show_page("deanon")
+        self.assertTrue(self.app.header_title_var.get().startswith("Étape 10 / 11 —"))
+        self.app._show_page("dossier_builder")
+        self.assertTrue(self.app.header_title_var.get().startswith("Étape 11 / 11 —"))
+
+        self.app.duplicate_filter_items = [{"group_id": "G1", "path": "a.txt", "selected": True}]
+        self.app._sync_header_and_sidebar("dossier_builder")
+        self.assertTrue(self.app.header_title_var.get().startswith("Étape 12 / 12 —"))
+        self.app.duplicate_filter_items = []
+
+        self.app._set_workflow_mode("lawyer", navigate=False)
+        self.app._show_page("documents")
+        self.assertTrue(self.app.header_title_var.get().startswith("Étape 1 / 7 —"))
+        self.app._show_page("export")
+        self.assertTrue(self.app.header_title_var.get().startswith("Étape 7 / 7 —"))
 
     def test_live_stats_and_phase_progress_updates(self) -> None:
         self.app.gate_new_name_var.set("Dossier_Progression")

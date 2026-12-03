@@ -37,12 +37,12 @@ class GuiSidebarMixin:
     active_page_key: str
 
     def _get_active_nav_steps(self) -> List[Tuple[str, str, str]]:
-        """Retourne la liste ordonnée des étapes actives selon le mode et les doublons."""
+        """Retourne les étapes actives selon le mode et les doublons."""
         mode: str = getattr(self, "workflow_mode", "ia")
         has_dups: bool = bool(getattr(self, "duplicate_filter_items", None))
         active: List[Tuple[str, str, str]] = []
         for item in self.NAV_STEPS:
-            key = item[0]
+            key: str = item[0]
             if key == "duplicates" and not has_dups:
                 continue
             if mode == "lawyer" and key in self.IA_ONLY_STEP_KEYS:
@@ -56,17 +56,16 @@ class GuiSidebarMixin:
         has_workspace: bool = False,
     ) -> None:
         """Construit ou met à jour les boutons d'étapes dans la barre latérale."""
-        use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
+        use_ctk: bool = bool(
+            HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE
+        )
         for child in parent.winfo_children():
             child.destroy()
         self.nav_buttons = {}
         nav_items: List[Tuple[str, str, str]] = self._get_active_nav_steps()
         for key, step_num, label in nav_items:
             enabled: bool = key == "gate" or has_workspace
-            is_active: bool = (
-                key == self.active_page_key
-                or (key == "documents" and self.active_page_key == "duplicates")
-            ) and enabled
+            is_active: bool = (key == self.active_page_key) and enabled
             bg_c: str = UI_COLORS["primary"] if is_active else UI_COLORS["sidebar"]
             fg_c: str = (
                 "#ffffff"
@@ -82,13 +81,23 @@ class GuiSidebarMixin:
                     height=33,
                     corner_radius=8,
                     fg_color=bg_c,
-                    hover_color=UI_COLORS["primary_hover"] if is_active else UI_COLORS["sidebar_hover"],
+                    hover_color=(
+                        UI_COLORS["primary_hover"]
+                        if is_active
+                        else UI_COLORS["sidebar_hover"]
+                    ),
                     text_color=fg_c,
-                    font=("Segoe UI", scaled_size(9), "bold" if is_active else "normal"),
+                    font=(
+                        "Segoe UI",
+                        scaled_size(9),
+                        "bold" if is_active else "normal",
+                    ),
                     state="normal" if enabled else "disabled",
                     command=lambda k=key: on_select_page(k),
                 )
-                register_scalable_font(btn, "Segoe UI", 9, "bold" if is_active else "normal")
+                register_scalable_font(
+                    btn, "Segoe UI", 9, "bold" if is_active else "normal"
+                )
                 btn.pack(fill="x", padx=8, pady=2)
             else:
                 btn = tk.Button(
@@ -103,11 +112,17 @@ class GuiSidebarMixin:
                     fg=fg_c,
                     activebackground=UI_COLORS["sidebar_hover"],
                     activeforeground="#ffffff",
-                    font=("Segoe UI", scaled_size(9), "bold" if is_active else "normal"),
+                    font=(
+                        "Segoe UI",
+                        scaled_size(9),
+                        "bold" if is_active else "normal",
+                    ),
                     state="normal" if enabled else "disabled",
                     cursor="hand2" if enabled else "arrow",
                     command=lambda k=key: on_select_page(k),
                 )
-                register_scalable_font(btn, "Segoe UI", 9, "bold" if is_active else "normal")
+                register_scalable_font(
+                    btn, "Segoe UI", 9, "bold" if is_active else "normal"
+                )
                 btn.pack(fill="x", padx=8, pady=2)
             self.nav_buttons[key] = btn

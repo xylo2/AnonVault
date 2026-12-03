@@ -19,7 +19,7 @@ from doc_anonymizer.gui_widgets import (
 
 
 class GuiPagesMixin(GuiGateMixin, GuiPagesFiltersMixin, GuiContactsExportPageMixin, GuiSecondaryPagesMixin):
-    """Construit les écrans d'accueil (0) et de dépôt des pièces (1)."""
+    """Construit les écrans d'accueil et de dépôt des pièces."""
 
     pages: Dict[str, Any]
     gate_action_var: tk.StringVar
@@ -82,11 +82,12 @@ class GuiPagesMixin(GuiGateMixin, GuiPagesFiltersMixin, GuiContactsExportPageMix
         else:
             self.btn_accept_gate = make_styled_button(actions, text="J'ai compris, je relirai les fichiers — Continuer ->", command=self._confirm_gate_and_workspace, variant="success")  # type: ignore[attr-defined]
             self.btn_accept_gate.pack(side="right")
+
     def _build_page_documents(self) -> None:
-        """Construit l'écran étape 1 (dépôt et référencement des pièces)."""
+        """Construit l'écran de dépôt et référencement des pièces."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["documents"]
-        card = make_card(page, title="Étape 1 — Déposer ou référencer vos pièces (lecture seule sans copie)", subtitle="Glissez-déposez ou ajoutez fichiers/dossiers : PDF, Word, Excel, SMS (.xml), WhatsApp, images, audios, carnets.", accent_color=UI_COLORS["primary"])
+        card = make_card(page, title="Déposer ou référencer vos pièces (lecture seule sans copie)", subtitle="Glissez-déposez ou ajoutez fichiers/dossiers : PDF, Word, Excel, SMS (.xml), WhatsApp, images, audios, carnets.", accent_color=UI_COLORS["primary"])
         btn_row = tk.Frame(card, bg=UI_COLORS["card"])
         btn_row.pack(fill="x", pady=(0, 6))
         make_styled_button(btn_row, text="Ajouter des fichiers...", command=self._link_external_files, variant="primary").pack(side="left", padx=(0, 6))  # type: ignore[attr-defined]

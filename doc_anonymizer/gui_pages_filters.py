@@ -16,7 +16,7 @@ from doc_anonymizer.gui_widgets import (
 
 
 class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
-    """Construit les écrans de filtrage des carnets (2) et des SMS (3)."""
+    """Construit les écrans de filtrage des carnets et des SMS."""
 
     pages: Dict[str, Any]
 
@@ -93,12 +93,12 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
         self._open_path_in_os(man_path)  # type: ignore[attr-defined]
 
     def _build_page_setup(self) -> None:
-        """Construit l'écran étape 2 (séparation visuelle Filtres vs Actions)."""
+        """Construit l'écran des contacts (séparation Filtres vs Actions)."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["setup"]
         card_c = make_card(
             page,
-            title="Étape 2 — Vérifier les carnets détectés et les contacts à anonymiser",
+            title="Vérifier les carnets détectés et les contacts à anonymiser",
             subtitle="Double-clic : À trier -> Garder -> Mis de côté. Clic droit, Maj/Ctrl+Clic ou Ctrl+A.",
             accent_color=UI_COLORS["primary"],
         )
@@ -209,7 +209,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
         nav_c = tk.Frame(page, bg=UI_COLORS["bg"])
         nav_c.pack(fill="x", pady=(6, 0))
         make_styled_button(
-            nav_c, text="<- Retour (Étape 1)",
+            nav_c, text="<- Retour (Dépôt des pièces)",
             command=self._go_back_from_setup, variant="secondary",  # type: ignore[attr-defined]
         ).pack(side="left")
         if use_ctk:
