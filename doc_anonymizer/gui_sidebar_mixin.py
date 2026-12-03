@@ -29,9 +29,26 @@ class GuiSidebarMixin:
         ("deanon", "9", "Désanonymiser IA"),
         ("dossier_builder", "10", "Constituer dossier IA"),
     ]
+    IA_ONLY_STEP_KEYS = frozenset(
+        {"audit", "contacts_export", "deanon", "dossier_builder"}
+    )
 
     nav_buttons: Dict[str, Any]
     active_page_key: str
+
+    def _get_active_nav_steps(self) -> List[Tuple[str, str, str]]:
+        """Retourne la liste ordonnée des étapes actives selon le mode et les doublons."""
+        mode: str = getattr(self, "workflow_mode", "ia")
+        has_dups: bool = bool(getattr(self, "duplicate_filter_items", None))
+        active: List[Tuple[str, str, str]] = []
+        for item in self.NAV_STEPS:
+            key = item[0]
+            if key == "duplicates" and not has_dups:
+                continue
+            if mode == "lawyer" and key in self.IA_ONLY_STEP_KEYS:
+                continue
+            active.append(item)
+        return active
     def _build_sidebar_steps(
         self,
         parent: tk.Frame,
@@ -43,10 +60,7 @@ class GuiSidebarMixin:
         for child in parent.winfo_children():
             child.destroy()
         self.nav_buttons = {}
-        nav_items: List[Tuple[str, str, str]] = [
-            item for item in self.NAV_STEPS
-            if item[0] != "duplicates" or getattr(self, "duplicate_filter_items", None)
-        ]
+        nav_items: List[Tuple[str, str, str]] = self._get_active_nav_steps()
         for key, step_num, label in nav_items:
             enabled: bool = key == "gate" or has_workspace
             is_active: bool = (

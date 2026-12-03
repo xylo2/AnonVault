@@ -5,7 +5,7 @@
 
 import tkinter as tk
 from tkinter import messagebox
-from typing import Any, Callable, Dict, Tuple
+from typing import Any, Callable, Dict, List, Tuple
 from doc_anonymizer.gui_scroll_area import ScrollablePageContainer
 from doc_anonymizer.gui_sidebar_mixin import GuiSidebarMixin
 from doc_anonymizer.gui_widgets import (
@@ -22,54 +22,74 @@ class GuiNavigationMixin(GuiSidebarMixin):
             "Lisez l'engagement de relecture humaine obligatoire et ouvrez ou créez un dossier isolé.",
         ),
         "documents": (
-            "Étape 1 / 8 — Déposer ou référencer toutes vos pièces",
+            "Déposer ou référencer toutes vos pièces",
             "Ajoutez vos fichiers ou dossiers (PDF, Word, SMS, WhatsApp, photos, audios) : lecture seule sans copie.",
         ),
         "duplicates": (
-            "Étape 1 bis — Vérifier les fichiers en double détectés",
+            "Vérifier les fichiers en double détectés",
             "Décochez les copies exactes à ignorer avant le traitement (toutes les copies sont gardées par défaut).",
         ),
         "setup": (
-            "Étape 2 / 8 — Vérifier les carnets détectés et les contacts à anonymiser",
+            "Vérifier les carnets détectés et les contacts à anonymiser",
             "Triez vos contacts (À trier / Garder / Mis de côté) avant l'anonymisation.",
         ),
         "sms": (
-            "Étape 3 / 8 — Vérifier les exports SMS détectés et filtrer les numéros",
+            "Vérifier les exports SMS détectés et filtrer les numéros",
             "Les exports SMS (.xml) sont détectés automatiquement. Décochez les numéros hors dossier.",
         ),
         "chats": (
-            "Étape 4 / 8 — Vérifier les exports de messageries et filtrer les conversations",
+            "Vérifier les exports de messageries et filtrer les conversations",
             "WhatsApp, Signal, Telegram, Messenger, Discord et Google Chat sont détectés automatiquement.",
         ),
         "mode": (
-            "Étape 5 / 8 — Choisir l'objectif : Pré-analyse IA ou Transmission Avocat",
+            "Choisir l'objectif : Pré-analyse IA ou Transmission Avocat",
             "Sélectionnez l'anonymisation complète pour une IA ou le classement nominatif pour votre avocat.",
         ),
         "run": (
-            "Étape 6 / 8 — Lancer le traitement et suivre l'avancement",
+            "Lancer le traitement et suivre l'avancement",
             "Cliquez sur le bouton principal : l'application prépare vos pièces étape par étape.",
         ),
         "audit": (
-            "Étape 7 / 8 — Contrôle qualité humain (noms propres restants)",
+            "Contrôle qualité humain (noms propres restants)",
             "Vérifiez les noms encore visibles : masquez-les ou ignorez les faux positifs.",
         ),
         "contacts_export": (
-            "Étape 7 bis — Exporter un carnet de contacts nettoyé (facultatif)",
+            "Exporter un carnet de contacts nettoyé (facultatif)",
             "Exportez vos contacts retenus (hors contacts mis de côté) vers Gmail, Apple iPhone/Mac ou Outlook.",
         ),
         "export": (
-            "Étape 8 / 8 — Consulter les résultats et exporter pour l'IA",
+            "Consulter les résultats et exporter pour l'IA",
             "Ouvrez le dossier des résultats ou copiez vos pièces avec une instruction juridique.",
         ),
         "deanon": (
-            "Étape 9 — Désanonymiser les documents retournés par l'IA",
+            "Désanonymiser les documents retournés par l'IA",
             "Restituez automatiquement les vraies identités dans la réponse rédigée par l'IA.",
         ),
         "dossier_builder": (
-            "Étape 10 — Constituer un dossier complet depuis le compte-rendu IA",
+            "Constituer un dossier complet depuis le compte-rendu IA",
             "Assemblez le compte-rendu IA désanonymisé, le bordereau CSV, le recueil et les pièces originales citées.",
         ),
     }
+
+    def _format_page_header(self, page_key: str) -> Tuple[str, str]:
+        """Calcule le titre avec compteur 'Étape X / Y' synchronisé et le sous-titre."""
+        base_title, sub = self.PAGE_TITLES.get(page_key, ("AnonVault", ""))
+        if page_key == "export" and getattr(self, "workflow_mode", "ia") == "lawyer":
+            base_title = "Générer et exporter le Pack Avocat Nominatif"
+            sub = "Assemblez le recueil chronologique Word, le bordereau CSV et les médias originaux."
+        if page_key == "gate":
+            return base_title, sub
+        active_steps: List[Tuple[str, str, str]] = [
+            step for step in self._get_active_nav_steps() if step[0] != "gate"
+        ]
+        total_steps: int = len(active_steps)
+        step_pos: int = next(
+            (idx for idx, step in enumerate(active_steps, start=1) if step[0] == page_key),
+            0,
+        )
+        if step_pos > 0 and total_steps > 0:
+            return f"Étape {step_pos} / {total_steps} — {base_title}", sub
+        return base_title, sub
     def _set_background_task(self, task_key: str, message: str) -> None:
         """Met à jour une tâche de fond et actualise la bannière globale."""
         tasks = getattr(self, "_bg_tasks", {})
@@ -131,9 +151,8 @@ class GuiNavigationMixin(GuiSidebarMixin):
         lbl_st = tk.Label(status_bar, textvariable=self.status_var, bg="#e2e8f0", fg="#1e293b", font=("Segoe UI", scaled_size(9)), anchor="w", padx=14)
         lbl_st.pack(side="left", fill="x", expand=True)
         register_scalable_font(lbl_st, "Segoe UI", 9, "normal")
-
     def _set_workflow_mode(self, mode: str, navigate: bool = False) -> None:
-        """Définit l'objectif actif ('ia' ou 'lawyer') et navigue si demandé."""
+        """Définit l'objectif actif ('ia' ou 'lawyer') et actualise navigation et en-tête."""
         self.workflow_mode = mode if mode in {"ia", "lawyer"} else "ia"
         if hasattr(self, "mode_badge_var"):
             self.mode_badge_var.set(  # type: ignore[attr-defined]
@@ -143,6 +162,19 @@ class GuiNavigationMixin(GuiSidebarMixin):
             )
         if navigate:
             self._show_page("run")
+            return
+        cur_key: str = getattr(self, "active_page_key", "")
+        if cur_key:
+            title, sub = self._format_page_header(cur_key)
+            if hasattr(self, "header_title_var"):
+                self.header_title_var.set(title)  # type: ignore[attr-defined]
+            if hasattr(self, "header_sub_var"):
+                self.header_sub_var.set(sub)  # type: ignore[attr-defined]
+            if hasattr(self, "sidebar_nav_frame"):
+                has_ws: bool = bool(self.current_ini_var.get())  # type: ignore[attr-defined]
+                self._build_sidebar_steps(
+                    self.sidebar_nav_frame, self._show_page, has_workspace=has_ws  # type: ignore[attr-defined]
+                )
 
     def _show_page(self, page_key: str) -> None:
         """Affiche la page demandée et rafraîchit ses données."""
@@ -162,7 +194,7 @@ class GuiNavigationMixin(GuiSidebarMixin):
         self.pages[page_key].tkraise()  # type: ignore[attr-defined]
         if hasattr(self, "page_scroller"):
             self.page_scroller.reset_scroll()
-        title, sub = self.PAGE_TITLES.get(page_key, ("AnonVault", ""))
+        title, sub = self._format_page_header(page_key)
         self.header_title_var.set(title)  # type: ignore[attr-defined]
         self.header_sub_var.set(sub)  # type: ignore[attr-defined]
         has_ws: bool = bool(self.current_ini_var.get())  # type: ignore[attr-defined]

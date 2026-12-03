@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Tests fonctionnels complémentaires pour couvrir les branches utilitaires, GUI et CLI."""
+"""Tests unitaires ciblés sur text_utils, dialogues/tableaux GUI et points d'entrée CLI."""
 
 import os
-import shutil
 import sys
 import tempfile
 import tkinter as tk
@@ -14,7 +13,6 @@ ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 import doc_anonymizer.gui_tables as gui_tables_mod
 import doc_anonymizer.masker_lexicons as masker_lex_mod
@@ -30,11 +28,10 @@ import tools.run_tests_clip as rtc
 import tools.sync_contacts as sc
 
 
-class TestBoostGlobalCoverage(unittest.TestCase):
-    """Couvre text_utils, dialogues GUI, helpers de tableaux et outils CLI."""
+class TestTextUtilsAndGuiHelpers(unittest.TestCase):
+    """Vérifie le nettoyage HTML/WebVTT, les périodes, les identifiants et les modales."""
 
-    def test_text_utils_html_webvtt_contacts_and_periods(self) -> None:
-        """Valide html_to_plain_text, parse_teams_vtt_content, load_filter_contacts et resolve_file_period."""
+    def test_html_and_webvtt_conversion_to_plain_text(self) -> None:
         raw_html: str = (
             "<div><style>.x{color:red}</style>"
             '<p>Bonjour <at data-email="camille@exemple.invalid">Camille</at><br/>'
@@ -54,7 +51,7 @@ class TestBoostGlobalCoverage(unittest.TestCase):
         self.assertIn("[00:01:05] Marc L. : Bonjour à tous", parsed_vtt)
         self.assertIn("[00:02:10] Note sans balise", parsed_vtt)
         self.assertEqual(DocumentTextUtils.parse_teams_vtt_content(""), "")
-
+    def test_period_fallback_and_filter_contacts_loading(self) -> None:
         self.assertEqual(DocumentTextUtils.period_from_timestamp(1e30), "Date_Inconnue")
         self.assertEqual(DocumentTextUtils.resolve_file_period("sans date"), "Date_Inconnue")
 
@@ -71,8 +68,8 @@ class TestBoostGlobalCoverage(unittest.TestCase):
             self.assertEqual(mapping.get("0600000001"), "Camille D.")
             self.assertIn("Marc L.", aliases)
             self.assertEqual(DocumentTextUtils.load_filter_contacts(""), ({}, set()))
-    def test_workspace_settings_dialog_and_table_helpers(self) -> None:
-        """Valide l'ouverture/sauvegarde de WorkspaceSettingsDialog et TreeviewTableHelper."""
+
+    def test_table_identifier_deduplication_and_settings_dialog_save(self) -> None:
         self.assertIsNotNone(gui_tables_mod.ContactsAndSmsTablesMixin)
         self.assertTrue(hasattr(masker_lex_mod.MaskerLexicons, "SAFE_UPPER_WORDS"))
 
@@ -102,14 +99,19 @@ class TestBoostGlobalCoverage(unittest.TestCase):
                 self.assertEqual(saved_calls, [1])
             finally:
                 root.destroy()
+class TestToolsCliEntrypoints(unittest.TestCase):
+    """Vérifie les points d'entrée CLI des outils d'administration et de test."""
 
-    def test_tools_cli_entrypoints_and_runner_helpers(self) -> None:
-        """Valide les points d'entrée CLI des outils (check_code_rules, sync, complete, shortcut, pdf, runner)."""
+    def test_code_rules_and_runner_argument_parsers(self) -> None:
         self.assertEqual(ccr.main(["--fix-spdx"]), 0)
-        self.assertEqual(rtc._extract_test_id("test_demo (tests.test_mod.Suite) (timeout > 35s)"), "tests.test_mod.Suite.test_demo")
+        self.assertEqual(
+            rtc._extract_test_id("test_demo (tests.test_mod.Suite) (timeout > 35s)"),
+            "tests.test_mod.Suite.test_demo",
+        )
         self.assertEqual(rtc._parse_failed('["tests.test_mod.Suite.test_a"]'), ["tests.test_mod.Suite.test_a"])
         self.assertEqual(rtc._parse_failed("tests.test_mod.Suite.test_b"), ["tests.test_mod.Suite.test_b"])
 
+    def test_sync_complete_pdf_restore_and_shortcut_cli_mains(self) -> None:
         with tempfile.TemporaryDirectory(prefix="test_cli_tools_") as tmp_d:
             ini_p: str = os.path.join(tmp_d, "config.ini")
             src_contacts: str = os.path.join(tmp_d, "src_contacts.txt")

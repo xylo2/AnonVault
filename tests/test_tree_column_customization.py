@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
+"""Tests de personnalisation, persistance et réinitialisation des colonnes."""
+
 import os
 import shutil
 import sys
@@ -16,7 +18,7 @@ import gui_anonymizer
 
 
 class TestTreeColumnCustomization(unittest.TestCase):
-    """Vérifie le déplacement, masquage, auto-ajustement, persistance et réinitialisation."""
+    """Vérifie le déplacement, masquage, auto-ajustement et persistance des colonnes."""
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_tree_cols_")
@@ -72,10 +74,8 @@ class TestTreeColumnCustomization(unittest.TestCase):
             )
 
             mgr1.move_column_to_x("phones", 10)
-            self.assertEqual(
-                mgr1.get_visible_columns(),
-                ["phones", "keep", "alias", "source", "domain", "count"],
-            )
+            expected_reordered = ["phones", "keep", "alias", "source", "domain", "count"]
+            self.assertEqual(mgr1.get_visible_columns(), expected_reordered)
             self.assertTrue(os.path.isfile(app1._ui_prefs_file))
         finally:
             app1.destroy()
@@ -87,12 +87,7 @@ class TestTreeColumnCustomization(unittest.TestCase):
             app2.update_idletasks()
             tree2 = app2.contacts_filter_tree
             mgr2 = TreeviewColumnLayoutManager.attach_to_tree(tree2)
-            self.assertEqual(
-                mgr2.get_visible_columns(),
-                ["phones", "keep", "alias", "source", "domain", "phones", "count"][:6]
-                if False
-                else ["phones", "keep", "alias", "source", "domain", "count"],
-            )
+            self.assertEqual(mgr2.get_visible_columns(), expected_reordered)
             self.assertEqual(int(tree2.column("alias", "width")), fitted_w)
 
             mgr2.reset_to_default()
