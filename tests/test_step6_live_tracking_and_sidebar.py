@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
+"""Tests unitaires de la barre latérale et du suivi de l'étape 6."""
 
 import os
 import shutil
@@ -58,7 +59,8 @@ class TestStep6LiveTrackingAndSidebar(unittest.TestCase):
 
         btn_test = tk.Button(self.app, text="Action")
         set_button_enabled_style(btn_test, False, active_variant="primary")
-        self.assertEqual(btn_test.cget("fg"), "#64748b")
+        self.assertEqual(btn_test.cget("fg"), "#334155")
+        self.assertEqual(btn_test.cget("disabledforeground"), "#334155")
         btn_test.destroy()
 
         self.app._refresh_workspaces(select_ini=os.path.join(self.tmp_root, "inexistant.ini"))
@@ -88,7 +90,6 @@ class TestStep6LiveTrackingAndSidebar(unittest.TestCase):
         self.assertTrue(self.app.header_title_var.get().startswith("Étape 1 / 7 —"))
         self.app._show_page("export")
         self.assertTrue(self.app.header_title_var.get().startswith("Étape 7 / 7 —"))
-
     def test_live_stats_and_phase_progress_updates(self) -> None:
         self.app.gate_new_name_var.set("Dossier_Progression")
         self.app._confirm_gate_and_workspace()

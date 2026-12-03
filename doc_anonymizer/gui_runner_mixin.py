@@ -83,12 +83,47 @@ class GuiRunnerMixin(GuiIngestMixin):
                     self.stat_vars[k].set(str(int(data[k])))  # type: ignore[attr-defined]
         return True
 
+    def _cancel_startup_progress_timer(self) -> None:
+        """Annule le timer d'animation initiale de la barre de progression."""
+        tid = getattr(self, "_startup_prog_after_id", None)
+        if tid is not None and hasattr(self, "after_cancel"):
+            try:
+                self.after_cancel(tid)  # type: ignore[attr-defined]
+            except (tk.TclError, ValueError):
+                pass
+        self._startup_prog_after_id = None
+
+    def _tick_startup_progress(self) -> None:
+        """Anime progressivement la barre (1 % -> 8 %) avant le premier fichier."""
+        if not getattr(self, "is_running", False) or getattr(self, "_closing", False):
+            self._startup_prog_after_id = None
+            return
+        cur_pct: int = int(getattr(self, "_startup_pct", 0))
+        if cur_pct < 8:
+            cur_pct += 1
+            self._startup_pct = cur_pct
+            if hasattr(self, "progress"):
+                self.progress.configure(mode="determinate", maximum=100.0, value=float(cur_pct))  # type: ignore[attr-defined]
+            if hasattr(self, "run_progress_label_var"):
+                self.run_progress_label_var.set(f"Initialisation et inventaire des pièces : {cur_pct} %")  # type: ignore[attr-defined]
+            if hasattr(self, "after"):
+                self._startup_prog_after_id = self.after(180, self._tick_startup_progress)  # type: ignore[attr-defined]
+        else:
+            self._startup_prog_after_id = None
+    def _sync_pipeline_bg_banner(self, summary: str) -> None:
+        """N'affiche la bannière haute que si l'utilisateur a quitté l'écran Étape 6."""
+        if not hasattr(self, "_set_background_task"):
+            return
+        on_run_page: bool = getattr(self, "active_page_key", "") == "run"
+        self._set_background_task("pipeline_run", "" if on_run_page else summary)  # type: ignore[attr-defined]
+
     def _update_phase_progress_ui(
         self, phase_label: str, cur_i: int, tot_i: int, item_name: str
     ) -> None:
         """Synchronise la barre de progression, le libellé et la bannière."""
+        self._cancel_startup_progress_timer()
         safe_item: str = self._sanitize_technical_log(item_name)
-        pct: float = min(100.0, (cur_i / max(1, tot_i)) * 100.0)
+        pct: float = min(100.0, max(1.0, (cur_i / max(1, tot_i)) * 100.0))
         if hasattr(self, "progress"):
             self.progress.stop()  # type: ignore[attr-defined]
             self.progress.configure(mode="determinate", maximum=100.0, value=pct)  # type: ignore[attr-defined]
@@ -96,10 +131,9 @@ class GuiRunnerMixin(GuiIngestMixin):
             self.run_progress_label_var.set(  # type: ignore[attr-defined]
                 f"{phase_label} : {int(round(pct))} % ({cur_i}/{tot_i}) — {safe_item}"
             )
-        if hasattr(self, "_set_background_task") and getattr(self, "is_running", False):
-            self._set_background_task(  # type: ignore[attr-defined]
-                "pipeline_run", f"{phase_label} [{cur_i}/{tot_i}] : {safe_item}"
-            )
+        if getattr(self, "is_running", False):
+            self._sync_pipeline_bg_banner(f"{phase_label} : {int(round(pct))} % ({cur_i}/{tot_i})")
+
     def _append_log(self, line: str) -> None:
         """Ajoute une ligne anonymisée au journal et met à jour l'état."""
         stripped: str = line.strip()
@@ -122,14 +156,11 @@ class GuiRunnerMixin(GuiIngestMixin):
                 "Anonymisation", int(m_anon.group(1)), int(m_anon.group(2)), m_anon.group(3).strip()
             )
             return
-        if stripped and hasattr(self, "_set_background_task") and getattr(self, "is_running", False):
-            if "SECONDE PASSE" in stripped:
-                self._log_sanitizer = None
-                if hasattr(self, "run_progress_label_var"):
-                    self.run_progress_label_var.set(  # type: ignore[attr-defined]
-                        "Seconde passe d'anonymisation (contacts découverts)..."
-                    )
-                self._set_background_task("pipeline_run", "Seconde passe d'anonymisation...")  # type: ignore[attr-defined]
+        if stripped and getattr(self, "is_running", False) and "SECONDE PASSE" in stripped:
+            self._log_sanitizer = None
+            if hasattr(self, "run_progress_label_var"):
+                self.run_progress_label_var.set("Seconde passe d'anonymisation (contacts découverts)...")  # type: ignore[attr-defined]
+            self._sync_pipeline_bg_banner("Seconde passe d'anonymisation...")
 
     def _open_discovered_contacts_review(self) -> None:
         """Ouvre l'étape 2 filtrée sur les contacts découverts."""
@@ -150,23 +181,11 @@ class GuiRunnerMixin(GuiIngestMixin):
         running: bool = bool(getattr(self, "is_running", False))
         stats = self.controller.load_dashboard_stats(ini_path)
         docs_val: int = int(stats.get("documents_traites", stats.get("documents_extraits", 0)))
-        stat_keys = (
-            ("docs", None),
-            ("names", "noms_masques"),
-            ("coords", "coordonnees_masquees"),
-            ("ids", "identifiants_masques"),
-            ("locs", "lieux_dates_masques"),
-        )
-        for k_ui, k_st in stat_keys:
-            val_int: int = docs_val if k_st is None else int(stats.get(k_st, 0))
-            self.stat_vars[k_ui].set(str(val_int))  # type: ignore[attr-defined]
+        for k_ui, k_st in (("docs", None), ("names", "noms_masques"), ("coords", "coordonnees_masquees"), ("ids", "identifiants_masques"), ("locs", "lieux_dates_masques")):
+            self.stat_vars[k_ui].set(str(docs_val if k_st is None else int(stats.get(k_st, 0))))  # type: ignore[attr-defined]
         zips = self.controller.detect_zip_files(ini_path)
         if zips:
-            zip_names: str = ", ".join(os.path.basename(z) for z in zips[:3])
-            self.dash_zip_var.set(  # type: ignore[attr-defined]
-                f"ATTENTION : {len(zips)} archive(s) .zip détectée(s) ({zip_names}). "
-                "Décompressez-les pour que leur contenu soit traité."
-            )
+            self.dash_zip_var.set(f"ATTENTION : {len(zips)} archive(s) .zip détectée(s) ({', '.join(os.path.basename(z) for z in zips[:3])}). Décompressez-les pour que leur contenu soit traité.")  # type: ignore[attr-defined]
             self.lbl_dash_zip.pack(anchor="w", fill="x", pady=(0, 6))  # type: ignore[attr-defined]
         else:
             self.lbl_dash_zip.pack_forget()  # type: ignore[attr-defined]
@@ -175,18 +194,10 @@ class GuiRunnerMixin(GuiIngestMixin):
     def _refresh_dashboard_buttons(self, ini_path: str, running: bool) -> None:
         """Actualise l'état et la visibilité des boutons d'action à l'Étape 6."""
         from doc_anonymizer.gui_widgets import set_button_enabled_style
-
-        has_cnt_fn: bool = hasattr(self.controller, "count_discovered_contacts")
-        disc_count: int = (
-            self.controller.count_discovered_contacts(ini_path)
-            if (not running and has_cnt_fn)
-            else 0
-        )
+        disc_count: int = self.controller.count_discovered_contacts(ini_path) if (not running and hasattr(self.controller, "count_discovered_contacts")) else 0
         if hasattr(self, "btn_review_discovered"):
             if not running and disc_count > 0 and self.workflow_mode != "lawyer":
-                self.btn_review_discovered.configure(  # type: ignore[attr-defined]
-                    text=f"Revoir les {disc_count} contacts découverts ->"
-                )
+                self.btn_review_discovered.configure(text=f"Revoir les {disc_count} contacts découverts ->")  # type: ignore[attr-defined]
                 self.btn_review_discovered.pack(anchor="w", pady=(0, 6))  # type: ignore[attr-defined]
             else:
                 self.btn_review_discovered.pack_forget()  # type: ignore[attr-defined]
@@ -200,18 +211,16 @@ class GuiRunnerMixin(GuiIngestMixin):
             self.btn_after_run_next.configure(text="Étape suivante : Vérifier les noms ->")  # type: ignore[attr-defined]
         if hasattr(self, "btn_after_run_next"):
             set_button_enabled_style(self.btn_after_run_next, not running, active_variant="primary")  # type: ignore[attr-defined]
+
     def _start_primary_workflow_job(self) -> None:
         """Lance le traitement principal selon le mode choisi."""
         is_lawyer: bool = self.workflow_mode == "lawyer"
-        mode_str: str = "extract_only" if is_lawyer else "full_with_contacts"
-        self._start_job(mode_str, go_export_after=is_lawyer)
+        self._start_job("extract_only" if is_lawyer else "full_with_contacts", go_export_after=is_lawyer)
 
     def _go_to_step_after_run(self) -> None:
         """Navigue vers l'étape suivant l'exécution."""
-        if getattr(self, "is_running", False):
-            return
-        self._show_page("export" if self.workflow_mode == "lawyer" else "audit")  # type: ignore[attr-defined]
-
+        if not getattr(self, "is_running", False):
+            self._show_page("export" if self.workflow_mode == "lawyer" else "audit")  # type: ignore[attr-defined]
     def _refresh_workspace_counters(self) -> None:
         """Actualise le tableau des sources et les compteurs de pièces."""
         ini_path: str = self.current_ini_var.get()
@@ -219,8 +228,7 @@ class GuiRunnerMixin(GuiIngestMixin):
             return
         paths = self.controller.resolve_workspace_paths(ini_path)
         src_dir, c_dir = paths["sources_dir"], paths["input_contacts_dir"]
-        sms_dir: str = os.path.abspath(os.path.join(src_dir, "sms_exports"))
-        chat_dir: str = os.path.abspath(os.path.join(src_dir, "chat_exports"))
+        sms_dir, chat_dir = os.path.abspath(os.path.join(src_dir, "sms_exports")), os.path.abspath(os.path.join(src_dir, "chat_exports"))
         raw_docs_count = sms_count = chats_count = 0
         if os.path.isdir(src_dir):
             for root_p, _, files in os.walk(src_dir):
@@ -241,9 +249,7 @@ class GuiRunnerMixin(GuiIngestMixin):
             for idx, it in enumerate(self.controller.list_linked_sources(ini_path)):
                 full_p: str = str(it.get("path") or "")
                 exists: bool = os.path.exists(full_p)
-                st_lbl: str = "✓ Actif" if exists else "✕ Déconnecté"
-                base_n: str = os.path.basename(full_p.rstrip("\\/")) or full_p
-                self.links_tree.insert("", "end", iid=str(idx), values=(st_lbl, str(it.get("storage") or "Local"), base_n, full_p), tags=("ok" if exists else "missing",))  # type: ignore[attr-defined]
+                self.links_tree.insert("", "end", iid=str(idx), values=("✓ Actif" if exists else "✕ Déconnecté", str(it.get("storage") or "Local"), os.path.basename(full_p.rstrip("\\/")) or full_p, full_p), tags=("ok" if exists else "missing",))  # type: ignore[attr-defined]
         contacts_count: int = len([fn for fn in os.listdir(c_dir) if not fn.startswith(".") and fn.lower().endswith((".csv", ".vcf"))]) if os.path.isdir(c_dir) else 0
         total_count: int = raw_docs_count + sms_count + chats_count + contacts_count + len(linked_files)
         missing_note: str = f" • {len(missing_links)} support(s) débranché(s)" if missing_links else ""
@@ -258,7 +264,6 @@ class GuiRunnerMixin(GuiIngestMixin):
     def _set_buttons_state(self, enabled: bool) -> None:
         """Active ou désactive les boutons de lancement et d'arrêt."""
         from doc_anonymizer.gui_widgets import set_button_enabled_style
-
         set_button_enabled_style(self.btn_main_run, enabled, active_variant="primary")  # type: ignore[attr-defined]
         set_button_enabled_style(self.btn_fast_reanon, enabled, active_variant="secondary")  # type: ignore[attr-defined]
         set_button_enabled_style(self.btn_stop, not enabled, active_variant="danger")  # type: ignore[attr-defined]
@@ -280,6 +285,7 @@ class GuiRunnerMixin(GuiIngestMixin):
             if force_kill:
                 self.current_proc = None
         if force_kill:
+            self._cancel_startup_progress_timer()
             self.is_running = False
             if hasattr(self, "progress"):
                 self.progress.stop()  # type: ignore[attr-defined]
@@ -303,17 +309,18 @@ class GuiRunnerMixin(GuiIngestMixin):
         self._log_sanitizer = None
         self.is_running = True
         self._set_buttons_state(False)
-        self.progress.configure(mode="indeterminate", value=0)  # type: ignore[attr-defined]
-        self.progress.start()  # type: ignore[attr-defined]
+        self._cancel_startup_progress_timer()
+        self._startup_pct: int = 1
+        self.progress.configure(mode="determinate", maximum=100.0, value=1.0)  # type: ignore[attr-defined]
         if hasattr(self, "run_progress_label_var"):
-            self.run_progress_label_var.set("Extraction en cours...")  # type: ignore[attr-defined]
-        if hasattr(self, "_set_background_task"):
-            self._set_background_task("pipeline_run", "Extraction en cours...")  # type: ignore[attr-defined]
+            self.run_progress_label_var.set("Initialisation et inventaire des pièces : 1 %")  # type: ignore[attr-defined]
         self._show_page("run")  # type: ignore[attr-defined]
-        self.status_var.set("Traitement en cours, veuillez patienter...")
+        self._sync_pipeline_bg_banner("Initialisation : 1 %")
+        self.status_var.set("Les compteurs évoluent en direct — cliquez sur « Arrêter » pour interrompre.")
+        if hasattr(self, "after"):
+            self._startup_prog_after_id = self.after(180, self._tick_startup_progress)  # type: ignore[attr-defined]
         cmd_list: List[List[str]] = [self.controller.build_cli_command(ini_path, mode)]
         threading.Thread(target=self._run_cli_worker, args=(cmd_list, mode, go_export_after), daemon=True).start()
-
     def _run_cli_worker(self, cmds: List[List[str]], mode: str, go_export_after: bool) -> None:
         """Exécute les commandes CLI dans un thread secondaire."""
         env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
@@ -341,14 +348,14 @@ class GuiRunnerMixin(GuiIngestMixin):
         """Finalise l'état de l'interface à l'issue du traitement CLI."""
         if getattr(self, "_closing", False):
             return
+        self._cancel_startup_progress_timer()
         if hasattr(self, "_set_background_task"):
             self._set_background_task("pipeline_run", "")  # type: ignore[attr-defined]
         self._log_sanitizer = None
         self.progress.stop()  # type: ignore[attr-defined]
         self.progress.configure(mode="determinate", value=100 if return_code == 0 else 0)  # type: ignore[attr-defined]
         if hasattr(self, "run_progress_label_var"):
-            msg_done: str = "100 % — Traitement terminé." if return_code == 0 else "Traitement interrompu."
-            self.run_progress_label_var.set(msg_done)  # type: ignore[attr-defined]
+            self.run_progress_label_var.set("100 % — Traitement terminé." if return_code == 0 else "Traitement interrompu.")  # type: ignore[attr-defined]
         self.is_running = False
         self._set_buttons_state(True)
         self._refresh_audit_list()  # type: ignore[attr-defined]

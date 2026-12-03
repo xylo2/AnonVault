@@ -13,7 +13,7 @@ from doc_anonymizer.gui_export_page_mixin import GuiExportPageMixin
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from doc_anonymizer.gui_widgets import (
     HAS_CTK, UI_COLORS, ctk, make_card, make_modern_entry,
-    make_stat_tile, make_styled_button,
+    make_stat_tile, make_styled_button, register_scalable_font, scaled_size,
 )
 
 
@@ -85,9 +85,15 @@ class GuiSecondaryPagesMixin(
         self.btn_stop = make_styled_button(btn_row, text="Arrêter", command=self._stop_current_job, variant="secondary")  # type: ignore[attr-defined]
         self.btn_stop.pack(side="left")
         make_styled_button(btn_row, text="Journal technique", command=self._toggle_log_panel, variant="secondary").pack(side="right")  # type: ignore[attr-defined]
-        self.run_progress_label_var = tk.StringVar(value="Prêt à démarrer le traitement.")
-        tk.Label(card, textvariable=self.run_progress_label_var, bg=UI_COLORS["card"], fg="#1d4ed8", font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(0, 4))
-        self.progress = ttk.Progressbar(card, mode="indeterminate")
+        self.run_progress_label_var = tk.StringVar(value="Prêt à démarrer (0 %).")
+        self.lbl_run_progress = tk.Label(
+            card, textvariable=self.run_progress_label_var,
+            bg=UI_COLORS["card"], fg="#1e40af",
+            font=("Segoe UI", scaled_size(10), "bold"),
+        )
+        self.lbl_run_progress.pack(anchor="w", pady=(0, 6))
+        register_scalable_font(self.lbl_run_progress, "Segoe UI", 10, "bold")
+        self.progress = ttk.Progressbar(card, mode="determinate", maximum=100.0, value=0.0)
         self.progress.pack(fill="x", pady=(0, 10))
         self.dash_zip_var = tk.StringVar(value="")
         self.lbl_dash_zip = tk.Label(card, textvariable=self.dash_zip_var, bg=UI_COLORS["warning_bg"], fg=UI_COLORS["warning_fg"], font=("Segoe UI", 9, "bold"), padx=12, pady=8, justify="left", wraplength=780)

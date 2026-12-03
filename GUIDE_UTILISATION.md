@@ -41,8 +41,10 @@ pour une IA ou générer un recueil chronologique nominatif pour votre avocat,
    [AudioTranscriber](https://github.com/xylo2/AudioTranscriber)).
 9. **Étape 7 — Vérifier les noms restants (Mode IA)** : `Entrée` pour l'aperçu
    **Avant / Après**, `M` pour masquer ou `I` (`Suppr`) pour ignorer.
-10. **Étape 8 — Récupérer & Désanonymiser** : copiez une requête IA prête à l'emploi,
-    puis restituez les vraies identités dans un fichier suffixé `_nominatif`.
+10. **Étape 8 & 9 — Récupérer, Relancer & Désanonymiser** : copiez une requête IA prête à
+    l'emploi, utilisez l'assistant **« Requête IA de suivi... »** si l'IA demande des pièces
+    complémentaires (vos précisions saisies sont anonymisées automatiquement), puis
+    restituez les vraies identités dans un fichier suffixé `_nominatif`.
 
 ---
 

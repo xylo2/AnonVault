@@ -246,13 +246,27 @@ def make_styled_button(parent: tk.Misc, text: str, command: Callable[[], Any], v
 
 
 def set_button_enabled_style(btn: Any, enabled: bool, active_variant: str = "primary") -> None:
-    """Bascule l'état actif/désactivé d'un bouton avec un contraste lisible."""
+    """Bascule l'état actif/désactivé d'un bouton avec un contraste élevé."""
     bg_c, hov_c, fg_c, bw, bc = BUTTON_STYLES.get(active_variant, BUTTON_STYLES["primary"])
-    disabled_fg: str = "#64748b"
+    disabled_bg: str = "#cbd5e1"
+    disabled_fg: str = "#334155"
+    disabled_border: str = "#94a3b8"
     if HAS_CTK and ctk is not None and isinstance(btn, ctk.CTkButton):
-        btn.configure(state="normal" if enabled else "disabled", fg_color=bg_c if enabled else "#e2e8f0", hover_color=hov_c if enabled else "#e2e8f0", text_color=fg_c if enabled else disabled_fg, border_width=bw, border_color=bc if enabled else "#cbd5e1")
+        btn.configure(
+            state="normal" if enabled else "disabled",
+            fg_color=bg_c if enabled else disabled_bg,
+            hover_color=hov_c if enabled else disabled_bg,
+            text_color=fg_c if enabled else disabled_fg,
+            border_width=bw if enabled else 1,
+            border_color=bc if enabled else disabled_border,
+        )
     else:
-        btn.configure(state="normal" if enabled else "disabled", bg=(UI_COLORS["bg"] if bg_c == "transparent" else bg_c) if enabled else "#e2e8f0", fg=fg_c if enabled else disabled_fg)
+        btn.configure(
+            state="normal" if enabled else "disabled",
+            bg=(UI_COLORS["bg"] if bg_c == "transparent" else bg_c) if enabled else disabled_bg,
+            fg=fg_c if enabled else disabled_fg,
+            disabledforeground=disabled_fg,
+        )
 
 
 def make_stat_tile(parent: tk.Misc, value_var: tk.StringVar, label: str, accent: str, bg_tint: str) -> tk.Frame:
