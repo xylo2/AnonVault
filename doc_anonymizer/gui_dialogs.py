@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : pip install customtkinter>=5.2.2
 
 """Module gui_dialogs.py."""
 import re
@@ -260,13 +259,18 @@ class BeforeAfterPreviewDialog(tk.Toplevel):
             self.txt_before.insert("1.0", "Aucune occurrence exacte trouvée dans les transcriptions actuelles.")
             self.txt_after.insert("1.0", "Aucun aperçu disponible.")
         else:
+            terms_to_highlight: List[str] = [candidate]
             for idx, occ in enumerate(occurrences[:15], start=1):
                 header: str = f"--- Passage {idx} ({occ['file_label']}, ligne {occ['line_num']}) ---\n"
                 raw_txt: str = occ["raw_excerpt"]
-                replaced_txt: str = raw_txt.replace(candidate, proposed_alias)
+                matched_t: str = occ.get("matched_term") or candidate
+                if matched_t and matched_t not in terms_to_highlight:
+                    terms_to_highlight.append(matched_t)
+                replaced_txt: str = occ.get("anon_excerpt") or raw_txt.replace(matched_t, proposed_alias)
                 self.txt_before.insert("end", header + raw_txt + "\n\n")
                 self.txt_after.insert("end", header + replaced_txt + "\n\n")
-            self._highlight_term(self.txt_before, candidate, "hit")
+            for term in terms_to_highlight:
+                self._highlight_term(self.txt_before, term, "hit")
             self._highlight_term(self.txt_after, proposed_alias, "rep")
 
         self.txt_before.configure(state="disabled")

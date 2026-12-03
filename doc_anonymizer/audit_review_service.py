@@ -5,7 +5,8 @@
 import json
 import os
 import re
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Pattern, Set, Tuple
+from common.core_utils import SharedCoreUtils
 from doc_anonymizer.text_utils import DocumentTextUtils
 
 
@@ -30,6 +31,36 @@ class AuditReviewService:
         return {}
 
     @staticmethod
+    def _build_candidate_search_pattern(candidate: str) -> Pattern[str]:
+        """Construit un motif insensible aux accents, tirets et ordre Prénom/Nom."""
+        norm_cand: str = SharedCoreUtils.strip_accents(candidate.strip().lower())
+        tokens: List[str] = [t for t in re.split(r"[\s\-_]+", norm_cand) if t]
+        if not tokens:
+            return re.compile(r"(?!x)x")
+        sep: str = r"[\s\-_]+"
+        variants: List[str] = [sep.join(re.escape(t) for t in tokens)]
+        if len(tokens) == 2 and tokens[0] != tokens[1]:
+            variants.append(sep.join(re.escape(t) for t in reversed(tokens)))
+        joined: str = "|".join(variants)
+        return re.compile(rf"(?<![A-Za-z0-9_])(?:{joined})(?![A-Za-z0-9_])", re.IGNORECASE)
+    @classmethod
+    def _iter_transcription_files(cls, trans_dir: str) -> List[str]:
+        """Liste les fichiers texte extraits valides dans transcriptions_dir."""
+        if not trans_dir or not os.path.isdir(trans_dir):
+            return []
+        found: List[str] = []
+        for rp, _, fs in os.walk(trans_dir):
+            for fn in sorted(fs):
+                if (
+                    fn.startswith(".")
+                    or fn in {"rapport_extraction.txt", "extraction_report.txt"}
+                    or not fn.lower().endswith(".txt")
+                ):
+                    continue
+                found.append(os.path.join(rp, fn))
+        return found
+
+    @staticmethod
     def load_audit_candidates(paths: Dict[str, str]) -> List[Tuple[str, str]]:
         """Fonction load_audit_candidates."""
         copy_file: str = paths["audit_copy_file"]
@@ -48,49 +79,65 @@ class AuditReviewService:
         except OSError:
             pass
         return candidates
-    @staticmethod
-    def load_audit_occurrences(paths: Dict[str, str], candidate: str) -> List[Dict[str, str]]:
-        """Fonction load_audit_occurrences."""
-        trans_dir: str = paths["transcriptions_dir"]
-        results_dir: str = paths["results_dir"]
-        if not candidate or not os.path.isdir(trans_dir):
+
+    @classmethod
+    def count_candidate_occurrences(
+        cls, paths: Dict[str, str], candidate: str
+    ) -> int:
+        """Compte le nombre réel d'occurrences d'un candidat dans transcriptions_dir."""
+        trans_dir: str = paths.get("transcriptions_dir", "")
+        files = cls._iter_transcription_files(trans_dir)
+        if not candidate or not files:
+            return 0
+        pattern = cls._build_candidate_search_pattern(candidate)
+        total: int = 0
+        for full_p in files:
+            try:
+                with open(full_p, "r", encoding="utf-8", errors="ignore") as f_t:
+                    norm_txt: str = SharedCoreUtils.strip_accents(f_t.read().lower())
+                total += len(pattern.findall(norm_txt))
+            except OSError:
+                continue
+        return total
+    @classmethod
+    def load_audit_occurrences(
+        cls, paths: Dict[str, str], candidate: str, alias: str = ""
+    ) -> List[Dict[str, str]]:
+        """Recherche les occurrences réelles d'un candidat dans transcriptions_dir."""
+        trans_dir: str = paths.get("transcriptions_dir", "")
+        files = cls._iter_transcription_files(trans_dir)
+        if not candidate or not files:
             return []
-        pattern = re.compile(rf"\b{re.escape(candidate.strip())}\b", re.IGNORECASE)
-        anon_chunks: List[str] = []
-        if os.path.isdir(results_dir):
-            for rp, _, fs in os.walk(results_dir):
-                for fn in sorted(fs):
-                    if fn.endswith(".txt"):
-                        try:
-                            with open(os.path.join(rp, fn), "r", encoding="utf-8", errors="ignore") as f_a:
-                                anon_chunks.append(f_a.read())
-                        except OSError:
-                            pass
-        anon_full: str = "\n".join(anon_chunks)
+        pattern = cls._build_candidate_search_pattern(candidate)
+        replacement_lbl: str = alias.strip() or f"{candidate.strip()[:1].upper()}."
         occurrences: List[Dict[str, str]] = []
-        for rp, _, fs in os.walk(trans_dir):
-            for fn in sorted(fs):
-                if not fn.endswith(".txt"):
+        for full_p in files:
+            try:
+                with open(full_p, "r", encoding="utf-8", errors="ignore") as f_t:
+                    lines: List[str] = f_t.read().splitlines()
+            except OSError:
+                continue
+            for idx, line in enumerate(lines):
+                norm_ln: str = SharedCoreUtils.strip_accents(line.lower())
+                m_hit = pattern.search(norm_ln)
+                if not m_hit:
                     continue
-                full_p: str = os.path.join(rp, fn)
-                try:
-                    with open(full_p, "r", encoding="utf-8", errors="ignore") as f_t:
-                        lines: List[str] = f_t.read().splitlines()
-                except OSError:
-                    continue
-                for idx, line in enumerate(lines):
-                    if pattern.search(line):
-                        start: int = max(0, idx - 2)
-                        end: int = min(len(lines), idx + 3)
-                        raw_excerpt: str = "\n".join(lines[start:end])
-                        occurrences.append({
-                            "file_label": os.path.relpath(full_p, trans_dir),
-                            "line_num": str(idx + 1),
-                            "raw_excerpt": raw_excerpt,
-                            "anon_excerpt": anon_full if anon_full else raw_excerpt,
-                        })
-                        if len(occurrences) >= 25:
-                            return occurrences
+                matched_raw: str = line[m_hit.start() : m_hit.end()] or candidate
+                start: int = max(0, idx - 2)
+                end: int = min(len(lines), idx + 3)
+                raw_excerpt: str = "\n".join(lines[start:end])
+                anon_excerpt: str = re.sub(
+                    re.escape(matched_raw), replacement_lbl, raw_excerpt, flags=re.IGNORECASE
+                )
+                occurrences.append({
+                    "file_label": os.path.relpath(full_p, trans_dir),
+                    "line_num": str(idx + 1),
+                    "matched_term": matched_raw,
+                    "raw_excerpt": raw_excerpt,
+                    "anon_excerpt": anon_excerpt,
+                })
+                if len(occurrences) >= 25:
+                    return occurrences
         return occurrences
 
     @staticmethod
@@ -116,7 +163,6 @@ class AuditReviewService:
                     f_out.writelines(kept)
             except OSError:
                 pass
-
     @classmethod
     def approve_audit_mask(cls, paths: Dict[str, str], candidate: str, alias: str) -> None:
         """Fonction approve_audit_mask."""
@@ -143,6 +189,7 @@ class AuditReviewService:
                 if len(tok) >= 2:
                     f_ex.write(f"{tok.lower()}\n")
         cls.remove_candidate_from_audit_files(paths, clean_cand)
+
     @staticmethod
     def resolve_ai_cited_pieces_details(
         paths: Dict[str, str], raw_ai_text: str

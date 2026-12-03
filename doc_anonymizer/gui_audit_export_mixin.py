@@ -7,6 +7,7 @@ import os
 import tkinter as tk
 from tkinter import messagebox
 from typing import Any, Dict, List, Optional, Set, Tuple
+from doc_anonymizer.audit_review_service import AuditReviewService
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.gui_deanon_actions_mixin import GuiDeanonActionsMixin
 from doc_anonymizer.gui_dialogs import BeforeAfterPreviewDialog
@@ -43,6 +44,7 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             _, body = templates[idx]
             self.txt_prompt_preview.delete("1.0", "end")  # type: ignore[attr-defined]
             self.txt_prompt_preview.insert("1.0", body)  # type: ignore[attr-defined]
+
     def _copy_selected_prompt(self) -> None:
         """Copie la requête IA affichée dans le presse-papiers."""
         txt: str = self.txt_prompt_preview.get("1.0", "end-1c").strip()  # type: ignore[attr-defined]
@@ -67,7 +69,6 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             f"{nb_pdfs} PDF caviardé(s) ({nb_zones} zone(s) masquée(s)) :\n{out_dir}",
         )
         self._open_path_in_os(out_dir)  # type: ignore[attr-defined]
-
     def _load_audit_counts_map(self, ini_path: str) -> Dict[str, int]:
         """Charge les compteurs d'occurrences depuis .anonymization_state.json."""
         paths = self.controller.resolve_workspace_paths(ini_path)
@@ -88,8 +89,9 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
         except (OSError, ValueError, json.JSONDecodeError):
             pass
         return {}
+
     def _refresh_audit_list(self, keep_index: int = 0) -> None:
-        """Actualise le tableau des noms propres résiduels."""
+        """Actualise le tableau des noms propres résiduels avec occurrences réelles."""
         tree = self.audit_tree  # type: ignore[attr-defined]
         for item in tree.get_children():
             tree.delete(item)
@@ -97,11 +99,18 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
+        paths = self.controller.resolve_workspace_paths(ini_path)
+        has_trans: bool = bool(AuditReviewService._iter_transcription_files(paths.get("transcriptions_dir", "")))
         candidates = self.controller.load_audit_candidates(ini_path)
         counts_map: Dict[str, int] = self._load_audit_counts_map(ini_path)
         for cand, alias in candidates:
-            occ: int = counts_map.get(DocumentTextUtils.normalize_word(cand), 1)
-            tree.insert("", "end", values=(f"{occ}x", cand, alias))
+            if has_trans:
+                occ: int = AuditReviewService.count_candidate_occurrences(paths, cand)
+                occ_lbl: str = f"{occ}x" if occ > 0 else "0x (obsolète)"
+            else:
+                occ = counts_map.get(DocumentTextUtils.normalize_word(cand), 1)
+                occ_lbl = f"{occ}x"
+            tree.insert("", "end", values=(occ_lbl, cand, alias))
         self.audit_count_var.set(  # type: ignore[attr-defined]
             f"{len(candidates)} élément(s) à vérifier (Entrée = Aperçu, M = Masquer, I = Ignorer)."
         )
@@ -142,6 +151,7 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
         """Retourne la première paire sélectionnée dans le tableau d'audit."""
         pairs = self._get_selected_audit_pairs()
         return next(iter(pairs), None)
+
     def _on_audit_row_selected(self, _event: object = None) -> None:
         """Pré-remplit le champ d'alias lorsqu'une seule ligne est sélectionnée."""
         pairs = self._get_selected_audit_pairs()
@@ -159,7 +169,9 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             return
         cand_txt, default_alias, _ = pair
         alias_txt: str = self.audit_alias_edit_var.get().strip() or default_alias  # type: ignore[attr-defined]
-        occs = self.controller.load_audit_occurrences(self.current_ini_var.get(), cand_txt)
+        ini_path: str = self.current_ini_var.get()
+        paths = self.controller.resolve_workspace_paths(ini_path)
+        occs = AuditReviewService.load_audit_occurrences(paths, cand_txt, alias=alias_txt)
         BeforeAfterPreviewDialog(
             self, cand_txt, alias_txt, occs,  # type: ignore[arg-type]
             on_approve=self._approve_selected_audit,
