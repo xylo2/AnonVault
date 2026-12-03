@@ -29,6 +29,7 @@ class GuiDeanonPageMixin:
         bar = tk.Frame(top, bg=UI_COLORS["card"])
         bar.pack(fill="x")
         make_styled_button(bar, text="Ajouter un document IA...", command=self._select_deanon_files, variant="primary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
+        make_styled_button(bar, text="Requête IA de suivi...", command=self._open_ai_followup_dialog, variant="secondary").pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
         make_styled_button(bar, text="Vider la liste", command=self._clear_deanon_files, variant="secondary").pack(side="left")  # type: ignore[attr-defined]
         self.deanon_files_var = tk.StringVar(value="Aucun document IA sélectionné pour le moment.")
         tk.Label(top, textvariable=self.deanon_files_var, bg=UI_COLORS["card"], fg="#1d4ed8", font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(8, 0))
