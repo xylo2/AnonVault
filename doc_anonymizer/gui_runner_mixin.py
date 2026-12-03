@@ -9,8 +9,9 @@ import subprocess
 import threading
 import tkinter as tk
 from tkinter import messagebox
-from typing import Any, List
+from typing import Any, List, Optional
 from doc_anonymizer.gui_ingest_mixin import GuiIngestMixin
+from doc_anonymizer.log_sanitizer import TechnicalLogSanitizer
 
 
 class GuiRunnerMixin(GuiIngestMixin):
@@ -27,7 +28,20 @@ class GuiRunnerMixin(GuiIngestMixin):
     is_running: bool
     current_proc: Any
     log_visible: bool
+    _log_sanitizer: Optional[TechnicalLogSanitizer]
 
+    def _get_log_sanitizer(self) -> TechnicalLogSanitizer:
+        """Retourne le filtre d'anonymisation de logs synchronisé sur le dossier actif."""
+        ini_path: str = self.current_ini_var.get()
+        cached = getattr(self, "_log_sanitizer", None)
+        if not isinstance(cached, TechnicalLogSanitizer) or cached.ini_path != ini_path:
+            cached = TechnicalLogSanitizer(ini_path)
+            self._log_sanitizer = cached
+        return cached
+
+    def _sanitize_technical_log(self, raw_text: str) -> str:
+        """Masque toute donnée personnelle avant affichage dans le journal technique."""
+        return self._get_log_sanitizer().sanitize_line(raw_text)
     def _open_sms_exports_folder(self) -> None:
         """Ouvre le dossier des exports SMS de l'affaire active."""
         ini_path: str = self.current_ini_var.get()
@@ -48,6 +62,7 @@ class GuiRunnerMixin(GuiIngestMixin):
         """Affiche ou masque le journal détaillé d'exécution."""
         self.log_visible = not self.log_visible
         self.log_text.pack(fill="both", expand=True, pady=(0, 8)) if self.log_visible else self.log_text.pack_forget()  # type: ignore[attr-defined]
+
     def _apply_live_stats_line(self, stripped: str) -> bool:
         """Met à jour en direct les 5 tuiles de compteurs depuis [STATS_LIVE]."""
         if not stripped.startswith(self.STATS_LIVE_PREFIX):
@@ -62,31 +77,32 @@ class GuiRunnerMixin(GuiIngestMixin):
                 if k in data and k in self.stat_vars:  # type: ignore[attr-defined]
                     self.stat_vars[k].set(str(int(data[k])))  # type: ignore[attr-defined]
         return True
-
     def _update_phase_progress_ui(
         self, phase_label: str, cur_i: int, tot_i: int, item_name: str
     ) -> None:
         """Synchronise la barre de progression, le libellé et la bannière bleue."""
+        safe_item: str = self._sanitize_technical_log(item_name)
         pct: float = min(100.0, (cur_i / max(1, tot_i)) * 100.0)
         if hasattr(self, "progress"):
             self.progress.stop()  # type: ignore[attr-defined]
             self.progress.configure(mode="determinate", maximum=100.0, value=pct)  # type: ignore[attr-defined]
         if hasattr(self, "run_progress_label_var"):
             self.run_progress_label_var.set(  # type: ignore[attr-defined]
-                f"{phase_label} : {int(round(pct))} % ({cur_i}/{tot_i}) — {item_name}"
+                f"{phase_label} : {int(round(pct))} % ({cur_i}/{tot_i}) — {safe_item}"
             )
         if hasattr(self, "_set_background_task") and getattr(self, "is_running", False):
             self._set_background_task(  # type: ignore[attr-defined]
-                "pipeline_run", f"{phase_label} [{cur_i}/{tot_i}] : {item_name}"
+                "pipeline_run", f"{phase_label} [{cur_i}/{tot_i}] : {safe_item}"
             )
 
     def _append_log(self, line: str) -> None:
-        """Ajoute une ligne au journal et met à jour progression et compteurs en direct."""
+        """Ajoute une ligne anonymisée au journal et met à jour progression et compteurs."""
         stripped: str = line.strip()
         if self._apply_live_stats_line(stripped):
             return
+        safe_line: str = self._sanitize_technical_log(line)
         self.log_text.configure(state="normal")  # type: ignore[attr-defined]
-        self.log_text.insert("end", line + "\n")  # type: ignore[attr-defined]
+        self.log_text.insert("end", safe_line + "\n")  # type: ignore[attr-defined]
         self.log_text.see("end")  # type: ignore[attr-defined]
         self.log_text.configure(state="disabled")  # type: ignore[attr-defined]
         m_ext = self.PROGRESS_LINE_RE.match(stripped)
@@ -103,6 +119,7 @@ class GuiRunnerMixin(GuiIngestMixin):
             return
         if stripped and hasattr(self, "_set_background_task") and getattr(self, "is_running", False):
             if "SECONDE PASSE" in stripped:
+                self._log_sanitizer = None
                 if hasattr(self, "run_progress_label_var"):
                     self.run_progress_label_var.set("Seconde passe d'anonymisation (contacts découverts)...")  # type: ignore[attr-defined]
                 self._set_background_task("pipeline_run", "Seconde passe d'anonymisation...")  # type: ignore[attr-defined]
@@ -160,8 +177,8 @@ class GuiRunnerMixin(GuiIngestMixin):
         if not ini_path:
             return
         paths = self.controller.resolve_workspace_paths(ini_path)
-        src_dir: str = paths["sources_dir"]
-        sms_dir, chat_dir, c_dir = os.path.abspath(os.path.join(src_dir, "sms_exports")), os.path.abspath(os.path.join(src_dir, "chat_exports")), paths["input_contacts_dir"]
+        src_dir, c_dir = paths["sources_dir"], paths["input_contacts_dir"]
+        sms_dir, chat_dir = os.path.abspath(os.path.join(src_dir, "sms_exports")), os.path.abspath(os.path.join(src_dir, "chat_exports"))
         raw_docs_count = sms_count = chats_count = 0
         if os.path.isdir(src_dir):
             for root_p, _, files in os.walk(src_dir):
@@ -224,6 +241,7 @@ class GuiRunnerMixin(GuiIngestMixin):
         if self.is_running:
             return
         self.controller.auto_organize_dropped_files(ini_path)
+        self._log_sanitizer = None
         self.is_running = True
         self._set_buttons_state(False)
         self.progress.configure(mode="indeterminate", value=0)  # type: ignore[attr-defined]
@@ -255,6 +273,7 @@ class GuiRunnerMixin(GuiIngestMixin):
         """Finalise l'état de l'interface à l'issue du traitement CLI."""
         if getattr(self, "_closing", False): return
         if hasattr(self, "_set_background_task"): self._set_background_task("pipeline_run", "")  # type: ignore[attr-defined]
+        self._log_sanitizer = None
         self.progress.stop()  # type: ignore[attr-defined]
         self.progress.configure(mode="determinate", value=100 if return_code == 0 else 0)  # type: ignore[attr-defined]
         if hasattr(self, "run_progress_label_var"): self.run_progress_label_var.set("100 % — Traitement terminé." if return_code == 0 else "Traitement interrompu.")  # type: ignore[attr-defined]

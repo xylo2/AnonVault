@@ -37,6 +37,8 @@ def _extract_test_id(label: str) -> str:
     clean: str = next(iter(label.strip().split(" (timeout", 1)), "").strip()
     match = re.match(r"^([^\s(]+)\s*\(([^)]+)\)", clean)
     cand: str = f"{match.group(2).strip()}.{match.group(1).strip()}" if match else clean
+    if cand.startswith("unittest."):
+        return ""
     return cand if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", cand) else ""
 
 
@@ -190,6 +192,8 @@ def _check_code_rules() -> int:
     """Vérifie la conformité SPDX et docstrings avant d'exécuter les tests."""
     from tools.check_code_rules import main as check_rules_main
     return check_rules_main()
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Exécute les vérifications de règles, tests parallèles et seuil de couverture."""
     warnings.simplefilter("default")
