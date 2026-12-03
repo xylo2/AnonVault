@@ -167,6 +167,7 @@ class GuiTablesMixin(
         if sort_c == "count":
             return (cnt, alias_low)
         return (alias_low, src_low, doms_s, emails_s.lower(), phones_s)
+
     def _sync_contact_domain_dropdown(
         self, items_list: Optional[List[Dict[str, Any]]] = None
     ) -> None:
@@ -177,27 +178,34 @@ class GuiTablesMixin(
             return
         source_items = items_list if items_list is not None else getattr(self, "contact_filter_items", [])
         counts: Dict[str, int] = {}
+        no_domain_cnt: int = 0
         for it in source_items:
-            for dom in TreeviewTableHelper.extract_contact_domains(it.get("identifiers", [])):
+            doms = TreeviewTableHelper.extract_contact_domains(it.get("identifiers", []))
+            if not doms:
+                no_domain_cnt += 1
+            for dom in doms:
                 counts[dom] = counts.get(dom, 0) + 1
         sorted_doms = sorted(counts.items(), key=lambda pair: (-next(reversed(pair)), next(iter(pair))))
-        options: List[str] = ["Tous domaines"] + [f"{dom} ({cnt})" for dom, cnt in sorted_doms]
+        options: List[str] = ["Tous domaines"]
+        if no_domain_cnt > 0:
+            options.append(f"Sans domaine ({no_domain_cnt})")
+        options.extend(f"{dom} ({cnt})" for dom, cnt in sorted_doms)
         combo.configure(values=options)
         cur_sel: str = var.get()
         if cur_sel not in options:
             base_dom: str = next(iter(cur_sel.split(" (", 1)), "")
             matched = next((opt for opt in options if opt.startswith(f"{base_dom} (")), None)
             var.set(matched if matched else "Tous domaines")
-
     def _selected_domain_filter(self) -> str:
-        """Retourne le nom de domaine actif (sans compteur) ou vide si 'Tous domaines'."""
+        """Retourne le nom de domaine actif (sans compteur) ou '__NONE__' / vide."""
         raw: str = self.contact_domain_var.get() if hasattr(self, "contact_domain_var") else ""  # type: ignore[attr-defined]
         if not raw or raw == "Tous domaines":
             return ""
-        return next(iter(raw.split(" (", 1)), "").strip().lower()
+        base: str = next(iter(raw.split(" (", 1)), "").strip().lower()
+        return "__NONE__" if base == "sans domaine" else base
 
     def _iter_filtered_contacts(self) -> List[Tuple[int, Dict[str, Any]]]:
-        """Retourne les (index_origine, item) correspondant aux filtres et au tri actifs."""
+        """Retourne les (index_origine, item) correspondant aux filtres cumulatifs."""
         from doc_anonymizer.contact_grouping_service import ContactGroupingService
 
         query: str = (
@@ -210,6 +218,11 @@ class GuiTablesMixin(
             if hasattr(self, "contact_filter_view_var")
             else "Tous"
         )
+        group_mode: str = (
+            self.contact_group_var.get()  # type: ignore[attr-defined]
+            if hasattr(self, "contact_group_var")
+            else "Tous types"
+        )
         dom_filter: str = self._selected_domain_filter()
         min_msgs: int = self._get_contact_min_messages()
         items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
@@ -221,20 +234,30 @@ class GuiTablesMixin(
         filtered: List[Tuple[int, Dict[str, Any]]] = []
         for orig_idx, item in indexed:
             dec: str = self._contact_decision(item)
+            is_grp: bool = ContactGroupingService.is_grouped_contact(item)
+            is_disc: bool = bool(item.get("is_discovered"))
             if view_mode == "À trier" and dec != "undecided":
                 continue
             if view_mode == "Gardés" and dec != "keep":
                 continue
             if view_mode == "Mis de côté" and dec != "ignore":
                 continue
-            if view_mode == "Fusionnés" and not ContactGroupingService.is_grouped_contact(item):
+            if view_mode == "Fusionnés" and not is_grp:
                 continue
-            if view_mode == "Découverts" and not item.get("is_discovered"):
+            if view_mode == "Découverts" and not is_disc:
+                continue
+            if group_mode == "Fusionnés" and not is_grp:
+                continue
+            if group_mode == "Non fusionnés" and is_grp:
+                continue
+            if group_mode == "Découverts" and not is_disc:
                 continue
             if int(item.get("count", 0)) < min_msgs:
                 continue
             doms = TreeviewTableHelper.extract_contact_domains(item.get("identifiers", []))
-            if dom_filter and dom_filter not in doms:
+            if dom_filter == "__NONE__" and doms:
+                continue
+            if dom_filter and dom_filter != "__NONE__" and dom_filter not in doms:
                 continue
             phones_s, emails_s = TreeviewTableHelper.split_contact_identifiers(
                 item.get("identifiers", [])
@@ -244,6 +267,7 @@ class GuiTablesMixin(
             if self._matches_search_query(query, disp_s, src_lbl, ", ".join(doms), phones_s, emails_s):
                 filtered.append((orig_idx, item))
         return filtered
+
     def _render_contact_filter_tree(self, reset_scroll: bool = False) -> None:
         """Affiche la page courante des contacts tri-state dans le Treeview."""
         from doc_anonymizer.contact_grouping_service import ContactGroupingService

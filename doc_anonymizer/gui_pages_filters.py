@@ -3,7 +3,7 @@
 """Module gui_pages_filters.py."""
 import tkinter as tk
 from tkinter import ttk
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from doc_anonymizer import gui_widgets as _gw
 from doc_anonymizer.gui_chat_filter_page import GuiChatFilterPageMixin
 from doc_anonymizer.gui_sms_filter_page import GuiSmsFilterPageMixin
@@ -92,6 +92,37 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
         man_path: str = self.controller.ensure_manual_contacts_file(ini_path)  # type: ignore[attr-defined]
         self._open_path_in_os(man_path)  # type: ignore[attr-defined]
 
+    def _build_contact_context_menu(
+        self, sel: Tuple[str, ...]
+    ) -> List[Optional[Tuple[str, Callable[[], Any]]]]:
+        """Construit les entrées du menu contextuel selon la sélection active."""
+        from doc_anonymizer.contact_grouping_service import ContactGroupingService
+
+        items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
+        chosen = [
+            items_list[int(i)]
+            for i in sel
+            if str(i).isdigit() and 0 <= int(i) < len(items_list)
+        ]
+        entries: List[Optional[Tuple[str, Callable[[], Any]]]] = [
+            (f"✓ Garder ({len(sel)})", lambda: self._apply_contact_decision_batch("keep")),  # type: ignore[attr-defined]
+            (f"✕ Mettre de côté ({len(sel)})", lambda: self._apply_contact_decision_batch("ignore")),  # type: ignore[attr-defined]
+            (f"↺ Remettre à trier ({len(sel)})", lambda: self._apply_contact_decision_batch("undecided")),  # type: ignore[attr-defined]
+        ]
+        can_rename: bool = len(chosen) == 1
+        can_merge: bool = len(chosen) >= 2
+        can_split: bool = any(
+            ContactGroupingService.is_grouped_contact(it) for it in chosen
+        )
+        if can_rename or can_merge or can_split:
+            entries.append(None)
+        if can_rename:
+            entries.append(("✎ Renommer ce contact...", self._rename_selected_contact_ui))  # type: ignore[attr-defined]
+        if can_merge:
+            entries.append((f"⇄ Fusionner la sélection ({len(chosen)})", self._merge_selected_contacts_ui))  # type: ignore[attr-defined]
+        if can_split:
+            entries.append(("⑂ Défusionner ce contact", self._split_selected_contact_ui))  # type: ignore[attr-defined]
+        return entries
     def _build_page_setup(self) -> None:
         """Construit l'écran des contacts (séparation Filtres vs Actions)."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
@@ -133,7 +164,14 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
             row_filters, tabs_opts, self.contact_filter_view_var,
             command=lambda _v: self._on_contact_view_changed(),  # type: ignore[attr-defined]
         )
-        self.tabs_contact_view.pack(side="left", padx=(0, 8))
+        self.tabs_contact_view.pack(side="left", padx=(0, 6))
+        self.contact_group_var = tk.StringVar(value="Tous types")
+        self.combo_contact_group = make_modern_dropdown(
+            row_filters, self.contact_group_var,
+            ["Tous types", "Fusionnés", "Non fusionnés", "Découverts"], width=135,
+            command=lambda _v: self._on_contact_view_changed(),  # type: ignore[attr-defined]
+        )
+        self.combo_contact_group.pack(side="left", padx=(0, 6))
         self.contact_domain_var = tk.StringVar(value="Tous domaines")
         self.combo_contact_domain = make_modern_dropdown(
             row_filters, self.contact_domain_var, ["Tous domaines"], width=155,
@@ -195,16 +233,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
             selectmode="extended",
         )
         TreeviewTableHelper.bind_row_context_menu(
-            self.contacts_filter_tree,
-            lambda sel: [
-                (f"✓ Garder ({len(sel)})", lambda: self._apply_contact_decision_batch("keep")),  # type: ignore[attr-defined]
-                (f"✕ Mettre de côté ({len(sel)})", lambda: self._apply_contact_decision_batch("ignore")),  # type: ignore[attr-defined]
-                (f"↺ Remettre à trier ({len(sel)})", lambda: self._apply_contact_decision_batch("undecided")),  # type: ignore[attr-defined]
-                None,
-                ("✎ Renommer ce contact...", self._rename_selected_contact_ui),  # type: ignore[attr-defined]
-                (f"⇄ Fusionner la sélection ({len(sel)})", self._merge_selected_contacts_ui),  # type: ignore[attr-defined]
-                ("⑂ Défusionner ce contact", self._split_selected_contact_ui),  # type: ignore[attr-defined]
-            ],
+            self.contacts_filter_tree, self._build_contact_context_menu
         )
         nav_c = tk.Frame(page, bg=UI_COLORS["bg"])
         nav_c.pack(fill="x", pady=(6, 0))

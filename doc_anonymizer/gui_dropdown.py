@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module gui_dropdown.py."""
 import tkinter as tk
@@ -148,6 +147,7 @@ class CleanDropdown(tk.Canvas):
         self.coords(self._text_id, 12, cur_h // 2)
         self.itemconfigure(self._text_id, font=("Segoe UI", scaled_size(10)))
         self.tag_raise(self._text_id)
+
     def _close_menu(self) -> None:
         """Fonction _close_menu."""
         if self._popup is not None:
@@ -167,20 +167,27 @@ class CleanDropdown(tk.Canvas):
             self._open_menu()
 
     def _open_menu(self) -> None:
-        """Fonction _open_menu."""
+        """Ouvre la liste déroulante avec barre de défilement si > 10 entrées."""
         if not self._values:
             return
         self._close_menu()
         self.update_idletasks()
         row_h: int = max(32, int(round(32 * _gw.UI_FONT_SCALE)))
-        box_w: int = max(120, self.winfo_width())
+        need_scroll: bool = len(self._values) > 10
+        box_w: int = max(140, self.winfo_width() + (16 if need_scroll else 0))
         box_h: int = min(len(self._values), 10) * row_h + 2
         popup = tk.Toplevel(self)
         popup.wm_overrideredirect(True)
         popup.wm_geometry(f"{box_w}x{box_h}+{self.winfo_rootx()}+{self.winfo_rooty() + self.winfo_height() + 2}")
         popup.configure(bg=UI_COLORS["border_strong"], padx=1, pady=1)
-        inner = tk.Frame(popup, bg="#ffffff")
-        inner.pack(fill="both", expand=True)
+        canvas = tk.Canvas(popup, bg="#ffffff", highlightthickness=0, bd=0)
+        inner = tk.Frame(canvas, bg="#ffffff")
+        win_id = canvas.create_window((0, 0), window=inner, anchor="nw")
+        if need_scroll:
+            sb = ttk.Scrollbar(popup, orient="vertical", command=canvas.yview)
+            canvas.configure(yscrollcommand=sb.set)
+            sb.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
         cur_val: str = self.variable.get()
         for val in self._values:
             is_cur: bool = val == cur_val
@@ -195,6 +202,11 @@ class CleanDropdown(tk.Canvas):
             item_lbl.bind("<Enter>", lambda _e, lbl=item_lbl: lbl.configure(bg="#eff6ff", fg="#1d4ed8"))
             item_lbl.bind("<Leave>", lambda _e, lbl=item_lbl, sel=is_cur: lbl.configure(bg="#eff6ff" if sel else "#ffffff", fg="#1d4ed8" if sel else UI_COLORS["text"]))
             item_lbl.bind("<Button-1>", lambda _e, v=val: self._choose(v))
+        inner.update_idletasks()
+        canvas.itemconfigure(win_id, width=max(120, box_w - (18 if need_scroll else 2)))
+        canvas.configure(scrollregion=(0, 0, box_w, inner.winfo_reqheight()))
+        if need_scroll:
+            canvas.bind("<MouseWheel>", lambda e: canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
         self._popup = popup
         self._redraw_skin()
         popup.bind("<Escape>", lambda _e: self._close_menu())
