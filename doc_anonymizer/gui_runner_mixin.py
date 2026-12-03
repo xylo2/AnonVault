@@ -173,6 +173,30 @@ class GuiRunnerMixin(GuiIngestMixin):
             if hasattr(self, "tabs_contact_view") and hasattr(self.tabs_contact_view, "_refresh"):  # type: ignore[attr-defined]
                 self.tabs_contact_view._refresh()  # type: ignore[attr-defined]
             self._on_contact_view_changed()  # type: ignore[attr-defined]
+    def _confirm_and_reset_processing(self) -> None:
+        """Demande confirmation puis purge les sorties et caches du dossier."""
+        ini_path: str = self.current_ini_var.get()
+        if not ini_path or getattr(self, "is_running", False):
+            return
+        if not messagebox.askyesno(
+            "Réinitialiser le traitement du dossier ?",
+            "Cette action supprime les textes extraits, les lots anonymisés, "
+            "les rapports d'audit et les caches techniques de ce dossier.\n\n"
+            "Vos pièces sources, réglages (config.ini), contacts triés et règles "
+            "manuelles sont intégralement conservés.\n\n"
+            "Voulez-vous continuer ?",
+        ):
+            return
+        self.controller.reset_workspace_processing(ini_path)
+        self._prewarm_cache_result = None
+        if hasattr(self, "progress"):
+            self.progress.configure(mode="determinate", value=0.0)  # type: ignore[attr-defined]
+        if hasattr(self, "run_progress_label_var"):
+            self.run_progress_label_var.set("Traitement réinitialisé — Prêt (0 %).")  # type: ignore[attr-defined]
+        self._refresh_audit_list()  # type: ignore[attr-defined]
+        self._refresh_dashboard_cards()
+        self.status_var.set("Traitement réinitialisé (réglages et contacts conservés).")
+
     def _refresh_dashboard_cards(self) -> None:
         """Met à jour les indicateurs et libellés de l'écran de traitement."""
         ini_path: str = self.current_ini_var.get()
@@ -181,20 +205,33 @@ class GuiRunnerMixin(GuiIngestMixin):
         running: bool = bool(getattr(self, "is_running", False))
         stats = self.controller.load_dashboard_stats(ini_path)
         docs_val: int = int(stats.get("documents_traites", stats.get("documents_extraits", 0)))
-        for k_ui, k_st in (("docs", None), ("names", "noms_masques"), ("coords", "coordonnees_masquees"), ("ids", "identifiants_masques"), ("locs", "lieux_dates_masques")):
-            self.stat_vars[k_ui].set(str(docs_val if k_st is None else int(stats.get(k_st, 0))))  # type: ignore[attr-defined]
+        pairs = (
+            ("docs", None),
+            ("names", "noms_masques"),
+            ("coords", "coordonnees_masquees"),
+            ("ids", "identifiants_masques"),
+            ("locs", "lieux_dates_masques"),
+        )
+        for k_ui, k_st in pairs:
+            val_str: str = str(docs_val if k_st is None else int(stats.get(k_st, 0)))
+            self.stat_vars[k_ui].set(val_str)  # type: ignore[attr-defined]
         zips = self.controller.detect_zip_files(ini_path)
         if zips:
-            self.dash_zip_var.set(f"ATTENTION : {len(zips)} archive(s) .zip détectée(s) ({', '.join(os.path.basename(z) for z in zips[:3])}). Décompressez-les pour que leur contenu soit traité.")  # type: ignore[attr-defined]
+            names_z: str = ", ".join(os.path.basename(z) for z in zips[:3])
+            self.dash_zip_var.set(f"ATTENTION : {len(zips)} archive(s) .zip ({names_z}).")  # type: ignore[attr-defined]
             self.lbl_dash_zip.pack(anchor="w", fill="x", pady=(0, 6))  # type: ignore[attr-defined]
         else:
             self.lbl_dash_zip.pack_forget()  # type: ignore[attr-defined]
         self._refresh_dashboard_buttons(ini_path, running)
-
     def _refresh_dashboard_buttons(self, ini_path: str, running: bool) -> None:
         """Actualise l'état et la visibilité des boutons d'action à l'Étape 6."""
         from doc_anonymizer.gui_widgets import set_button_enabled_style
-        disc_count: int = self.controller.count_discovered_contacts(ini_path) if (not running and hasattr(self.controller, "count_discovered_contacts")) else 0
+        has_cnt: bool = hasattr(self.controller, "count_discovered_contacts")
+        disc_count: int = (
+            self.controller.count_discovered_contacts(ini_path)
+            if (not running and has_cnt)
+            else 0
+        )
         if hasattr(self, "btn_review_discovered"):
             if not running and disc_count > 0 and self.workflow_mode != "lawyer":
                 self.btn_review_discovered.configure(text=f"Revoir les {disc_count} contacts découverts ->")  # type: ignore[attr-defined]
@@ -215,12 +252,15 @@ class GuiRunnerMixin(GuiIngestMixin):
     def _start_primary_workflow_job(self) -> None:
         """Lance le traitement principal selon le mode choisi."""
         is_lawyer: bool = self.workflow_mode == "lawyer"
-        self._start_job("extract_only" if is_lawyer else "full_with_contacts", go_export_after=is_lawyer)
+        mode_name: str = "extract_only" if is_lawyer else "full_with_contacts"
+        self._start_job(mode_name, go_export_after=is_lawyer)
 
     def _go_to_step_after_run(self) -> None:
         """Navigue vers l'étape suivant l'exécution."""
         if not getattr(self, "is_running", False):
-            self._show_page("export" if self.workflow_mode == "lawyer" else "audit")  # type: ignore[attr-defined]
+            target_p: str = "export" if self.workflow_mode == "lawyer" else "audit"
+            self._show_page(target_p)  # type: ignore[attr-defined]
+
     def _refresh_workspace_counters(self) -> None:
         """Actualise le tableau des sources et les compteurs de pièces."""
         ini_path: str = self.current_ini_var.get()
@@ -266,6 +306,8 @@ class GuiRunnerMixin(GuiIngestMixin):
         from doc_anonymizer.gui_widgets import set_button_enabled_style
         set_button_enabled_style(self.btn_main_run, enabled, active_variant="primary")  # type: ignore[attr-defined]
         set_button_enabled_style(self.btn_fast_reanon, enabled, active_variant="secondary")  # type: ignore[attr-defined]
+        if hasattr(self, "btn_reset_processing"):
+            set_button_enabled_style(self.btn_reset_processing, enabled, active_variant="danger_soft")  # type: ignore[attr-defined]
         set_button_enabled_style(self.btn_stop, not enabled, active_variant="danger")  # type: ignore[attr-defined]
         if hasattr(self, "btn_after_run_next"):
             set_button_enabled_style(self.btn_after_run_next, enabled, active_variant="primary")  # type: ignore[attr-defined]
@@ -301,7 +343,7 @@ class GuiRunnerMixin(GuiIngestMixin):
         """Exécute le traitement CLI en arrière-plan sans figer l'interface."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
-            messagebox.showwarning("Dossier requis", "Veuillez d'abord ouvrir ou créer un dossier à l'étape 0.")
+            messagebox.showwarning("Dossier requis", "Ouvrez d'abord un dossier à l'étape 0.")
             return
         if self.is_running:
             return
@@ -321,6 +363,7 @@ class GuiRunnerMixin(GuiIngestMixin):
             self._startup_prog_after_id = self.after(180, self._tick_startup_progress)  # type: ignore[attr-defined]
         cmd_list: List[List[str]] = [self.controller.build_cli_command(ini_path, mode)]
         threading.Thread(target=self._run_cli_worker, args=(cmd_list, mode, go_export_after), daemon=True).start()
+
     def _run_cli_worker(self, cmds: List[List[str]], mode: str, go_export_after: bool) -> None:
         """Exécute les commandes CLI dans un thread secondaire."""
         env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")

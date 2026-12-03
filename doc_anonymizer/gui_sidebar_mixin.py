@@ -37,23 +37,17 @@ class GuiSidebarMixin:
     active_page_key: str
 
     def _get_active_nav_steps(self) -> List[Tuple[str, str, str]]:
-        """Retourne les étapes actives avec numérotation séquentielle synchronisée."""
+        """Retourne les étapes actives filtrées selon le mode et les doublons."""
         mode: str = getattr(self, "workflow_mode", "ia")
         has_dups: bool = bool(getattr(self, "duplicate_filter_items", None))
         active: List[Tuple[str, str, str]] = []
-        seq_idx: int = 0
-        for key, _raw_num, label in self.NAV_STEPS:
+        for key, raw_num, label in self.NAV_STEPS:
             if key == "duplicates" and not has_dups:
                 continue
             if mode == "lawyer" and key in self.IA_ONLY_STEP_KEYS:
                 continue
-            if key == "gate":
-                active.append((key, "0", label))
-            else:
-                seq_idx += 1
-                active.append((key, str(seq_idx), label))
+            active.append((key, raw_num, label))
         return active
-
     def _build_sidebar_steps(
         self,
         parent: tk.Frame,

@@ -82,6 +82,14 @@ class GuiSecondaryPagesMixin(
         self.btn_main_run.pack(side="left", padx=(0, 8))
         self.btn_fast_reanon = make_styled_button(btn_row, text="Ré-anonymiser uniquement", command=lambda: self._start_job("reset_anonymize_only"), variant="secondary")  # type: ignore[attr-defined]
         self.btn_fast_reanon.pack(side="left", padx=(0, 8))
+        self.btn_reset_processing = make_styled_button(
+            btn_row,
+            text="Réinitialiser le traitement...",
+            command=self._confirm_and_reset_processing,  # type: ignore[attr-defined]
+            variant="danger_soft",
+            tooltip="Supprime les textes extraits, lots anonymisés et caches techniques en conservant vos réglages et contacts.",
+        )
+        self.btn_reset_processing.pack(side="left", padx=(0, 8))
         self.btn_stop = make_styled_button(btn_row, text="Arrêter", command=self._stop_current_job, variant="secondary")  # type: ignore[attr-defined]
         self.btn_stop.pack(side="left")
         make_styled_button(btn_row, text="Journal technique", command=self._toggle_log_panel, variant="secondary").pack(side="right")  # type: ignore[attr-defined]
@@ -119,7 +127,6 @@ class GuiSecondaryPagesMixin(
         make_styled_button(nav_row, text="<- Retour (Choisir l'objectif)", command=lambda: self._show_page("mode"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]
         self.btn_after_run_next = make_styled_button(nav_row, text="Étape suivante ->", command=self._go_to_step_after_run, variant="primary")  # type: ignore[attr-defined]
         self.btn_after_run_next.pack(side="right")
-
     def _build_page_audit(self) -> None:
         """Construit l'écran de contrôle qualité humain des noms résiduels."""
         parent = self.pages["audit"]
