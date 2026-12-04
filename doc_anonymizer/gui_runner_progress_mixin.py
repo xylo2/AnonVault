@@ -45,6 +45,8 @@ class GuiRunnerProgressMixin:
     def _toggle_log_panel(self) -> None:
         """Affiche ou masque le journal détaillé d'exécution."""
         self._ensure_run_page_ready()
+        if not hasattr(self, "log_text"):
+            return
         self.log_visible = not self.log_visible
         if self.log_visible:
             self.log_text.pack(fill="both", expand=True, pady=(0, 8))  # type: ignore[attr-defined]
@@ -132,10 +134,11 @@ class GuiRunnerProgressMixin:
         if self._apply_live_stats_line(stripped):
             return
         safe_line: str = self._sanitize_technical_log(line)
-        self.log_text.configure(state="normal")  # type: ignore[attr-defined]
-        self.log_text.insert("end", safe_line + "\n")  # type: ignore[attr-defined]
-        self.log_text.see("end")  # type: ignore[attr-defined]
-        self.log_text.configure(state="disabled")  # type: ignore[attr-defined]
+        if hasattr(self, "log_text"):
+            self.log_text.configure(state="normal")  # type: ignore[attr-defined]
+            self.log_text.insert("end", safe_line + "\n")  # type: ignore[attr-defined]
+            self.log_text.see("end")  # type: ignore[attr-defined]
+            self.log_text.configure(state="disabled")  # type: ignore[attr-defined]
         m_ext = self.PROGRESS_LINE_RE.match(stripped)
         if m_ext:
             self._update_phase_progress_ui(
@@ -172,14 +175,17 @@ class GuiRunnerProgressMixin:
             ("ids", "identifiants_masques"),
             ("locs", "lieux_dates_masques"),
         )
-        for k_ui, k_st in pairs:
-            val_str: str = str(docs_val if k_st is None else int(stats.get(k_st, 0)))
-            self.stat_vars[k_ui].set(val_str)  # type: ignore[attr-defined]
+        if hasattr(self, "stat_vars"):
+            for k_ui, k_st in pairs:
+                if k_ui in self.stat_vars:  # type: ignore[attr-defined]
+                    val_str: str = str(docs_val if k_st is None else int(stats.get(k_st, 0)))
+                    self.stat_vars[k_ui].set(val_str)  # type: ignore[attr-defined]
         zips = self.controller.detect_zip_files(ini_path)
-        if zips:
+        if zips and hasattr(self, "dash_zip_var") and hasattr(self, "lbl_dash_zip"):
             names_z: str = ", ".join(os.path.basename(z) for z in zips[:3])
             self.dash_zip_var.set(f"ATTENTION : {len(zips)} archive(s) .zip ({names_z}).")  # type: ignore[attr-defined]
             self.lbl_dash_zip.pack(anchor="w", fill="x", pady=(0, 6))  # type: ignore[attr-defined]
-        else:
+        elif hasattr(self, "lbl_dash_zip"):
             self.lbl_dash_zip.pack_forget()  # type: ignore[attr-defined]
-        self._refresh_dashboard_buttons(ini_path, running)  # type: ignore[attr-defined]
+        if hasattr(self, "_refresh_dashboard_buttons"):
+            self._refresh_dashboard_buttons(ini_path, running)  # type: ignore[attr-defined]

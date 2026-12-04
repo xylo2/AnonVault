@@ -13,13 +13,17 @@ class GuiWorkspaceCountersMixin:
     controller: Any
     current_ini_var: tk.StringVar
 
+    def _ensure_documents_page_ready(self) -> None:
+        """Garantit que les widgets de l'Étape 1 sont initialisés."""
+        if hasattr(self, "_ensure_page_built"):
+            self._ensure_page_built("documents")  # type: ignore[attr-defined]
+
     def _refresh_workspace_counters(self) -> None:
         """Actualise le tableau des sources et les compteurs de pièces."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
-        if hasattr(self, "_ensure_page_built"):
-            self._ensure_page_built("documents")  # type: ignore[attr-defined]
+        self._ensure_documents_page_ready()
         paths = self.controller.resolve_workspace_paths(ini_path)
         src_dir, c_dir = paths["sources_dir"], paths["input_contacts_dir"]
         sms_dir = os.path.abspath(os.path.join(src_dir, "sms_exports"))
@@ -51,11 +55,12 @@ class GuiWorkspaceCountersMixin:
         missing_note: str = (
             f" • {len(missing_links)} support(s) débranché(s)" if missing_links else ""
         )
-        self.docs_summary_var.set(  # type: ignore[attr-defined]
-            f"Pièces de l'affaire : {total_count} fichier(s) ({raw_docs_count} interne(s), "
-            f"{len(linked_files)} référencé(s), {contacts_count} carnet(s), "
-            f"{sms_count} SMS, {chats_count} chat(s){missing_note})."
-        )
+        if hasattr(self, "docs_summary_var"):
+            self.docs_summary_var.set(  # type: ignore[attr-defined]
+                f"Pièces de l'affaire : {total_count} fichier(s) ({raw_docs_count} "
+                f"interne(s), {len(linked_files)} référencé(s), {contacts_count} "
+                f"carnet(s), {sms_count} SMS, {chats_count} chat(s){missing_note})."
+            )
         self._update_zip_warning_banner(ini_path)
     def _render_links_tree(self, ini_path: str) -> None:
         """Remplit le Treeview des références externes de l'Étape 1."""
@@ -82,12 +87,13 @@ class GuiWorkspaceCountersMixin:
         zips = self.controller.detect_zip_files(ini_path)
         if zips:
             names: str = ", ".join(os.path.basename(z) for z in zips[:4])
-            self.zip_warning_var.set(  # type: ignore[attr-defined]
-                f"ATTENTION — ARCHIVE .ZIP DÉTECTÉE : {names}.\n"
-                "Par sécurité, les archives .zip ne sont jamais décompressées "
-                "automatiquement. Veuillez faire un clic droit -> Extraire tout."
-            )
+            if hasattr(self, "zip_warning_var"):
+                self.zip_warning_var.set(  # type: ignore[attr-defined]
+                    f"ATTENTION — ARCHIVE .ZIP DÉTECTÉE : {names}.\n"
+                    "Par sécurité, les archives .zip ne sont jamais décompressées "
+                    "automatiquement. Veuillez faire un clic droit -> Extraire tout."
+                )
             if getattr(self, "lbl_zip_warning", None) is not None:
                 self.lbl_zip_warning.pack(anchor="w", fill="x", pady=(8, 0))  # type: ignore[attr-defined]
-        elif hasattr(self, "lbl_zip_warning"):
+        elif getattr(self, "lbl_zip_warning", None) is not None:
             self.lbl_zip_warning.pack_forget()  # type: ignore[attr-defined]

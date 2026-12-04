@@ -4,7 +4,9 @@
 """Résolution des répertoires de modèles locaux hors-ligne (Whisper & spaCy)."""
 import os
 
-_ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_ROOT_DIR: str = os.path.realpath(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+)
 
 
 def get_whisper_local_model_dir(model_size: str = "base") -> str:
@@ -16,8 +18,9 @@ def get_whisper_local_model_dir(model_size: str = "base") -> str:
         os.path.join(_ROOT_DIR, "models", "whisper", clean_size),
     )
     for cand in candidates:
-        if os.path.isdir(cand):
-            return cand
+        resolved: str = os.path.realpath(cand)
+        if os.path.isdir(resolved):
+            return resolved
     return ""
 
 
@@ -29,6 +32,7 @@ def get_spacy_local_model_dir(model_name: str = "fr_core_news_lg") -> str:
         os.path.join(_ROOT_DIR, "models", "spacy", clean_name),
     )
     for cand in candidates:
-        if os.path.isdir(cand):
-            return cand
+        resolved: str = os.path.realpath(cand)
+        if os.path.isdir(resolved):
+            return resolved
     return ""
