@@ -128,14 +128,31 @@ class GuiPagesMixin(GuiGateMixin, GuiPagesFiltersMixin, GuiContactsExportPageMix
             btn_next.pack(side="right")
         else:
             make_styled_button(nav, text="Étape suivante : Carnets & Contacts ->", command=self._advance_from_documents, variant="primary").pack(side="right")  # type: ignore[attr-defined]
+
+    def _build_header_zoom_controls(self, header: tk.Frame) -> None:
+        """Construit les boutons visibles A-, 100 % et A+ à droite de l'en-tête."""
+        zoom_bar = tk.Frame(header, bg=UI_COLORS["card"])
+        zoom_bar.pack(side="right", padx=(12, 0))
+        init_pct: str = f"{int(round(float(getattr(_gw, 'UI_FONT_SCALE', 1.0)) * 100))} %"
+        self.zoom_pct_var = tk.StringVar(value=init_pct)
+        self.btn_zoom_out = make_styled_button(zoom_bar, text="A-", command=lambda: self._adjust_font_scale(-0.1), variant="secondary", tooltip="Réduire la taille du texte (Ctrl + -)")  # type: ignore[attr-defined]
+        self.btn_zoom_reset = make_styled_button(zoom_bar, text=init_pct, command=self._reset_font_scale, variant="secondary", tooltip="Rétablir la taille du texte à 100 % (Ctrl + 0)")  # type: ignore[attr-defined]
+        self.btn_zoom_in = make_styled_button(zoom_bar, text="A+", command=lambda: self._adjust_font_scale(0.1), variant="secondary", tooltip="Agrandir la taille du texte (Ctrl + +)")  # type: ignore[attr-defined]
+        for btn, w_px in ((self.btn_zoom_out, 36), (self.btn_zoom_reset, 56), (self.btn_zoom_in, 36)):
+            if HAS_CTK and ctk is not None and isinstance(btn, ctk.CTkButton):
+                btn.configure(width=w_px, height=30)
+            else:
+                btn.configure(padx=8, pady=4)
+            btn.pack(side="left", padx=(0, 3))
+
     def _build_layout(self) -> None:
         """Construit la barre latérale fixe et la zone de contenu principale."""
         root_shell = tk.Frame(self, bg=UI_COLORS["bg"])  # type: ignore[arg-type]
         root_shell.pack(fill="both", expand=True)
-        sidebar = tk.Frame(root_shell, bg=UI_COLORS["sidebar"], width=236)
-        sidebar.pack(side="left", fill="y")
-        sidebar.pack_propagate(False)
-        brand = tk.Frame(sidebar, bg=UI_COLORS["sidebar"], padx=14, pady=10)
+        self.sidebar = tk.Frame(root_shell, bg=UI_COLORS["sidebar"], width=236)
+        self.sidebar.pack(side="left", fill="y")
+        self.sidebar.pack_propagate(False)
+        brand = tk.Frame(self.sidebar, bg=UI_COLORS["sidebar"], padx=14, pady=10)
         brand.pack(fill="x")
         lbl_app = tk.Label(brand, text="AnonVault", bg=UI_COLORS["sidebar"], fg="#ffffff", font=("Segoe UI", scaled_size(14), "bold"))
         lbl_app.pack(anchor="w")
@@ -144,23 +161,26 @@ class GuiPagesMixin(GuiGateMixin, GuiPagesFiltersMixin, GuiContactsExportPageMix
         lbl_ws = tk.Label(brand, textvariable=self.sidebar_ws_var, bg=UI_COLORS["sidebar"], fg="#93c5fd", font=("Segoe UI", scaled_size(8), "bold"), wraplength=205, justify="left")
         lbl_ws.pack(anchor="w", pady=(2, 0))
         register_scalable_font(lbl_ws, "Segoe UI", 8, "bold")
-        footer_sb = tk.Frame(sidebar, bg=UI_COLORS["sidebar"], padx=10, pady=8)
+        footer_sb = tk.Frame(self.sidebar, bg=UI_COLORS["sidebar"], padx=10, pady=8)
         footer_sb.pack(fill="x", side="bottom")
         self.btn_workspace_settings = make_styled_button(footer_sb, text="Paramètres du dossier...", command=self._open_workspace_settings_dialog, variant="secondary")  # type: ignore[attr-defined]
         make_styled_button(footer_sb, text="Guide d'export...", command=self._show_export_guide_popup, variant="secondary").pack(fill="x", pady=(4, 0))  # type: ignore[attr-defined]
         make_styled_button(footer_sb, text="Lecteur d'écran", command=self._toggle_screen_reader_mode, variant="secondary").pack(fill="x", pady=(4, 0))  # type: ignore[attr-defined]
-        self.sidebar_nav_frame = tk.Frame(sidebar, bg=UI_COLORS["sidebar"])
+        self.sidebar_nav_frame = tk.Frame(self.sidebar, bg=UI_COLORS["sidebar"])
         self.sidebar_nav_frame.pack(fill="both", expand=True, pady=(2, 4))
         content_area = tk.Frame(root_shell, bg=UI_COLORS["bg"])
         content_area.pack(side="left", fill="both", expand=True)
         header = tk.Frame(content_area, bg=UI_COLORS["card"], highlightbackground=UI_COLORS["border"], highlightthickness=1, padx=18, pady=8)
         header.pack(fill="x")
+        self._build_header_zoom_controls(header)
+        header_titles = tk.Frame(header, bg=UI_COLORS["card"])
+        header_titles.pack(side="left", fill="x", expand=True)
         self.header_title_var = tk.StringVar(value="AnonVault")
-        lbl_ht = tk.Label(header, textvariable=self.header_title_var, bg=UI_COLORS["card"], fg=UI_COLORS["text"], font=("Segoe UI", scaled_size(13), "bold"))
+        lbl_ht = tk.Label(header_titles, textvariable=self.header_title_var, bg=UI_COLORS["card"], fg=UI_COLORS["text"], font=("Segoe UI", scaled_size(13), "bold"))
         lbl_ht.pack(anchor="w")
         register_scalable_font(lbl_ht, "Segoe UI", 13, "bold")
         self.header_sub_var = tk.StringVar(value="")
-        lbl_hs = tk.Label(header, textvariable=self.header_sub_var, bg=UI_COLORS["card"], fg=UI_COLORS["muted"], font=("Segoe UI", scaled_size(9)))
+        lbl_hs = tk.Label(header_titles, textvariable=self.header_sub_var, bg=UI_COLORS["card"], fg=UI_COLORS["muted"], font=("Segoe UI", scaled_size(9)))
         lbl_hs.pack(anchor="w", pady=(2, 0))
         register_scalable_font(lbl_hs, "Segoe UI", 9, "normal")
         self._build_status_bars_and_pages(content_area)

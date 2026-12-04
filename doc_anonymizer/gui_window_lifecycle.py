@@ -4,7 +4,6 @@
 """Cycle de vie de la fenêtre principale, raccourcis clavier, zoom et timers."""
 import os
 import subprocess
-import sys
 import time
 import tkinter as tk
 from tkinter import messagebox
@@ -49,6 +48,7 @@ class GuiWindowLifecycleMixin:
             self.geometry(f"{screen_w}x{screen_h}+0+0")  # type: ignore[attr-defined]
         except tk.TclError:
             pass
+
     def _bind_global_shortcuts(self) -> None:
         """Associe les raccourcis clavier globaux de l'application."""
         self.protocol("WM_DELETE_WINDOW", self._on_close_requested)  # type: ignore[attr-defined]
@@ -62,7 +62,6 @@ class GuiWindowLifecycleMixin:
         self.bind_all("<Escape>", self._clear_active_search)  # type: ignore[attr-defined]
         self.bind_all("<Alt-Left>", lambda _e: self._step_page(-1))  # type: ignore[attr-defined]
         self.bind_all("<Alt-Right>", lambda _e: self._step_page(1))  # type: ignore[attr-defined]
-
     def _bind_gate_return_keys(self) -> None:
         """Permet de valider l'écran d'accueil avec la touche Entrée."""
         for attr_name in (
@@ -104,20 +103,18 @@ class GuiWindowLifecycleMixin:
             idx: int = order.index(self.active_page_key) + delta
             if 0 <= idx < len(order):
                 self._show_page(order[idx])  # type: ignore[attr-defined]
+
     def _on_window_focus_in(self, event: Any = None) -> None:
         """Rafraîchit les listes lorsque la fenêtre reprend le focus."""
-        if event is not None and event.widget is not self:
-            return
-        if self._closing or self.is_running or not self.current_ini_var.get():
+        if event is not None and event.widget is not self or self._closing or self.is_running or not self.current_ini_var.get():
             return
         now: float = time.monotonic()
         if (now - self._last_focus_refresh_ts) < 1.5:  # type: ignore[attr-defined]
             return
         self._last_focus_refresh_ts = now
-        if self.active_page_key == "documents":
+        if self.active_page_key in {"documents", "setup"}:
             self._refresh_workspace_counters()  # type: ignore[attr-defined]
-        elif self.active_page_key == "setup":
-            self._refresh_workspace_counters()  # type: ignore[attr-defined]
+        if self.active_page_key == "setup":
             self._refresh_contact_filter_list()  # type: ignore[attr-defined]
         elif self.active_page_key == "sms":
             self.controller.auto_organize_dropped_files(self.current_ini_var.get())
@@ -135,14 +132,22 @@ class GuiWindowLifecycleMixin:
         return "break"
 
     def _sync_sidebar_width_for_scale(self, scale: float) -> None:
-        """Adapte la largeur du menu latéral au facteur de zoom police."""
-        if hasattr(self, "sidebar"):
+        """Adapte la largeur du menu latéral et le libellé 100 % au facteur de zoom."""
+        pct_lbl: str = f"{int(round(scale * 100))} %"
+        if hasattr(self, "zoom_pct_var"):
+            self.zoom_pct_var.set(pct_lbl)
+        if hasattr(self, "btn_zoom_reset"):
             try:
-                self.sidebar.configure(width=int(round(268 * max(1.0, scale))))  # type: ignore[attr-defined]
+                self.btn_zoom_reset.configure(text=pct_lbl)
             except tk.TclError:
                 pass
-        if hasattr(self, "nav_container"):
-            self._rebuild_sidebar_nav()  # type: ignore[attr-defined]
+        if hasattr(self, "sidebar"):
+            try:
+                self.sidebar.configure(width=int(round(236 * max(1.0, scale))))  # type: ignore[attr-defined]
+            except tk.TclError:
+                pass
+        if hasattr(self, "_sync_header_and_sidebar"):
+            self._sync_header_and_sidebar()  # type: ignore[attr-defined]
 
     def _adjust_font_scale(self, delta: float) -> None:
         """Augmente ou réduit la taille globale des polices."""
@@ -155,6 +160,7 @@ class GuiWindowLifecycleMixin:
         new_scale: float = set_ui_font_scale(1.0, prefs_path=self._ui_prefs_file)
         self._sync_sidebar_width_for_scale(new_scale)
         self.status_var.set("Taille du texte réinitialisée à 100 %.")
+
     def _on_workspace_settings_saved(self, ini_path: str) -> None:
         """Propose de recalculer les lots après modification des réglages."""
         self.status_var.set("Paramètres du dossier enregistrés dans config.ini.")
@@ -177,11 +183,7 @@ class GuiWindowLifecycleMixin:
         if not ini_path or not os.path.isfile(ini_path):
             messagebox.showwarning("Dossier requis", "Ouvrez ou créez d'abord un dossier.")
             return
-        WorkspaceSettingsDialog(
-            self,  # type: ignore[arg-type]
-            ini_path=ini_path,
-            on_saved=lambda: self._on_workspace_settings_saved(ini_path),
-        )
+        WorkspaceSettingsDialog(self, ini_path=ini_path, on_saved=lambda: self._on_workspace_settings_saved(ini_path))  # type: ignore[arg-type]
 
     def _show_calendar_export_popup(self) -> None:
         """Affiche l'aide d'export sur l'onglet Agenda."""
