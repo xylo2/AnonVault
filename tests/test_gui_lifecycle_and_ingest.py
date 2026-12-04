@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Tests unitaires du cycle de vie de la fenêtre et de l'ingestion de pièces."""
+
+import os
+import shutil
+import tempfile
+import tkinter as tk
+import unittest
+from unittest.mock import MagicMock, patch
+from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
+import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
+
+
+class TestGuiLifecycleAndIngest(unittest.TestCase):
+    """Vérifie le cycle de vie fenêtre, le zoom, les recherches et l'ingestion."""
+
+    def setUp(self) -> None:
+        self.tmp_root: str = tempfile.mkdtemp(prefix="test_gui_life_")
+        os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
+        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
+            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+                f_d.write("# Data\n")
+        self._orig_root: str = gui_anonymizer.ROOT_DIR
+        try:
+            self.app = acquire_shared_gui_app(self.tmp_root)
+        except tk.TclError as exc:
+            gui_anonymizer.ROOT_DIR = self._orig_root
+            shutil.rmtree(self.tmp_root, ignore_errors=True)
+            self.skipTest(f"Environnement headless : {exc}")
+
+    def tearDown(self) -> None:
+        release_shared_gui_app(getattr(self, "app", None))
+        gui_anonymizer.ROOT_DIR = self._orig_root
+        shutil.rmtree(self.tmp_root, ignore_errors=True)
+
+    def test_search_clear_focus_settings_prompt_and_close_guard(self) -> None:
+        """Valide Échap (vidage recherche), Ctrl+F, recalcul après réglages et fermeture."""
+        self.app.gate_new_name_var.set("Dossier_Lifecycle")
+        self.app._confirm_gate_and_workspace()
+        ini_p: str = self.app.current_ini_var.get()
+        paths = self.app.controller.resolve_workspace_paths(ini_p)
+
+        self.app._show_page("setup")
+        self.app.ent_contact_search.insert(0, "Camille")
+        self.app._focus_contact_search()
+        self.app._clear_active_search()
+        self.assertEqual(self.app.ent_contact_search.get(), "")
+
+        os.makedirs(os.path.join(paths["results_dir"], "batch_01"), exist_ok=True)
+        with patch("doc_anonymizer.gui_window_lifecycle.messagebox.askyesno", return_value=True), patch.object(self.app, "_start_job") as mock_job:
+            self.app._on_workspace_settings_saved(ini_p)
+            mock_job.assert_called_once_with("reset_anonymize_only")
+
+        self.app.is_running = True
+        fake_proc = MagicMock()
+        fake_proc.poll.return_value = None
+        self.app.current_proc = fake_proc
+        with patch("doc_anonymizer.gui_window_lifecycle.messagebox.askyesno", return_value=False):
+            self.app._on_close_requested()
+            self.assertFalse(self.app._closing)
+        self.app.is_running = False
+        self.app.current_proc = None
+
+    def test_ingest_external_sources_and_open_folders(self) -> None:
+        """Vérifie le choix copie vs référence sur support externe et l'ouverture OS."""
+        self.app.gate_new_name_var.set("Dossier_Ingest")
+        self.app._confirm_gate_and_workspace()
+        ext_f: str = os.path.join(self.tmp_root, "usb_piece.txt")
+        with open(ext_f, "w", encoding="utf-8") as f_e:
+            f_e.write("Contenu externe\n")
+
+        with patch.object(LinkedSourcesManager, "classify_storage_location", return_value=(True, "Support externe (E:)")), patch("doc_anonymizer.gui_ingest_mixin.messagebox.askyesno", return_value=True), patch.object(self.app, "_trigger_silent_prewarm"):
+            self.app._ingest_selected_paths([ext_f])
+        self.assertIn("1 copie(s)", self.app.status_var.get())
+
+        with patch.object(self.app, "_open_path_in_os") as mock_open:
+            self.app._open_workspace_folder("sources_dir")
+            self.app._open_sms_exports_folder()
+            self.app._open_chat_exports_folder()
+            self.assertEqual(mock_open.call_count, 3)

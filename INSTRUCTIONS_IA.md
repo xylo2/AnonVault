@@ -15,7 +15,7 @@ Consulter `docs/TOOLS_ENVIRONMENT_INTERFACE.md` (ou `../tools/docs/TOOLS_ENVIRON
 * **Balise en 1re ligne à l'intérieur du bloc** :
   * Fichier complet (≤ 65 lignes) : `=== FILE: Projet/chemin/relatif/fichier.ext ===`
   * Fichier découpé (> 65 lignes sur disque, en `N` fragments de ≤ 65 lignes) : `=== FILE_PART: Projet/chemin/relatif/fichier.ext | 1/N ===`
-  * Message de commit : `=== COMMIT_MESSAGE ===`
+  * Message de commit (uniquement sur demande explicite de l'utilisateur en fin de lot, jamais automatiquement dans les réponses intermédiaires) : `=== COMMIT_MESSAGE ===`
 * **Limites anti-troncature** : **≤ 65 lignes par bloc Markdown** (viser 45–62), **≤ 88 car./ligne**, **max 2 à 3 blocs/réponse**.
 * **Zéro ellipse & intégrité `1/N..N/N`** : toujours livrer le code intégral de chaque bloc (`...` ou diffs interdits) et l'ensemble des fragments `1/N` à `N/N`.
 
