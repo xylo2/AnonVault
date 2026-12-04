@@ -9,4 +9,5 @@ if exist ".venv\Scripts\pythonw.exe" (
     set "PYW_EXE=pythonw.exe"
 )
 
-start "" "%PYW_EXE%" gui_anonymizer.py --gui-errors %*
+if not exist "audits" mkdir "audits"
+start "" "%PYW_EXE%" gui_anonymizer.py --gui-errors %* 2> "audits\startup_error.log"

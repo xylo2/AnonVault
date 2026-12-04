@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+
+"""Suivi de progression, logs et compteurs de protection (Étape 6)."""
+import json
+import os
+import re
+import tkinter as tk
+from typing import Any, Optional
+from doc_anonymizer.log_sanitizer import TechnicalLogSanitizer
+
+
+class GuiRunnerProgressMixin:
+    """Gère la barre de progression, les tuiles statistiques et le journal."""
+
+    PROGRESS_LINE_RE = re.compile(r"^\[(\d+)/(\d+)\]\s*Extrait\s*:\s*(.+)$")
+    ANON_PROGRESS_RE = re.compile(r"^\[Anonymisation\s+(\d+)/(\d+)\]\s*(.+)$")
+    STATS_LIVE_PREFIX = "[STATS_LIVE]"
+
+    controller: Any
+    current_ini_var: tk.StringVar
+    workflow_mode: str
+    is_running: bool
+    log_visible: bool
+    _log_sanitizer: Optional[TechnicalLogSanitizer]
+
+    def _ensure_run_page_ready(self) -> None:
+        """Garantit que les widgets de l'Étape 6 sont construits."""
+        if hasattr(self, "_ensure_page_built"):
+            self._ensure_page_built("run")  # type: ignore[attr-defined]
+
+    def _get_log_sanitizer(self) -> TechnicalLogSanitizer:
+        """Retourne le filtre d'anonymisation de logs synchronisé."""
+        ini_path: str = self.current_ini_var.get()
+        cached = getattr(self, "_log_sanitizer", None)
+        if not isinstance(cached, TechnicalLogSanitizer) or cached.ini_path != ini_path:
+            cached = TechnicalLogSanitizer(ini_path)
+            self._log_sanitizer = cached
+        return cached
+
+    def _sanitize_technical_log(self, raw_text: str) -> str:
+        """Masque toute donnée personnelle dans le journal technique."""
+        return self._get_log_sanitizer().sanitize_line(raw_text)
+
+    def _toggle_log_panel(self) -> None:
+        """Affiche ou masque le journal détaillé d'exécution."""
+        self._ensure_run_page_ready()
+        self.log_visible = not self.log_visible
+        if self.log_visible:
+            self.log_text.pack(fill="both", expand=True, pady=(0, 8))  # type: ignore[attr-defined]
+        else:
+            self.log_text.pack_forget()  # type: ignore[attr-defined]
+    def _apply_live_stats_line(self, stripped: str) -> bool:
+        """Met à jour en direct les 5 tuiles depuis [STATS_LIVE]."""
+        if not stripped.startswith(self.STATS_LIVE_PREFIX):
+            return False
+        self._ensure_run_page_ready()
+        raw_json: str = stripped[len(self.STATS_LIVE_PREFIX) :].strip()
+        try:
+            data = json.loads(raw_json)
+        except (ValueError, json.JSONDecodeError):
+            return True
+        if isinstance(data, dict) and hasattr(self, "stat_vars"):
+            for k in ("docs", "names", "coords", "ids", "locs"):
+                if k in data and k in self.stat_vars:  # type: ignore[attr-defined]
+                    self.stat_vars[k].set(str(int(data[k])))  # type: ignore[attr-defined]
+        return True
+
+    def _cancel_startup_progress_timer(self) -> None:
+        """Annule le timer d'animation initiale de la barre de progression."""
+        tid = getattr(self, "_startup_prog_after_id", None)
+        if tid is not None and hasattr(self, "after_cancel"):
+            try:
+                self.after_cancel(tid)  # type: ignore[attr-defined]
+            except (tk.TclError, ValueError):
+                pass
+        self._startup_prog_after_id = None
+
+    def _tick_startup_progress(self) -> None:
+        """Anime progressivement la barre (1 % -> 8 %) avant le premier fichier."""
+        if not getattr(self, "is_running", False) or getattr(self, "_closing", False):
+            self._startup_prog_after_id = None
+            return
+        self._ensure_run_page_ready()
+        cur_pct: int = int(getattr(self, "_startup_pct", 0))
+        if cur_pct < 8:
+            cur_pct += 1
+            self._startup_pct = cur_pct
+            if hasattr(self, "progress"):
+                self.progress.configure(
+                    mode="determinate", maximum=100.0, value=float(cur_pct)  # type: ignore[attr-defined]
+                )
+            if hasattr(self, "run_progress_label_var"):
+                self.run_progress_label_var.set(  # type: ignore[attr-defined]
+                    f"Initialisation et inventaire des pièces : {cur_pct} %"
+                )
+            if hasattr(self, "after"):
+                self._startup_prog_after_id = self.after(180, self._tick_startup_progress)  # type: ignore[attr-defined]
+        else:
+            self._startup_prog_after_id = None
+
+    def _sync_pipeline_bg_banner(self, summary: str) -> None:
+        """N'affiche la bannière haute que si l'utilisateur a quitté l'écran Étape 6."""
+        if not hasattr(self, "_set_background_task"):
+            return
+        on_run_page: bool = getattr(self, "active_page_key", "") == "run"
+        self._set_background_task("pipeline_run", "" if on_run_page else summary)  # type: ignore[attr-defined]
+    def _update_phase_progress_ui(
+        self, phase_label: str, cur_i: int, tot_i: int, item_name: str
+    ) -> None:
+        """Synchronise la barre de progression, le libellé et la bannière."""
+        self._ensure_run_page_ready()
+        self._cancel_startup_progress_timer()
+        safe_item: str = self._sanitize_technical_log(item_name)
+        pct: float = min(100.0, max(1.0, (cur_i / max(1, tot_i)) * 100.0))
+        if hasattr(self, "progress"):
+            self.progress.stop()  # type: ignore[attr-defined]
+            self.progress.configure(mode="determinate", maximum=100.0, value=pct)  # type: ignore[attr-defined]
+        if hasattr(self, "run_progress_label_var"):
+            self.run_progress_label_var.set(  # type: ignore[attr-defined]
+                f"{phase_label} : {int(round(pct))} % ({cur_i}/{tot_i}) — {safe_item}"
+            )
+        if getattr(self, "is_running", False):
+            self._sync_pipeline_bg_banner(
+                f"{phase_label} : {int(round(pct))} % ({cur_i}/{tot_i})"
+            )
+
+    def _append_log(self, line: str) -> None:
+        """Ajoute une ligne anonymisée au journal et met à jour l'état."""
+        self._ensure_run_page_ready()
+        stripped: str = line.strip()
+        if self._apply_live_stats_line(stripped):
+            return
+        safe_line: str = self._sanitize_technical_log(line)
+        self.log_text.configure(state="normal")  # type: ignore[attr-defined]
+        self.log_text.insert("end", safe_line + "\n")  # type: ignore[attr-defined]
+        self.log_text.see("end")  # type: ignore[attr-defined]
+        self.log_text.configure(state="disabled")  # type: ignore[attr-defined]
+        m_ext = self.PROGRESS_LINE_RE.match(stripped)
+        if m_ext:
+            self._update_phase_progress_ui(
+                "Extraction", int(m_ext.group(1)), int(m_ext.group(2)), m_ext.group(3).strip()
+            )
+            return
+        m_anon = self.ANON_PROGRESS_RE.match(stripped)
+        if m_anon:
+            self._update_phase_progress_ui(
+                "Anonymisation", int(m_anon.group(1)), int(m_anon.group(2)), m_anon.group(3).strip()
+            )
+            return
+        if stripped and getattr(self, "is_running", False) and "SECONDE PASSE" in stripped:
+            self._log_sanitizer = None
+            if hasattr(self, "run_progress_label_var"):
+                self.run_progress_label_var.set(  # type: ignore[attr-defined]
+                    "Seconde passe d'anonymisation (contacts découverts)..."
+                )
+            self._sync_pipeline_bg_banner("Seconde passe d'anonymisation...")
+
+    def _refresh_dashboard_cards(self) -> None:
+        """Met à jour les indicateurs et libellés de l'écran de traitement."""
+        self._ensure_run_page_ready()
+        ini_path: str = self.current_ini_var.get()
+        if not ini_path:
+            return
+        running: bool = bool(getattr(self, "is_running", False))
+        stats = self.controller.load_dashboard_stats(ini_path)
+        docs_val: int = int(stats.get("documents_traites", stats.get("documents_extraits", 0)))
+        pairs = (
+            ("docs", None),
+            ("names", "noms_masques"),
+            ("coords", "coordonnees_masquees"),
+            ("ids", "identifiants_masques"),
+            ("locs", "lieux_dates_masques"),
+        )
+        for k_ui, k_st in pairs:
+            val_str: str = str(docs_val if k_st is None else int(stats.get(k_st, 0)))
+            self.stat_vars[k_ui].set(val_str)  # type: ignore[attr-defined]
+        zips = self.controller.detect_zip_files(ini_path)
+        if zips:
+            names_z: str = ", ".join(os.path.basename(z) for z in zips[:3])
+            self.dash_zip_var.set(f"ATTENTION : {len(zips)} archive(s) .zip ({names_z}).")  # type: ignore[attr-defined]
+            self.lbl_dash_zip.pack(anchor="w", fill="x", pady=(0, 6))  # type: ignore[attr-defined]
+        else:
+            self.lbl_dash_zip.pack_forget()  # type: ignore[attr-defined]
+        self._refresh_dashboard_buttons(ini_path, running)  # type: ignore[attr-defined]

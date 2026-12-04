@@ -156,20 +156,20 @@ class AccessibleTooltip:
 
 
 class CleanSegmentedTabs(tk.Frame):
-    """Sélecteur d'onglets sobre avec compteurs dynamiques."""
+    """Sélecteur d'onglets pilules modernes avec compteurs dynamiques."""
 
     def __init__(self, parent: Any, options: List[Tuple[str, str]], variable: tk.StringVar, command: Optional[Callable[[str], None]] = None) -> None:
         """Initialise les onglets segmentés."""
-        super().__init__(parent, bg=UI_COLORS["tab_rail"], padx=3, pady=3)
+        super().__init__(parent, bg=UI_COLORS["tab_rail"], padx=4, pady=3, highlightbackground=UI_COLORS["border"], highlightthickness=1)
         self.variable, self.command, self._buttons = variable, command, {}
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not SCREEN_READER_MODE)
         for label, value in options:
             btn = (
-                ctk.CTkButton(self, text=label, height=32, corner_radius=7, font=("Segoe UI", scaled_size(10), "bold"), command=lambda v=value: self._select(v))
+                ctk.CTkButton(self, text=label, height=30, corner_radius=8, font=("Segoe UI", scaled_size(9), "bold"), command=lambda v=value: self._select(v))
                 if use_ctk
                 else tk.Button(self, text=label, relief="flat", bd=0, padx=10, pady=4, cursor="hand2", font=("Segoe UI", scaled_size(9), "bold"), command=lambda v=value: self._select(v))
             )
-            register_scalable_font(btn, "Segoe UI", 10 if use_ctk else 9, "bold")
+            register_scalable_font(btn, "Segoe UI", 9, "bold")
             btn.pack(side="left", padx=2)
             self._buttons[value] = btn
         self._refresh()
@@ -182,6 +182,7 @@ class CleanSegmentedTabs(tk.Frame):
                     self._buttons[val].configure(text=new_lbl)
                 except tk.TclError:
                     pass
+
     def _select(self, value: str) -> None:
         """Sélectionne un onglet et notifie le callback."""
         self.variable.set(value)
@@ -195,11 +196,9 @@ class CleanSegmentedTabs(tk.Frame):
         for val, btn in self._buttons.items():
             active: bool = val == cur
             if HAS_CTK and ctk is not None and isinstance(btn, ctk.CTkButton):
-                btn.configure(fg_color=UI_COLORS["tab_active_bg"] if active else "transparent", hover_color=UI_COLORS["tab_active_bg"] if active else "#cbd5e1", text_color=UI_COLORS["tab_active_fg"] if active else UI_COLORS["tab_inactive_fg"])
+                btn.configure(fg_color=UI_COLORS["tab_active_bg"] if active else "transparent", hover_color=UI_COLORS["primary_hover"] if active else "#e2e8f0", text_color=UI_COLORS["tab_active_fg"] if active else UI_COLORS["tab_inactive_fg"])
             else:
                 btn.configure(bg=UI_COLORS["tab_active_bg"] if active else UI_COLORS["tab_rail"], fg=UI_COLORS["tab_active_fg"] if active else UI_COLORS["tab_inactive_fg"])
-
-
 def make_widget_keyboard_accessible(widget: Any, command: Optional[Callable[[], Any]] = None) -> None:
     """Rend un widget navigable au clavier (Tab, Entrée, Espace)."""
     try:
@@ -215,7 +214,7 @@ def make_widget_keyboard_accessible(widget: Any, command: Optional[Callable[[], 
 
 
 def configure_ttk_styles(root: tk.Misc) -> None:
-    """Configure les styles ttk modernes (Modern.Treeview)."""
+    """Configure les styles ttk épurés sans relief 3D."""
     global _ACTIVE_TTK_STYLE
     style = ttk.Style(root)
     _ACTIVE_TTK_STYLE = style
@@ -224,20 +223,23 @@ def configure_ttk_styles(root: tk.Misc) -> None:
     except tk.TclError:
         pass
     rh: int = max(26, int(round(30 * UI_FONT_SCALE)))
-    style.configure("Modern.Treeview", background="#ffffff", fieldbackground="#ffffff", foreground=UI_COLORS["text"], rowheight=rh, font=("Segoe UI", scaled_size(9)), borderwidth=0)
-    style.configure("Modern.Treeview.Heading", background="#e2e8f0", foreground=UI_COLORS["text"], font=("Segoe UI", scaled_size(9), "bold"), relief="flat", padding=(8, 6))
+    style.layout("Modern.Treeview", [("Treeview.treearea", {"sticky": "nswe"})])
+    style.configure("Modern.Treeview", background="#ffffff", fieldbackground="#ffffff", foreground=UI_COLORS["text"], rowheight=rh, font=("Segoe UI", scaled_size(9)), borderwidth=0, relief="flat")
+    style.configure("Modern.Treeview.Heading", background="#f8fafc", foreground="#334155", font=("Segoe UI", scaled_size(9), "bold"), relief="flat", borderwidth=0, padding=(8, 7))
+    style.map("Modern.Treeview.Heading", background=[("active", "#eef2ff")])
     style.map("Modern.Treeview", background=[("selected", "#dbeafe")], foreground=[("selected", "#1e3a8a")])
+    style.configure("TScrollbar", background="#cbd5e1", troughcolor="#f8fafc", borderwidth=0, arrowsize=12)
 
 
 def make_styled_button(parent: tk.Misc, text: str, command: Callable[[], Any], variant: str = "primary", tooltip: str = "") -> Any:
-    """Crée un bouton stylisé CTk ou Tkinter accessible."""
+    """Crée un bouton moderne épuré (CTk arrondi ou Tkinter plat moderne)."""
     bg_c, hov_c, fg_c, bw, bc = BUTTON_STYLES.get(variant, BUTTON_STYLES["secondary"])
     w_str: str = "bold" if variant in {"primary", "success", "danger"} else "normal"
     if HAS_CTK and ctk is not None and not SCREEN_READER_MODE:
-        btn: Any = ctk.CTkButton(parent, text=text, command=command, fg_color=bg_c, hover_color=hov_c, text_color=fg_c, border_width=bw, border_color=bc, corner_radius=8, height=35, font=("Segoe UI", scaled_size(10), w_str))
+        btn: Any = ctk.CTkButton(parent, text=text, command=command, fg_color=bg_c, hover_color=hov_c, text_color=fg_c, border_width=bw, border_color=bc, corner_radius=9, height=34, font=("Segoe UI", scaled_size(10), w_str))
         register_scalable_font(btn, "Segoe UI", 10, w_str)
     else:
-        btn = tk.Button(parent, text=text, command=command, bg=UI_COLORS["bg"] if bg_c == "transparent" else bg_c, fg=fg_c, activebackground=hov_c, activeforeground=fg_c, relief="solid" if bw else "flat", bd=bw, padx=14, pady=6, cursor="hand2", font=("Segoe UI", scaled_size(9), w_str))
+        btn = tk.Button(parent, text=text, command=command, bg=UI_COLORS["bg"] if bg_c == "transparent" else bg_c, fg=fg_c, activebackground=hov_c, activeforeground=fg_c, relief="flat", bd=0, highlightbackground=bc, highlightthickness=bw, padx=13, pady=6, cursor="hand2", font=("Segoe UI", scaled_size(9), w_str))
         register_scalable_font(btn, "Segoe UI", 9, w_str)
     make_widget_keyboard_accessible(btn, command=command)
     if tooltip:
@@ -248,25 +250,11 @@ def make_styled_button(parent: tk.Misc, text: str, command: Callable[[], Any], v
 def set_button_enabled_style(btn: Any, enabled: bool, active_variant: str = "primary") -> None:
     """Bascule l'état actif/désactivé d'un bouton avec un contraste élevé."""
     bg_c, hov_c, fg_c, bw, bc = BUTTON_STYLES.get(active_variant, BUTTON_STYLES["primary"])
-    disabled_bg: str = "#cbd5e1"
-    disabled_fg: str = "#334155"
-    disabled_border: str = "#94a3b8"
+    disabled_bg, disabled_fg, disabled_border = "#cbd5e1", "#334155", "#94a3b8"
     if HAS_CTK and ctk is not None and isinstance(btn, ctk.CTkButton):
-        btn.configure(
-            state="normal" if enabled else "disabled",
-            fg_color=bg_c if enabled else disabled_bg,
-            hover_color=hov_c if enabled else disabled_bg,
-            text_color=fg_c if enabled else disabled_fg,
-            border_width=bw if enabled else 1,
-            border_color=bc if enabled else disabled_border,
-        )
+        btn.configure(state="normal" if enabled else "disabled", fg_color=bg_c if enabled else disabled_bg, hover_color=hov_c if enabled else disabled_bg, text_color=fg_c if enabled else disabled_fg, border_width=bw if enabled else 1, border_color=bc if enabled else disabled_border)
     else:
-        btn.configure(
-            state="normal" if enabled else "disabled",
-            bg=(UI_COLORS["bg"] if bg_c == "transparent" else bg_c) if enabled else disabled_bg,
-            fg=fg_c if enabled else disabled_fg,
-            disabledforeground=disabled_fg,
-        )
+        btn.configure(state="normal" if enabled else "disabled", bg=(UI_COLORS["bg"] if bg_c == "transparent" else bg_c) if enabled else disabled_bg, fg=fg_c if enabled else disabled_fg, disabledforeground=disabled_fg)
 
 
 def make_stat_tile(parent: tk.Misc, value_var: tk.StringVar, label: str, accent: str, bg_tint: str) -> tk.Frame:

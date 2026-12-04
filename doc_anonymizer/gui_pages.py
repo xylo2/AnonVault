@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Module gui_pages.py."""
+"""Écrans d'accueil, dépôt des pièces et structure de la barre latérale."""
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict
@@ -29,10 +29,15 @@ class GuiPagesMixin(GuiGateMixin, GuiPagesFiltersMixin, GuiContactsExportPageMix
     zip_warning_var: tk.StringVar
 
     def _build_page_gate(self) -> None:
-        """Fonction _build_page_gate."""
+        """Construit l'écran d'accueil et d'engagement de vigilance humaine."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["gate"]
-        card_license = make_card(page, title="Engagement de vigilance humaine & Licence (GNU GPL v3)", subtitle="Logiciel libre et gratuit (GNU General Public License v3.0 — sans aucune garantie).", accent_color="#d97706")
+        card_license = make_card(
+            page,
+            title="Engagement de vigilance humaine & Licence (GNU GPL v3)",
+            subtitle="Logiciel libre et gratuit (GNU General Public License v3.0 — sans aucune garantie).",
+            accent_color="#d97706",
+        )
         msg_warn: str = (
             "ATTENTION — RELECTURE HUMAINE OBLIGATOIRE AVANT TOUT ENVOI :\n"
             "Cet outil automatise la préparation et le masquage des données personnelles, mais aucune "
@@ -82,7 +87,6 @@ class GuiPagesMixin(GuiGateMixin, GuiPagesFiltersMixin, GuiContactsExportPageMix
         else:
             self.btn_accept_gate = make_styled_button(actions, text="J'ai compris, je relirai les fichiers — Continuer ->", command=self._confirm_gate_and_workspace, variant="success")  # type: ignore[attr-defined]
             self.btn_accept_gate.pack(side="right")
-
     def _build_page_documents(self) -> None:
         """Construit l'écran de dépôt et référencement des pièces."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
@@ -103,7 +107,7 @@ class GuiPagesMixin(GuiGateMixin, GuiPagesFiltersMixin, GuiContactsExportPageMix
         box = tk.Frame(card, bg=UI_COLORS["card"], highlightbackground=UI_COLORS["border"], highlightthickness=1)
         box.pack(fill="both", expand=True, pady=(2, 0))
         self.links_tree = ttk.Treeview(box, columns=("type", "storage", "name", "path"), show="headings", selectmode="extended", style="Modern.Treeview", height=7)
-        for cid, lbl, w, anc in (("type", "TYPE", 90, "center"), ("storage", "SUPPORT", 110, "center"), ("name", "FICHIER OU DOSSIER", 220, "w"), ("path", "EMPLACEMENT SOURCE", 300, "w")):
+        for cid, lbl, w, anc in (("type", "TYPE", 85, "center"), ("storage", "SUPPORT", 95, "center"), ("name", "FICHIER OU DOSSIER", 175, "w"), ("path", "EMPLACEMENT SOURCE", 230, "w")):
             self.links_tree.heading(cid, text=lbl)
             self.links_tree.column(cid, width=w, anchor=anc)  # type: ignore[arg-type]
         sb = ttk.Scrollbar(box, orient="vertical", command=self.links_tree.yview)
@@ -119,12 +123,11 @@ class GuiPagesMixin(GuiGateMixin, GuiPagesFiltersMixin, GuiContactsExportPageMix
         nav.pack(fill="x", pady=(6, 0))
         make_styled_button(nav, text="<- Changer de dossier", command=lambda: self._show_page("gate"), variant="secondary").pack(side="left")  # type: ignore[attr-defined]
         if use_ctk and ctk is not None:
-            btn_next = ctk.CTkButton(nav, text="Étape suivante : Carnets & Contacts ->", command=self._advance_from_documents, fg_color=UI_COLORS["primary"], hover_color=UI_COLORS["primary_hover"], text_color="#ffffff", corner_radius=10, height=40, font=("Segoe UI", scaled_size(11), "bold"))  # type: ignore[attr-defined]
+            btn_next = ctk.CTkButton(nav, text="Étape suivante : Carnets & Contacts ->", command=self._advance_from_documents, fg_color=UI_COLORS["primary"], hover_color=UI_COLORS["primary_hover"], text_color="#ffffff", corner_radius=10, height=38, font=("Segoe UI", scaled_size(11), "bold"))  # type: ignore[attr-defined]
             register_scalable_font(btn_next, "Segoe UI", 11, "bold")
             btn_next.pack(side="right")
         else:
             make_styled_button(nav, text="Étape suivante : Carnets & Contacts ->", command=self._advance_from_documents, variant="primary").pack(side="right")  # type: ignore[attr-defined]
-
     def _build_layout(self) -> None:
         """Construit la barre latérale fixe et la zone de contenu principale."""
         root_shell = tk.Frame(self, bg=UI_COLORS["bg"])  # type: ignore[arg-type]
@@ -132,25 +135,25 @@ class GuiPagesMixin(GuiGateMixin, GuiPagesFiltersMixin, GuiContactsExportPageMix
         sidebar = tk.Frame(root_shell, bg=UI_COLORS["sidebar"], width=236)
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
-        brand = tk.Frame(sidebar, bg=UI_COLORS["sidebar"], padx=14, pady=14)
+        brand = tk.Frame(sidebar, bg=UI_COLORS["sidebar"], padx=14, pady=10)
         brand.pack(fill="x")
         lbl_app = tk.Label(brand, text="AnonVault", bg=UI_COLORS["sidebar"], fg="#ffffff", font=("Segoe UI", scaled_size(14), "bold"))
         lbl_app.pack(anchor="w")
         register_scalable_font(lbl_app, "Segoe UI", 14, "bold")
         self.sidebar_ws_var = tk.StringVar(value="Aucun dossier actif")
         lbl_ws = tk.Label(brand, textvariable=self.sidebar_ws_var, bg=UI_COLORS["sidebar"], fg="#93c5fd", font=("Segoe UI", scaled_size(8), "bold"), wraplength=205, justify="left")
-        lbl_ws.pack(anchor="w", pady=(4, 0))
+        lbl_ws.pack(anchor="w", pady=(2, 0))
         register_scalable_font(lbl_ws, "Segoe UI", 8, "bold")
-        self.sidebar_nav_frame = tk.Frame(sidebar, bg=UI_COLORS["sidebar"])
-        self.sidebar_nav_frame.pack(fill="both", expand=True, pady=(4, 6))
-        footer_sb = tk.Frame(sidebar, bg=UI_COLORS["sidebar"], padx=10, pady=10)
+        footer_sb = tk.Frame(sidebar, bg=UI_COLORS["sidebar"], padx=10, pady=8)
         footer_sb.pack(fill="x", side="bottom")
         self.btn_workspace_settings = make_styled_button(footer_sb, text="Paramètres du dossier...", command=self._open_workspace_settings_dialog, variant="secondary")  # type: ignore[attr-defined]
         make_styled_button(footer_sb, text="Guide d'export...", command=self._show_export_guide_popup, variant="secondary").pack(fill="x", pady=(4, 0))  # type: ignore[attr-defined]
         make_styled_button(footer_sb, text="Lecteur d'écran", command=self._toggle_screen_reader_mode, variant="secondary").pack(fill="x", pady=(4, 0))  # type: ignore[attr-defined]
+        self.sidebar_nav_frame = tk.Frame(sidebar, bg=UI_COLORS["sidebar"])
+        self.sidebar_nav_frame.pack(fill="both", expand=True, pady=(2, 4))
         content_area = tk.Frame(root_shell, bg=UI_COLORS["bg"])
         content_area.pack(side="left", fill="both", expand=True)
-        header = tk.Frame(content_area, bg=UI_COLORS["card"], highlightbackground=UI_COLORS["border"], highlightthickness=1, padx=18, pady=10)
+        header = tk.Frame(content_area, bg=UI_COLORS["card"], highlightbackground=UI_COLORS["border"], highlightthickness=1, padx=18, pady=8)
         header.pack(fill="x")
         self.header_title_var = tk.StringVar(value="AnonVault")
         lbl_ht = tk.Label(header, textvariable=self.header_title_var, bg=UI_COLORS["card"], fg=UI_COLORS["text"], font=("Segoe UI", scaled_size(13), "bold"))

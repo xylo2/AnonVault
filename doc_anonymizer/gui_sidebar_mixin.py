@@ -74,8 +74,8 @@ class GuiSidebarMixin:
             btn_text: str = f" {step_num}. {label}"
             if use_ctk and ctk is not None:
                 btn = ctk.CTkButton(
-                    parent, text=btn_text, anchor="w", height=33,
-                    corner_radius=8, fg_color=bg_c,
+                    parent, text=btn_text, anchor="w", height=25,
+                    corner_radius=7, fg_color=bg_c,
                     hover_color=(
                         UI_COLORS["primary_hover"]
                         if is_active
@@ -89,7 +89,7 @@ class GuiSidebarMixin:
             else:
                 btn = tk.Button(
                     parent, text=btn_text, anchor="w", relief="flat", bd=0,
-                    padx=8, pady=6, bg=bg_c, fg=fg_c,
+                    padx=8, pady=3, bg=bg_c, fg=fg_c,
                     activebackground=UI_COLORS["sidebar_hover"],
                     activeforeground="#ffffff",
                     font=("Segoe UI", scaled_size(9), "bold" if is_active else "normal"),
@@ -100,5 +100,5 @@ class GuiSidebarMixin:
             register_scalable_font(
                 btn, "Segoe UI", 9, "bold" if is_active else "normal"
             )
-            btn.pack(fill="x", padx=8, pady=2)
+            btn.pack(fill="x", padx=8, pady=1)
             self.nav_buttons[key] = btn

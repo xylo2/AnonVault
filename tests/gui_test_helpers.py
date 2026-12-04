@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Cycle de vie partagé des instances Tkinter pour éviter l'épuisement Tcl/GDI."""
+"""Cycle de vie partagé des instances Tkinter avec initialisation paresseuse."""
 
 import os
 import tempfile
@@ -10,22 +10,26 @@ from typing import Optional
 os.environ.setdefault("ANONYMIZER_SCREEN_READER", "1")
 import gui_anonymizer  # noqa: E402
 
-_BOOT_DIR: str = tempfile.mkdtemp(prefix="anonvault_shared_tk_")
-os.makedirs(os.path.join(_BOOT_DIR, "data"), exist_ok=True)
-for _fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-    with open(os.path.join(_BOOT_DIR, "data", _fn), "w", encoding="utf-8") as _f:
-        _f.write("# Data\n")
-
-_ORIG_BOOT_ROOT: str = gui_anonymizer.ROOT_DIR
+_BOOT_DIR: str = ""
 _SHARED_APP: Optional[gui_anonymizer.AnonymizerGuiApp] = None
-try:
-    gui_anonymizer.ROOT_DIR = _BOOT_DIR
-    _SHARED_APP = gui_anonymizer.AnonymizerGuiApp(skip_startup_gate=True)
-    _SHARED_APP.withdraw()
-except tk.TclError:
-    _SHARED_APP = None
-finally:
-    gui_anonymizer.ROOT_DIR = _ORIG_BOOT_ROOT
+
+
+def _ensure_boot_dir() -> str:
+    """Prépare le répertoire minimal de démarrage uniquement au premier besoin."""
+    global _BOOT_DIR
+    if _BOOT_DIR and os.path.isdir(_BOOT_DIR):
+        return _BOOT_DIR
+    _BOOT_DIR = tempfile.mkdtemp(prefix="anonvault_shared_tk_")
+    os.makedirs(os.path.join(_BOOT_DIR, "data"), exist_ok=True)
+    for fn in (
+        "mots_exclus.txt",
+        "prenoms.txt",
+        "collisions_noms.txt",
+        "villes_masquees.txt",
+    ):
+        with open(os.path.join(_BOOT_DIR, "data", fn), "w", encoding="utf-8") as f_d:
+            f_d.write("# Data\n")
+    return _BOOT_DIR
 
 
 def _reset_shared_filters(app: gui_anonymizer.AnonymizerGuiApp) -> None:
@@ -44,17 +48,21 @@ def _reset_shared_filters(app: gui_anonymizer.AnonymizerGuiApp) -> None:
         var_obj = getattr(app, var_name, None)
         if var_obj is not None:
             var_obj.set(default_val)
-
-
 def acquire_shared_gui_app(
     tmp_root: str, sync_tasks: bool = True
 ) -> gui_anonymizer.AnonymizerGuiApp:
-    """Initialise ou réinitialise l'instance unique AnonymizerGuiApp."""
+    """Initialise paresseusement ou réinitialise l'instance unique AnonymizerGuiApp."""
     global _SHARED_APP
-    gui_anonymizer.ROOT_DIR = tmp_root
     if _SHARED_APP is None or not _SHARED_APP.winfo_exists():
-        _SHARED_APP = gui_anonymizer.AnonymizerGuiApp(skip_startup_gate=True)
-        _SHARED_APP.withdraw()
+        boot_dir: str = _ensure_boot_dir()
+        orig_root: str = gui_anonymizer.ROOT_DIR
+        try:
+            gui_anonymizer.ROOT_DIR = boot_dir
+            _SHARED_APP = gui_anonymizer.AnonymizerGuiApp(skip_startup_gate=True)
+            _SHARED_APP.withdraw()
+        finally:
+            gui_anonymizer.ROOT_DIR = orig_root
+    gui_anonymizer.ROOT_DIR = tmp_root
     release_shared_gui_app(_SHARED_APP)
     _reset_shared_filters(_SHARED_APP)
     _SHARED_APP.controller.workspaces_base_dir = tmp_root

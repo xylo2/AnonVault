@@ -24,6 +24,8 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
 
     def _update_export_mode_visibility(self) -> None:
         """Affiche le panneau d'export correspondant au mode actif."""
+        if hasattr(self, "_ensure_page_built"):
+            self._ensure_page_built("export")  # type: ignore[attr-defined]
         self.frame_export_ia.pack_forget()  # type: ignore[attr-defined]
         self.frame_export_lawyer.pack_forget()  # type: ignore[attr-defined]
         target = (
@@ -35,6 +37,8 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
 
     def _on_prompt_selected(self, _event: object = None) -> None:
         """Met à jour l'aperçu du modèle de requête IA sélectionné."""
+        if hasattr(self, "_ensure_page_built"):
+            self._ensure_page_built("export")  # type: ignore[attr-defined]
         choice: str = self.prompt_choice_var.get()  # type: ignore[attr-defined]
         templates = self.controller.AI_PROMPT_TEMPLATES
         idx: int = next(
@@ -47,13 +51,14 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
 
     def _copy_selected_prompt(self) -> None:
         """Copie la requête IA affichée dans le presse-papiers."""
+        if hasattr(self, "_ensure_page_built"):
+            self._ensure_page_built("export")  # type: ignore[attr-defined]
         txt: str = self.txt_prompt_preview.get("1.0", "end-1c").strip()  # type: ignore[attr-defined]
         if txt:
             self.clipboard_clear()  # type: ignore[attr-defined]
             self.clipboard_append(txt)  # type: ignore[attr-defined]
             self.status_var.set("Requête IA copiée dans le presse-papiers !")
             messagebox.showinfo("Copié", "La requête IA a été copiée.")
-
     def _redact_workspace_pdfs_ui(self) -> None:
         """Exécute le caviardage visuel irréversible des PDF du dossier actif."""
         ini_path: str = self.current_ini_var.get()
@@ -69,6 +74,7 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             f"{nb_pdfs} PDF caviardé(s) ({nb_zones} zone(s) masquée(s)) :\n{out_dir}",
         )
         self._open_path_in_os(out_dir)  # type: ignore[attr-defined]
+
     def _load_audit_counts_map(self, ini_path: str) -> Dict[str, int]:
         """Charge les compteurs d'occurrences depuis .anonymization_state.json."""
         paths = self.controller.resolve_workspace_paths(ini_path)
@@ -92,6 +98,8 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
 
     def _refresh_audit_list(self, keep_index: int = 0) -> None:
         """Actualise le tableau des noms propres résiduels avec occurrences réelles."""
+        if hasattr(self, "_ensure_page_built"):
+            self._ensure_page_built("audit")  # type: ignore[attr-defined]
         tree = self.audit_tree  # type: ignore[attr-defined]
         for item in tree.get_children():
             tree.delete(item)
@@ -120,7 +128,6 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             tree.selection_set(next_iid)
             tree.focus(next_iid)
             self._on_audit_row_selected()
-
     def _select_all_audit_rows(self, _event: object = None) -> str:
         """Sélectionne toutes les lignes du tableau d'audit (Ctrl+A)."""
         children = self.audit_tree.get_children()  # type: ignore[attr-defined]
@@ -177,7 +184,6 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             on_approve=self._approve_selected_audit,
             on_exclude=self._exclude_selected_audit,
         )
-
     def _approve_selected_audit(self) -> None:
         """Masque en lot tous les candidats sélectionnés dans le tableau d'audit."""
         pairs = self._get_selected_audit_pairs()

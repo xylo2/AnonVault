@@ -1,19 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Conteneur principal avec barres de défilement masquées si inutiles."""
+"""Conteneur principal épousant strictement la largeur de la fenêtre."""
 import tkinter as tk
 from tkinter import ttk
 from typing import Any
 
 
 class ScrollablePageContainer(tk.Frame):
-    """Conteneur défilant masquant automatiquement les barres superflues."""
+    """Conteneur défilant verticalement sans jamais déborder horizontalement."""
 
     def __init__(
-        self, parent: tk.Misc, bg_color: str, pad_x: int = 22, pad_y: int = 16
+        self, parent: tk.Misc, bg_color: str, pad_x: int = 16, pad_y: int = 8
     ) -> None:
-        """Initialise le canevas et les barres de défilement."""
+        """Initialise le canevas et l'ascenseur vertical adaptatif."""
         super().__init__(parent, bg=bg_color)
         self._bg: str = bg_color
         self.canvas = tk.Canvas(
@@ -43,27 +43,22 @@ class ScrollablePageContainer(tk.Frame):
         self.inner.bind("<Shift-MouseWheel>", self._on_shift_wheel)
 
     def _sync_scroll_region(self) -> None:
-        """Ajuste la zone défilante et affiche uniquement les barres nécessaires."""
+        """Aligne la largeur interne sur le canevas et masque les barres inutiles."""
         self.update_idletasks()
         cw: int = self.canvas.winfo_width()
         ch: int = self.canvas.winfo_height()
-        req_w: int = self.inner.winfo_reqwidth()
         req_h: int = self.inner.winfo_reqheight()
-        need_h: bool = cw > 1 and req_w > (cw + 2)
+        target_w: int = cw if cw > 1 else self.inner.winfo_reqwidth()
+        target_h: int = max(ch, req_h) if ch > 1 else req_h
+        self.canvas.itemconfigure(self._win_id, width=target_w, height=target_h)
         need_v: bool = ch > 1 and req_h > (ch + 2)
         if need_v:
             self.v_scroll.grid(row=0, column=1, sticky="ns")
         else:
             self.v_scroll.grid_remove()
             self.canvas.yview_moveto(0.0)
-        if need_h:
-            self.h_scroll.grid(row=1, column=0, sticky="ew")
-        else:
-            self.h_scroll.grid_remove()
-            self.canvas.xview_moveto(0.0)
-        target_w: int = max(cw, req_w) if cw > 1 else req_w
-        target_h: int = max(ch, req_h) if ch > 1 else req_h
-        self.canvas.itemconfigure(self._win_id, width=target_w, height=target_h)
+        self.h_scroll.grid_remove()
+        self.canvas.xview_moveto(0.0)
         self.canvas.configure(scrollregion=(0, 0, target_w, target_h))
 
     def _on_inner_configure(self, _event: Any = None) -> None:
@@ -75,7 +70,7 @@ class ScrollablePageContainer(tk.Frame):
         self._sync_scroll_region()
 
     def _on_shift_wheel(self, event: Any) -> str:
-        """Gère le défilement horizontal avec Maj + Molette."""
+        """Gère le défilement horizontal avec Maj + Molette si actif."""
         if not self.h_scroll.winfo_ismapped():
             return "break"
         delta: int = -1 if getattr(event, "delta", 0) > 0 else 1
