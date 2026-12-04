@@ -30,23 +30,35 @@ class TestSmsPreviewStep3(unittest.TestCase):
             self.assertEqual([m["body"] for m in res["first"]], ["Message numéro 1", "Message numéro 2", "Message numéro 3"])  # type: ignore[index]
             self.assertEqual([m["body"] for m in res["last"]], ["Message numéro 6", "Message numéro 7", "Message numéro 8"])  # type: ignore[index]
 
-    def test_gui_step3_preview_dialog_keep_and_exclude(self) -> None:
-        """Vérifie l'ouverture de la modale SMS et les boutons Garder / Exclure."""
+    def test_gui_step3_preview_dialog_keeps_scroll_and_selection(self) -> None:
+        """Vérifie que Garder/Exclure dans la modale SMS préserve scroll et sélection."""
         with tempfile.TemporaryDirectory() as tmp:
             app = acquire_shared_gui_app(tmp)
             try:
+                app._show_page("sms")
                 xml_path: str = os.path.join(tmp, "sms_gui.xml")
                 with open(xml_path, "w", encoding="utf-8") as f_out:
-                    f_out.write('<?xml version="1.0" encoding="UTF-8"?><smses><sms address="0600000002" date="1700000000000" type="1" body="Bonjour test" /></smses>')
-                app.sms_filter_items = [{"phone": "0600000002", "display_name": "Utilisateur_A", "count": 1, "selected": True}]
-                app._render_sms_filter_tree()
-                app.sms_filter_tree.selection_set(("0",))
+                    f_out.write('<?xml version="1.0" encoding="UTF-8"?><smses><sms address="0600000040" date="1700000000000" type="1" body="Bonjour test" /></smses>')
+                app.sms_filter_items = [
+                    {"phone": f"06000000{i:02d}", "display_name": f"Contact {i:02d}", "count": 100 - i, "selected": True}
+                    for i in range(60)
+                ]
+                app._render_sms_filter_tree(reset_scroll=True)
+                tree = app.sms_filter_tree
+                tree.yview_moveto(0.6)
+                app.update_idletasks()
+                scroll_before: float = float(next(iter(tree.yview())))
+                self.assertGreater(scroll_before, 0.1)
+                tree.selection_set(("40",))
                 app.controller.list_sms_export_files = lambda _ini: [xml_path]  # type: ignore[method-assign]
                 app.controller.save_sms_number_filter_selection = lambda _ini, items: sum(1 for x in items if x.get("selected"))  # type: ignore[method-assign]
                 app._open_sms_preview_dialog()
                 dialogs = [w for w in app.winfo_children() if w.winfo_class() == "Toplevel"]
                 self.assertEqual(len(dialogs), 1)
                 next(iter(dialogs))._handle_exclude()  # type: ignore[attr-defined]
-                self.assertFalse(app.sms_filter_items[0]["selected"])
+                app.update_idletasks()
+                self.assertFalse(app.sms_filter_items[40]["selected"])
+                self.assertEqual(tuple(tree.selection()), ("40",))
+                self.assertAlmostEqual(float(next(iter(tree.yview()))), scroll_before, delta=0.05)
             finally:
                 release_shared_gui_app(app)
