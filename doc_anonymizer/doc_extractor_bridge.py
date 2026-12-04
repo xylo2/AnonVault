@@ -2,21 +2,11 @@
 # Copyright (C) 2026 Utilisateur_A
 """Pont d'importation local vers la librairie DocumentExtractor."""
 
-import os
-import sys
 import threading
 from typing import Optional
+from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 
-_ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_SIBLING_SRC: str = os.path.realpath(
-    os.path.join(_ROOT_DIR, "..", "DocumentExtractor", "src")
-)
-if os.path.isdir(_SIBLING_SRC):
-    if _SIBLING_SRC in sys.path:
-        sys.path.remove(_SIBLING_SRC)
-    sys.path.insert(0, _SIBLING_SRC)
-    if "document_extractor" in sys.modules:
-        del sys.modules["document_extractor"]
+ensure_sibling_path("DocumentExtractor", purge_cached_module=True)
 
 from document_extractor import (  # noqa: E402
     DocumentExtractor,

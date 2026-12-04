@@ -1,30 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Façade d'exportation facultative du carnet de contacts nettoyé via ContactsNormalizer."""
+"""Façade d'exportation facultative du carnet de contacts nettoyé."""
 
-import os
-import sys
 from typing import Any, Dict, List, Set, Tuple
+from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 
 
 def _import_clean_exporter_classes() -> Tuple[Any, Any]:
-    """Importe ContactsConfig et CleanContactsExporter depuis contact_normalizer."""
-    try:
-        from contact_normalizer.clean_exporter import CleanContactsExporter
-        from contact_normalizer.config_manager import ContactsConfig
-        return ContactsConfig, CleanContactsExporter
-    except ImportError:
-        root_d: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        sib_src: str = os.path.join(os.path.dirname(root_d), "ContactsNormalizer", "src")
-        if os.path.isdir(sib_src) and sib_src not in sys.path:
-            sys.path.insert(0, sib_src)
-        from contact_normalizer.clean_exporter import CleanContactsExporter
-        from contact_normalizer.config_manager import ContactsConfig
-        return ContactsConfig, CleanContactsExporter
+    """Importe ContactsConfig et CleanContactsExporter."""
+    ensure_sibling_path("ContactsNormalizer")
+    from contact_normalizer.clean_exporter import CleanContactsExporter
+    from contact_normalizer.config_manager import ContactsConfig
+    return ContactsConfig, CleanContactsExporter
 
 
 class CleanContactsRosterExporter:
-    """Délègue à CleanContactsExporter l'export des fiches filtrées par statut, source et format."""
+    """Délègue l'export des fiches filtrées par statut, source et format."""
 
     FORMAT_GOOGLE_CSV: str = "CSV Google Contacts (.csv) — Gmail / Android"
     FORMAT_VCARD: str = "vCard 3.0 (.vcf) — Apple iPhone / Mac / Thunderbird"

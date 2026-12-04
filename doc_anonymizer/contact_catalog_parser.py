@@ -5,8 +5,8 @@
 import csv
 import os
 import re
-import sys
 from typing import Any, Dict, List, Set
+from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 
 _NAME_PARTICLES: Set[str] = {
     "de", "du", "des", "d", "le", "la", "les", "van", "von",
@@ -22,18 +22,10 @@ CONTACT_HEADER_HINTS: Set[str] = {
 
 def import_vcard_classes() -> tuple[Any, Any]:
     """Importe ContactsConfig et VCardContactsReader depuis contact_normalizer."""
-    try:
-        from contact_normalizer.config_manager import ContactsConfig
-        from contact_normalizer.vcard_reader import VCardContactsReader
-        return ContactsConfig, VCardContactsReader
-    except ImportError:
-        root_d: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        sib_src: str = os.path.join(os.path.dirname(root_d), "ContactsNormalizer", "src")
-        if os.path.isdir(sib_src) and sib_src not in sys.path:
-            sys.path.insert(0, sib_src)
-        from contact_normalizer.config_manager import ContactsConfig
-        from contact_normalizer.vcard_reader import VCardContactsReader
-        return ContactsConfig, VCardContactsReader
+    ensure_sibling_path("ContactsNormalizer")
+    from contact_normalizer.config_manager import ContactsConfig
+    from contact_normalizer.vcard_reader import VCardContactsReader
+    return ContactsConfig, VCardContactsReader
 
 
 def normalize_phone_identifier(raw_phone: str) -> str:

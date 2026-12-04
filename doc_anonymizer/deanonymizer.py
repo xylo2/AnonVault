@@ -2,28 +2,17 @@
 # Copyright (C) 2026 Utilisateur_A
 """Analyse des retours IA et restitution nominative via TextAnonymizer."""
 
-import os
 import re
-import sys
 from typing import Any, Dict, List, Set, Tuple
 from doc_anonymizer.deanon_catalog_loader import DeanonCatalogLoader
 from doc_anonymizer.deanon_file_io import DeanonFileIO
+from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 
-try:
-    from text_anonymizer.deanonymizer import (
-        DocumentDeanonymizer as _LibDocumentDeanonymizer,
-    )
-except ImportError:
-    _ROOT: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for _cand in (
-        os.path.join(os.path.dirname(_ROOT), "TextAnonymizer"),
-        os.path.join(os.path.dirname(_ROOT), "TextAnonymizer", "src"),
-    ):
-        if os.path.isdir(_cand) and _cand not in sys.path:
-            sys.path.insert(0, _cand)
-    from text_anonymizer.deanonymizer import (
-        DocumentDeanonymizer as _LibDocumentDeanonymizer,
-    )
+ensure_sibling_path("TextAnonymizer")
+
+from text_anonymizer.deanonymizer import (  # noqa: E402
+    DocumentDeanonymizer as _LibDocumentDeanonymizer,
+)
 
 
 class DocumentDeanonymizer:
@@ -71,7 +60,6 @@ class DocumentDeanonymizer:
         self.known_children_first_names = self.catalog.known_children_first_names
         self.all_known_people = self.catalog.all_known_people
         self.all_known_surnames = self.catalog.all_known_surnames
-
     @staticmethod
     def archive_input_file(source_path: str, archive_dir: str) -> str:
         """Archive le document brut retourné par l'IA dans retour_ia_brut/."""
@@ -110,7 +98,6 @@ class DocumentDeanonymizer:
             for loc_val in self.known_locations:
                 _add(loc_val)
             return choices[:25]
-
         raw_tokens: List[str] = [t for t in token.strip().split() if t]
         if not raw_tokens:
             return choices
@@ -121,24 +108,20 @@ class DocumentDeanonymizer:
             raw_tokens = raw_tokens[1:]
         if not raw_tokens:
             return choices
-
         last_tok: str = raw_tokens[-1]
         last_initial: str = last_tok.rstrip(".").upper() if re.fullmatch(r"[A-ZÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ]\.", last_tok) else ""
         first_given: str = next(iter(raw_tokens)).lower() if len(raw_tokens) >= 2 else ""
-
         for person in sorted(self.all_known_people):
             p_parts: List[str] = [p for p in person.split() if p]
             if not p_parts:
                 continue
-            p_first: str = next(iter(p_parts)).lower()
-            p_last: str = p_parts[-1]
+            p_first, p_last = next(iter(p_parts)).lower(), p_parts[-1]
             same_first: bool = bool(first_given) and p_first == first_given
             same_init: bool = bool(last_initial) and p_last.upper().startswith(last_initial)
             if (same_first and same_init) or same_first or (not first_given and same_init):
                 _add(f"{title_prefix} {person}".strip() if title_prefix else person)
                 if not first_given and same_init:
                     _add(f"{title_prefix} {p_last}".strip() if title_prefix else p_last)
-
         if not first_given and last_initial:
             for sur in sorted(self.all_known_surnames):
                 if sur.upper().startswith(last_initial):
@@ -148,6 +131,7 @@ class DocumentDeanonymizer:
                 if first_given in person.lower():
                     _add(f"{title_prefix} {person}".strip() if title_prefix else person)
         return choices[:25]
+
     @staticmethod
     def _looks_like_anonymized_doc_ref(ref_str: str) -> bool:
         """Indique si une référence documentaire contient des marqueurs anonymisés."""
@@ -162,13 +146,7 @@ class DocumentDeanonymizer:
         """Détecte les termes anonymisés et propose leurs correspondances nominatives."""
         found: Dict[str, Dict[str, Any]] = {}
 
-        def _record(
-            token: str,
-            pos: int,
-            cands: List[Tuple[str, str]],
-            status_hint: str,
-            search_people: bool = True,
-        ) -> None:
+        def _record(token: str, pos: int, cands: List[Tuple[str, str]], status_hint: str, search_people: bool = True) -> None:
             """Fonction _record."""
             if token in found:
                 found[token]["count"] = int(found[token]["count"]) + 1
@@ -177,55 +155,31 @@ class DocumentDeanonymizer:
             best_val, source_lbl = first_pair if first_pair else ("", status_hint)
             raw_alts: List[str] = [c for c, _ in cands]
             all_choices: List[str] = self._find_probable_choices(token, raw_alts) if search_people else list(dict.fromkeys(raw_alts))
-            if len(cands) > 1:
-                status: str = f"Ambigu ({len(cands)} correspondances)"
-            elif best_val:
-                status = f"Proposé ({source_lbl})"
-            elif all_choices:
-                status = f"{len(all_choices)} choix probable(s)"
-            else:
-                status = "À compléter manuellement"
-            found[token] = {
-                "token": token,
-                "proposed": best_val,
-                "alternatives": all_choices,
-                "status": status,
-                "count": 1,
-                "context": self._extract_snippet(text, pos, len(token)),
-                "apply": bool(best_val),
-            }
+            status: str = f"Ambigu ({len(cands)} correspondances)" if len(cands) > 1 else (f"Proposé ({source_lbl})" if best_val else (f"{len(all_choices)} choix probable(s)" if all_choices else "À compléter manuellement"))
+            found[token] = {"token": token, "proposed": best_val, "alternatives": all_choices, "status": status, "count": 1, "context": self._extract_snippet(text, pos, len(token)), "apply": bool(best_val)}
 
         for m in self.DOC_REF_RE.finditer(text):
             doc_tok: str = m.group(0).strip()
             norm_doc: str = doc_tok.lower()
-            unix_doc: str = norm_doc.replace("\\", "/")
-            doc_cands = self.doc_ref_to_candidates.get(norm_doc) or self.doc_ref_to_candidates.get(unix_doc) or []
+            doc_cands = self.doc_ref_to_candidates.get(norm_doc) or self.doc_ref_to_candidates.get(norm_doc.replace("\\", "/")) or []
             if doc_cands or self._looks_like_anonymized_doc_ref(doc_tok):
                 _record(doc_tok, m.start(), doc_cands, "Référence document", search_people=False)
-
         for alias, cands in sorted(self.alias_to_candidates.items(), key=lambda x: -len(x[0])):
-            pat = re.compile(rf"(?<![A-Za-zÀ-ÿ0-9]){re.escape(alias)}(?![A-Za-zÀ-ÿ0-9])")
-            for m in pat.finditer(text):
+            for m in re.compile(rf"(?<![A-Za-zÀ-ÿ0-9]){re.escape(alias)}(?![A-Za-zÀ-ÿ0-9])").finditer(text):
                 _record(m.group(0), m.start(), cands, "Correspondance connue")
-
         for first_n, full_n in sorted(self.known_children_first_names.items(), key=lambda x: -len(x[0])):
-            pat_child = re.compile(rf"\b{re.escape(first_n)}(?=\s*\((?:\d+\s*ans|classe|frère|cad|aîné))")
-            for m in pat_child.finditer(text):
+            for m in re.compile(rf"\b{re.escape(first_n)}(?=\s*\((?:\d+\s*ans|classe|frère|cad|aîné))").finditer(text):
                 _record(m.group(0), m.start(), [(full_n, "Famille / Fratrie")], "Famille / Fratrie")
-
         for m in self.GENERIC_TOKEN_RE.finditer(text):
             tok: str = m.group(0)
             if tok not in found:
-                is_loc_generic: bool = tok in {"[ADRESSE_MASQUEE]", "[ETABLISSEMENT_LIEU_MASQUE]"}
-                cands_tok = [] if is_loc_generic else self.token_to_candidates.get(tok, [])
+                cands_tok = [] if tok in {"[ADRESSE_MASQUEE]", "[ETABLISSEMENT_LIEU_MASQUE]"} else self.token_to_candidates.get(tok, [])
                 _record(tok, m.start(), cands_tok, "Masque générique", search_people=not tok.startswith("["))
-
         for rx_pattern, hint in ((self.TITLE_INITIAL_RE, "Titre + Initiale"), (self.INITIAL_PAIR_RE, "Initiale non référencée")):
             for m in rx_pattern.finditer(text):
                 tok = m.group(0).strip()
                 if tok not in found and not any(tok in k for k in found):
                     _record(tok, m.start(), self.token_to_candidates.get(tok, []), hint)
-
         return sorted(found.values(), key=lambda it: (-int(it["count"]), str(it["token"]).lower()))
 
     @staticmethod
@@ -234,10 +188,6 @@ class DocumentDeanonymizer:
         return _LibDocumentDeanonymizer.apply_replacements_to_text(text, proposals)
 
     @classmethod
-    def export_deanonymized_file(
-        cls, source_path: str, out_dir: str, proposals: List[Dict[str, Any]]
-    ) -> str:
+    def export_deanonymized_file(cls, source_path: str, out_dir: str, proposals: List[Dict[str, Any]]) -> str:
         """Exporte un fichier désanonymisé suffixé '_nominatif'."""
-        return DeanonFileIO.export_deanonymized_file(
-            source_path, out_dir, proposals, cls.apply_replacements_to_text
-        )
+        return DeanonFileIO.export_deanonymized_file(source_path, out_dir, proposals, cls.apply_replacements_to_text)

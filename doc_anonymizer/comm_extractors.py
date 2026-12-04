@@ -4,10 +4,10 @@
 
 from __future__ import annotations
 import os
-import sys
 import threading
 from typing import TYPE_CHECKING, Any, Optional, Tuple
 from doc_anonymizer.config_manager import PipelineConfig
+from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 from doc_anonymizer.text_utils import DocumentTextUtils
 
 if TYPE_CHECKING:
@@ -16,18 +16,9 @@ if TYPE_CHECKING:
 
 def _import_audio_transcriber_classes() -> Tuple[Any, Any]:
     """Importe AudioTranscriber depuis le venv ou le dépôt voisin AudioTranscriber."""
-    try:
-        from audio_transcriber import AudioTranscriber, TranscriberConfig
-        return AudioTranscriber, TranscriberConfig
-    except ImportError:
-        project_root: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        sibling_src: str = os.path.join(
-            os.path.dirname(project_root), "AudioTranscriber", "src"
-        )
-        if os.path.isdir(sibling_src) and sibling_src not in sys.path:
-            sys.path.insert(0, sibling_src)
-        from audio_transcriber import AudioTranscriber, TranscriberConfig
-        return AudioTranscriber, TranscriberConfig
+    ensure_sibling_path("AudioTranscriber")
+    from audio_transcriber import AudioTranscriber, TranscriberConfig
+    return AudioTranscriber, TranscriberConfig
 
 
 class CommunicationExtractor:
@@ -50,7 +41,6 @@ class CommunicationExtractor:
         self._whisper_cache_dir: str = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "..", ".whisper_cache"
         )
-
     @property
     def audio_engine(self) -> Optional[AudioTranscriber]:
         """Charge paresseusement le moteur audio_transcriber avec cache local."""

@@ -1,29 +1,26 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Module run_contacts.py."""
+"""Point d'entrée CLI pour l'extraction et la fusion des contacts."""
 import argparse
 import configparser
 import importlib
 import os
 import sys
 from typing import Any, List, Optional, Tuple
-from doc_anonymizer.chat_prescanner import ChatContactPrescanner
-from doc_anonymizer.contact_merger import ContactCatalogMerger
 
 ROOT_DIR: str = os.path.dirname(os.path.abspath(__file__))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
+from doc_anonymizer.chat_prescanner import ChatContactPrescanner
+from doc_anonymizer.contact_merger import ContactCatalogMerger
+from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
+
 
 def _load_contacts_backend() -> Tuple[Any, Any]:
-    """Importe contact_normalizer (venv ou ../ContactsNormalizer) avec repli."""
-    sibling_src: str = os.path.join(
-        os.path.dirname(ROOT_DIR), "ContactsNormalizer", "src"
-    )
-    if os.path.isdir(sibling_src) and sibling_src not in sys.path:
-        sys.path.insert(0, sibling_src)
-
+    """Importe contact_normalizer via sibling_bootstrap avec repli."""
+    ensure_sibling_path("ContactsNormalizer")
     candidates: List[str] = ["contact_normalizer", "google_contacts_parser"]
     for pkg_name in candidates:
         try:
@@ -56,8 +53,6 @@ def _resolve_sources_dir(ini_path: str) -> str:
         "paths", "sources_dir", fallback="input_documents"
     ).strip()
     return os.path.abspath(os.path.join(base_dir, rel_src))
-
-
 def main(argv: Optional[List[str]] = None) -> int:
     """Point d'entrée CLI pour l'extraction et la fusion des contacts."""
     parser = argparse.ArgumentParser(
