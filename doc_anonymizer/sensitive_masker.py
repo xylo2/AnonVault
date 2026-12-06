@@ -69,4 +69,5 @@ class SensitiveTextMasker(metaclass=_MaskerMeta):
     def anonymize_text(self, text: str, stats: Optional[Dict[str, int]] = None, stats_collector: Optional[Dict[str, int]] = None) -> str:
         """Applique les règles explicites puis les détections contextuelles."""
         target_stats = stats if stats is not None else stats_collector
-        return self._engine.anonymize_text(text, stats=target_stats) if self._accepts_stats else self._engine.anonymize_text(text)
+        res: str = self._engine.anonymize_text(text, stats=target_stats) if self._accepts_stats else self._engine.anonymize_text(text)
+        return re.sub(r"\b([A-ZÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ])\.\.(?!\.)", r"\1.", res)

@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Module gui_chat_table_mixin.py."""
+"""Tableau filtrable, paginé et triable des conversations (Étape 4)."""
 import os
 import re
 import sys
 import threading
 import tkinter as tk
 from typing import Any, Dict, List, Tuple
+from doc_anonymizer.gui_chat_actions_mixin import GuiChatActionsMixin
 
 
-class GuiChatTableMixin:
+class GuiChatTableMixin(GuiChatActionsMixin):
     """Tableau filtrable, paginé et triable des conversations de messagerie."""
 
     controller: Any
@@ -54,6 +55,9 @@ class GuiChatTableMixin:
             self.chat_files_summary_var.set("Analyse des messageries en cours...")  # type: ignore[attr-defined]
         if hasattr(self, "_set_background_task"):
             self._set_background_task("chats_load", "Analyse des messageries...")  # type: ignore[attr-defined]
+        self._start_chat_bg_loader(ini_path)
+    def _start_chat_bg_loader(self, ini_path: str) -> None:
+        """Démarre le thread secondaire d'inspection des exports chats."""
         def _bg() -> None:
             """Inspecte les exports chats hors du thread principal."""
             try:
@@ -112,6 +116,7 @@ class GuiChatTableMixin:
             self.chat_filter_search_var.set(self.ent_chat_search.get())  # type: ignore[attr-defined]
         self.chat_page_index = 0
         self._render_chat_filter_tree(reset_scroll=True)
+
     def _sort_chats_by_column(self, col_id: str) -> None:
         """Trie les conversations selon la colonne cliquée."""
         cur_c: str = getattr(self, "chat_sort_col", "count")
@@ -120,7 +125,6 @@ class GuiChatTableMixin:
         self.chat_sort_col = col_id
         self.chat_page_index = 0
         self._render_chat_filter_tree(reset_scroll=True)
-
     @staticmethod
     def _format_chat_participants(item: Dict[str, Any]) -> str:
         """Formate proprement la liste des participants d'une conversation."""

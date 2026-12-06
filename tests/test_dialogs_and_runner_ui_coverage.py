@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Utilisateur_A
+"""Tests ciblés des modales (guides, aperçu Avant/Après), dropdown et runner UI."""
+
+import os
+import tempfile
+import tkinter as tk
+import unittest
+from unittest.mock import patch
+from doc_anonymizer.gui_dialogs import BeforeAfterPreviewDialog, ExportGuideDialog
+from doc_anonymizer.gui_dropdown import CleanDropdown
+import gui_anonymizer
+
+
+class TestDialogsAndRunnerUiCoverage(unittest.TestCase):
+    """Couvre ExportGuideDialog, BeforeAfterPreviewDialog, CleanDropdown et runner UI."""
+
+    def test_export_guide_and_before_after_dialogs(self) -> None:
+        """Ouvre les modales d'aide et d'aperçu Avant/Après et teste leurs onglets."""
+        try:
+            root = tk.Tk()
+            root.withdraw()
+        except tk.TclError:
+            self.skipTest("Affichage Tkinter indisponible")
+            return
+        try:
+            with patch.object(ExportGuideDialog, "grab_set"):
+                guide = ExportGuideDialog(root, initial_tab=0)
+                for idx in range(len(ExportGuideDialog.TABS)):
+                    guide.select_tab(idx)
+                guide.destroy()
+
+            approved = []
+            excluded = []
+            occs = [{
+                "file_label": "2026-03/Documents/note.txt",
+                "line_num": "12",
+                "matched_term": "Camille Dupont",
+                "raw_excerpt": "Bonjour Camille Dupont ce matin.",
+                "anon_excerpt": "Bonjour Camille D. ce matin.",
+            }]
+            with patch.object(BeforeAfterPreviewDialog, "grab_set"):
+                dlg = BeforeAfterPreviewDialog(
+                    root, "Camille Dupont", "Camille D.", occs,
+                    on_approve=lambda: approved.append(True),
+                    on_exclude=lambda: excluded.append(True),
+                )
+                dlg._handle_approve()
+                self.assertEqual(approved, [True])
+
+                dlg2 = BeforeAfterPreviewDialog(
+                    root, "Inconnu", "I.", [],
+                    on_approve=lambda: approved.append(True),
+                    on_exclude=lambda: excluded.append(True),
+                )
+                dlg2._handle_exclude()
+                self.assertEqual(excluded, [True])
+
+            var_dd = tk.StringVar(value="Option 1")
+            dd = CleanDropdown(root, var_dd, [f"Option {i}" for i in range(1, 15)], width=160)
+            dd._set_hover(True)
+            dd._set_hover(False)
+            dd._choose("Option 3")
+            self.assertEqual(var_dd.get(), "Option 3")
+            dd.configure(values=["A", "B"], width=200)
+            dd.set("B")
+            self.assertEqual(dd.get(), "B")
+        finally:
+            root.destroy()
+
+    def test_app_runner_progress_ingest_and_duplicates_ui(self) -> None:
+        """Exerce les logs anonymisés, les compteurs et les actions doublons de l'app."""
+        try:
+            app = gui_anonymizer.AnonymizerGuiApp(skip_startup_gate=False)
+            app.withdraw()
+        except tk.TclError:
+            self.skipTest("Affichage Tkinter indisponible")
+            return
+        try:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                app.controller.workspaces_base_dir = tmpdir
+                app.controller.ws_manager.workspaces_base_dir = tmpdir
+                app.controller.ws_manager._last_ws_state_file = os.path.join(tmpdir, ".last.json")
+                app.gate_new_name_var.set("Dossier_Runner_UI")
+                app._confirm_gate_and_workspace()
+                ini_p = app.current_ini_var.get()
+                paths = app.controller.resolve_workspace_paths(ini_p)
+
+                ext_f = os.path.join(tmpdir, "piece_externe.txt")
+                with open(ext_f, "w", encoding="utf-8") as f_e:
+                    f_e.write("Pièce externe de test\n")
+                app._ingest_selected_paths([ext_f])
+                app._select_all_linked_sources()
+
+                app._show_page("run")
+                app._toggle_log_panel()
+                app._append_log('[STATS_LIVE] {"docs": 3, "names": 5, "coords": 2, "ids": 1, "locs": 4}')
+                app._append_log("[1/3] Extrait : piece_externe.txt")
+                app._append_log("[Anonymisation 2/3] piece_externe.txt")
+                app._toggle_log_panel()
+
+                app.duplicate_filter_items = [
+                    {"group_id": "Groupe 01", "path": os.path.join(paths["sources_dir"], "a", "x.pdf"), "filename": "x.pdf", "size_display": "10 Ko", "selected": True},
+                    {"group_id": "Groupe 01", "path": os.path.join(paths["sources_dir"], "b", "x.pdf"), "filename": "x.pdf", "size_display": "10 Ko", "selected": False},
+                ]
+                app._show_page("duplicates")
+                app._toggle_duplicate_row_by_id("1")
+                app._reset_default_duplicates_selection()
+                app._prioritize_duplicate_folder()
+                app._ignore_duplicate_folder()
+        finally:
+            app.destroy()
+
+
+if __name__ == "__main__":
+    unittest.main()

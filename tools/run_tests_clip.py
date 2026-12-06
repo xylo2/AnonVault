@@ -30,10 +30,29 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Seuil minimal de couverture requis en pourcentage (ex. 85)",
     )
-    parser.add_argument("--no-clipboard", action="store_true")
-    parser.add_argument("--report-file", type=str, default=None)
-    parser.add_argument("--coverage-file", type=str, default=None)
-    parser.add_argument("--failed-tests", type=str, default="")
+    parser.add_argument(
+        "--no-clipboard",
+        action="store_true",
+        help="Désactive la copie automatique du rapport dans le presse-papiers",
+    )
+    parser.add_argument(
+        "--report-file",
+        type=str,
+        default=None,
+        help="Chemin du fichier texte où enregistrer le rapport de tests",
+    )
+    parser.add_argument(
+        "--coverage-file",
+        type=str,
+        default=None,
+        help="Chemin du fichier où exporter le détail de couverture de code",
+    )
+    parser.add_argument(
+        "--failed-tests",
+        type=str,
+        default="",
+        help="Liste JSON ou noms des tests en échec à relancer en priorité",
+    )
     return parser
 
 

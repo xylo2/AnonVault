@@ -18,7 +18,10 @@ def init_anon_worker(config_path: str, manual_only: bool = False) -> None:
     cfg = PipelineConfig(config_path)
     rules = ContactRulesLoader(cfg, manual_only=manual_only)
     rules.load_all()
-    vault = DeanonVaultManager("")
+    vault_path: str = os.path.join(
+        os.path.dirname(cfg.audit_report_file), "deanon_vault.json"
+    )
+    vault = DeanonVaultManager(vault_path)
     masker = SensitiveTextMasker(cfg, rules, manual_only=manual_only, vault=vault)
     masker.sync_dynamic_counters()
     masker.compile_patterns()
@@ -28,6 +31,8 @@ def init_anon_worker(config_path: str, manual_only: bool = False) -> None:
     _WORKER_STATE["scanner"] = scanner
     _WORKER_STATE["vault"] = vault
     _WORKER_STATE["manual_only"] = manual_only
+
+
 def process_transcription_in_worker(
     norm_path: str,
 ) -> Optional[
