@@ -12,7 +12,7 @@ __pycache__/
 .coverage
 .coverage.*
 htmlcov/
-test_results 
+test_results
 
 # Secrets, configuration locale & IDE
 .secret_salt
@@ -57,9 +57,7 @@ audit_noms_residuels_copier.txt
 prenoms_suggeres.txt
 *_export.txt
 docs/*.pdf
-
 # Icônes temporaires de contour de cache Windows
 assets/anonvault_icon_*.ico
 
 todo.txt
-todo.md
