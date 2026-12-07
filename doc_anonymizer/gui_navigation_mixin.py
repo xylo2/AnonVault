@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-
 """Orchestration de la navigation, des titres et du chargement paresseux."""
 
 import tkinter as tk
 from tkinter import messagebox
 from typing import Any, Callable, Dict, List, Tuple
 from doc_anonymizer.gui_page_titles import PAGE_TITLES
-from doc_anonymizer.gui_scroll_area import ScrollablePageContainer
 from doc_anonymizer.gui_sidebar_mixin import GuiSidebarMixin
 from doc_anonymizer.gui_widgets import (
-    UI_COLORS, register_scalable_font, scaled_size,
+    ScrollablePageContainer,
+    UI_COLORS,
+    register_scalable_font,
+    scaled_size,
 )
 
 

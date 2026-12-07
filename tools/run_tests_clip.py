@@ -58,8 +58,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     """Analyse les arguments CLI et délègue l'exécution à tests_runner."""
+    os.environ["PYTHONUNBUFFERED"] = "1"
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(line_buffering=True)
     raw_argv: List[str] = list(sys.argv[1:] if argv is None else argv)
     build_arg_parser().parse_known_args(raw_argv)
+    if os.environ.get("_ANONVAULT_TESTS_ANNOUNCED") != "1":
+        os.environ["_ANONVAULT_TESTS_ANNOUNCED"] = "1"
+        print(
+            "[ANONVAULT] Démarrage de l'audit qualité, de la découverte des tests "
+            "et des workers parallèles (core + gui)...",
+            flush=True,
+        )
     return run_cli(project_root=ROOT_DIR, argv=raw_argv)
 
 

@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 """Écran de filtrage des carnets et contacts (Étape 2)."""
+
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from desktop_app_kit.tree_pager import build_paginated_treeview
 from doc_anonymizer import gui_widgets as _gw
 from doc_anonymizer.gui_chat_filter_page import GuiChatFilterPageMixin
 from doc_anonymizer.gui_sms_filter_page import GuiSmsFilterPageMixin
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
-from doc_anonymizer.gui_tree_pager import build_paginated_treeview
 from doc_anonymizer.gui_widgets import (
     CleanSegmentedTabs, HAS_CTK, UI_COLORS, ctk, make_card,
     make_modern_dropdown, make_modern_entry, make_styled_button,
@@ -93,7 +94,6 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
             command=lambda _v: self._on_contact_view_changed(),  # type: ignore[attr-defined]
         )
         self.tabs_contact_view.pack(side="left")
-
         row_combos = tk.Frame(card_c, bg=UI_COLORS["card"])
         row_combos.pack(fill="x", pady=(0, 6))
         lbl_sub = tk.Label(
@@ -126,6 +126,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
             row_combos, text="Règles manuelles...",
             command=self._open_manual_contacts_editor, variant="secondary",
         ).pack(side="right")
+
     def _build_contact_actions_bar(self, card_c: tk.Frame) -> None:
         """Construit la barre de recherche et d'actions groupées de l'Étape 2."""
         bar_actions = tk.Frame(
@@ -156,7 +157,6 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
             else:
                 btn_act.configure(padx=8, pady=4)
             btn_act.pack(side="left", padx=(0, 4))
-
     def _build_page_setup(self) -> None:
         """Construit l'écran des contacts (Étape 2) avec mise en page adaptative."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)

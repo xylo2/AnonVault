@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-
 """Écran de gestion des fichiers identiques détectés (Étape 1 bis)."""
+
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict
@@ -56,7 +56,6 @@ class GuiDuplicatesPageMixin:
             command=self._ignore_duplicate_folder,  # type: ignore[attr-defined]
             variant="danger_soft",
         ).pack(side="left")
-
         bar_sel = tk.Frame(top, bg=UI_COLORS["card"])
         bar_sel.pack(fill="x")
         make_styled_button(

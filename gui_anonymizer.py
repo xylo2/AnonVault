@@ -71,7 +71,7 @@ class AnonymizerGuiApp(
         self.geometry(f"{win_w}x{win_h}+{pos_x}+{pos_y}")
         self.minsize(960, 660)
         self._maximized_once: bool = False
-        if HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE:
+        if HAS_CTK and ctk is not None and isinstance(self, ctk.CTk):
             self.configure(fg_color=UI_COLORS["bg"])
         else:
             self.configure(bg=UI_COLORS["bg"])

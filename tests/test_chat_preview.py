@@ -7,11 +7,11 @@ import tempfile
 import tkinter as tk
 import unittest
 from unittest.mock import MagicMock, patch
+from desktop_app_kit.tree_pager import build_paginated_treeview
 from doc_anonymizer.chat_preview_service import ChatPreviewService
 from doc_anonymizer.gui_chat_filter_page import GuiChatFilterPageMixin
 from doc_anonymizer.gui_chat_preview_dialog import ChatConversationPreviewDialog
 from doc_anonymizer.gui_chat_table_mixin import GuiChatTableMixin
-from doc_anonymizer.gui_tree_pager import build_paginated_treeview
 
 
 class _DummyChatsHost(GuiChatFilterPageMixin, GuiChatTableMixin, tk.Frame):
@@ -44,7 +44,6 @@ class _DummyChatsHost(GuiChatFilterPageMixin, GuiChatTableMixin, tk.Frame):
             parent_card, columns, headers, on_toggle_row,  # type: ignore[arg-type]
             on_space, on_prev, on_next, selectmode=selectmode,  # type: ignore[arg-type]
         )
-
     def _matches_search_query(self, query: str, *fields: str) -> bool:
         """Filtre textuel simple pour les tests."""
         return not query or all(tok in " ".join(fields).lower() for tok in query.split())
@@ -96,7 +95,6 @@ class TestChatPreview(unittest.TestCase):
         parsed = ChatPreviewService._parse_messages_from_text("Simple note isolée")
         self.assertEqual(len(parsed), 1)
         self.assertEqual(parsed[0]["sender"], "Message")
-
     def test_dialog_and_table_actions(self) -> None:
         """Vérifie l'ouverture de la modale, le tri et les sélections de chats."""
         try:

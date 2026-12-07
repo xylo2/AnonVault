@@ -7,8 +7,8 @@ import tempfile
 import tkinter as tk
 import unittest
 from unittest.mock import patch
+from desktop_app_kit.tree_columns import TreeviewColumnLayoutManager
 from doc_anonymizer import gui_widgets as _gw
-from doc_anonymizer.gui_tree_columns import TreeviewColumnLayoutManager
 import gui_anonymizer
 
 
@@ -42,7 +42,6 @@ class TestCoverageGuiFlows(unittest.TestCase):
                     f_s.write('<?xml version="1.0"?><smses count="1"><sms address="0600000011" date="1700000000000" type="1" body="Coucou" contact_name="Alice"/></smses>\n')
                 with open(paths["audit_copy_file"], "w", encoding="utf-8") as f_a:
                     f_a.write("Marc Petit = Marc P.\nJean Faux = Jean F.\n")
-
                 app._show_page("setup")
                 app.ent_contact_search.insert(0, "Alice")
                 app._on_contact_search_typed()

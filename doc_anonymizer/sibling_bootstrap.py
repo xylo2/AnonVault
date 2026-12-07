@@ -12,6 +12,7 @@ _PROJECT_ROOT: str = os.path.realpath(
 _WORKSPACE_PARENT: str = os.path.realpath(os.path.dirname(_PROJECT_ROOT))
 
 SIBLING_PACKAGES: Dict[str, str] = {
+    "DesktopAppKit": "desktop_app_kit",
     "TextAnonymizer": "text_anonymizer",
     "DocumentExtractor": "document_extractor",
     "ContactsNormalizer": "contact_normalizer",

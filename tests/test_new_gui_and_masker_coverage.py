@@ -11,9 +11,9 @@ ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
+from desktop_app_kit.tree_columns import TreeviewColumnLayoutManager
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_rules_loader import ContactRulesLoader
-from doc_anonymizer.gui_tree_columns import TreeviewColumnLayoutManager
 from doc_anonymizer.sensitive_masker import SensitiveTextMasker
 import gui_anonymizer
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app

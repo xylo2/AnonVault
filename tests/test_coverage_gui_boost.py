@@ -7,15 +7,11 @@ import tempfile
 import tkinter as tk
 from tkinter import ttk
 import unittest
-from doc_anonymizer.gui_entry_widget import LabeledModernEntry
-from doc_anonymizer.gui_scroll_area import ScrollablePageContainer
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from doc_anonymizer.gui_widgets import (
-    AccessibleTooltip,
+    ScrollablePageContainer,
     UI_COLORS,
-    make_widget_keyboard_accessible,
-    register_scalable_font,
-    scaled_size,
+    make_modern_entry,
 )
 import gui_anonymizer
 
@@ -33,12 +29,8 @@ class TestCoverageGuiBoost(unittest.TestCase):
             return
         try:
             var = tk.StringVar()
-            ent = LabeledModernEntry(
-                root, var, width=200, placeholder="Rechercher un contact",
-                colors=UI_COLORS, scaled_fn=scaled_size,
-                reg_font_fn=register_scalable_font,
-                kbd_fn=make_widget_keyboard_accessible,
-                tooltip_cls=AccessibleTooltip,
+            ent = make_modern_entry(
+                root, var, width=200, placeholder="Rechercher un contact"
             )
             ent.grid(row=0, column=0)
             ent.grid_forget()
@@ -80,8 +72,12 @@ class TestCoverageGuiBoost(unittest.TestCase):
                 app.gate_new_name_var.set("Dossier_Gui_Boost")
                 app._confirm_gate_and_workspace()
                 ini_p = app.current_ini_var.get()
+                paths = app.controller.resolve_workspace_paths(ini_p)
 
-                app.duplicate_filter_items = [{"group_id": "G1", "path": "a", "selected": True}]
+                for name in ("dup_1.txt", "dup_2.txt"):
+                    with open(os.path.join(paths["sources_dir"], name), "w", encoding="utf-8") as f_d:
+                        f_d.write("Contenu identique doublon.\n")
+
                 app._show_page("duplicates")
                 app._step_page(1)
                 self.assertEqual(app.active_page_key, "setup")
@@ -108,8 +104,8 @@ class TestCoverageGuiBoost(unittest.TestCase):
                 app._go_to_step_after_run()
                 self.assertEqual(app.active_page_key, "audit")
 
-                app.chat_filter_items = [{"platform": "Signal", "conversation": "Test", "participants": [], "count": 1, "selected": True}]
                 app._show_page("chats")
+                app.chat_filter_items = [{"platform": "Signal", "conversation": "Test", "participants": [], "count": 1, "selected": True}]
                 app._set_chat_row_decision(0, False)
                 self.assertFalse(app.chat_filter_items[0]["selected"])
 

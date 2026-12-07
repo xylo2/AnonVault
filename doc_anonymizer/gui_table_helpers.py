@@ -1,17 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
+"""Aides de formatage des contacts et pont vers desktop_app_kit.TreeviewTableHelper."""
 
-"""Aides de formatage, cases à cocher et menus contextuels pour Treeview."""
-import tkinter as tk
-from tkinter import ttk
-from typing import Any, Callable, List, Optional, Tuple
+from typing import List, Tuple
 from doc_anonymizer.contact_csv_importer import normalize_phone_identifier
-from doc_anonymizer.gui_tree_columns import TreeviewColumnLayoutManager
-from doc_anonymizer.gui_tree_selection import install_selection_checkboxes
+from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
+
+ensure_sibling_path("DesktopAppKit")
+
+from desktop_app_kit.table_helpers import (  # noqa: E402
+    TreeviewTableHelper as _KitTreeviewTableHelper,
+)
 
 
-class TreeviewTableHelper:
-    """Fournit formatage, cases à cocher, sélection glissée et menus."""
+class TreeviewTableHelper(_KitTreeviewTableHelper):
+    """Étend TreeviewTableHelper avec le formatage métier des contacts."""
 
     @staticmethod
     def format_phone_display(raw_phone: str) -> str:
@@ -59,69 +62,3 @@ class TreeviewTableHelper:
                     seen_norms.add(norm_p)
                     phones.append(cls.format_phone_display(norm_p))
         return "  •  ".join(phones), "  •  ".join(emails)
-
-    @staticmethod
-    def enable_selection_checkboxes(tree: ttk.Treeview) -> None:
-        """Ajoute la colonne compacte de cases ☐/☑ et la sélection Espace+Flèches."""
-        install_selection_checkboxes(tree)
-    @staticmethod
-    def bind_row_context_menu(
-        tree: ttk.Treeview,
-        actions_builder: Callable[[Tuple[str, ...]], List[Optional[Tuple[str, Callable[[], Any]]]]],
-    ) -> None:
-        """Associe un menu contextuel clic droit (<Button-3>) sur les lignes du tableau."""
-
-        def _on_right_click(event: Any) -> Optional[str]:
-            """Ouvre le menu contextuel des actions disponibles sur la sélection."""
-            if tree.identify_region(event.x, event.y) == "heading":
-                return None
-            row_id: str = tree.identify_row(event.y)
-            if not row_id:
-                return None
-            current_sel: Tuple[str, ...] = tuple(tree.selection())
-            if row_id not in current_sel:
-                tree.selection_set((row_id,))
-                tree.focus(row_id)
-                current_sel = (row_id,)
-            items = actions_builder(current_sel)
-            if not items:
-                return "break"
-            menu = tk.Menu(tree, tearoff=0)
-            for entry in items:
-                if entry is None:
-                    menu.add_separator()
-                else:
-                    lbl, cb = entry
-                    menu.add_command(label=lbl, command=cb)
-            setattr(tree, "_active_row_menu", menu)
-            try:
-                menu.tk_popup(int(event.x_root), int(event.y_root))
-            except tk.TclError:
-                pass
-            return "break"
-
-        tree.bind("<Button-3>", _on_right_click, add="+")
-
-    @staticmethod
-    def bind_trackpad_safe_toggle(
-        tree: ttk.Treeview, on_toggle_row: Callable[[str], None]
-    ) -> None:
-        """Active les cases à cocher et bascule le statut uniquement au double-clic."""
-        TreeviewColumnLayoutManager.install_global_hook()
-        TreeviewColumnLayoutManager.attach_to_tree(tree)
-        TreeviewTableHelper.enable_selection_checkboxes(tree)
-
-        def _on_double_click(event: Any) -> Optional[str]:
-            """Bascule le statut de la ligne au double-clic gauche."""
-            region: str = tree.identify_region(event.x, event.y)
-            if region in {"heading", "separator"}:
-                return None
-            if tree.identify_column(event.x) == "#0":
-                return None
-            row_id: str = tree.identify_row(event.y)
-            if row_id:
-                on_toggle_row(row_id)
-                return "break"
-            return None
-
-        tree.bind("<Double-Button-1>", _on_double_click, add="+")

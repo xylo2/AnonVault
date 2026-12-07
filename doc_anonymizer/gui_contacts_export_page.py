@@ -25,7 +25,6 @@ class GuiContactsExportPageMixin:
     pages: Dict[str, Any]
     current_ini_var: tk.StringVar
     status_var: tk.StringVar
-
     def _build_page_contacts_export(self) -> None:
         """Construit l'écran (facultatif) d'exportation du carnet nettoyé."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
@@ -88,7 +87,6 @@ class GuiContactsExportPageMixin:
             btn_next.pack(side="right")
         else:
             make_styled_button(nav, text="Suivant : Résultats & Export ->", command=lambda: self._show_page("export"), variant="primary").pack(side="right")  # type: ignore[attr-defined]
-
     def _selected_contacts_export_scope(self) -> str:
         """Retourne le code périmètre ('both', 'keep', 'undecided') sélectionné."""
         raw_lbl: str = self.contacts_export_scope_var.get() if hasattr(self, "contacts_export_scope_var") else ""

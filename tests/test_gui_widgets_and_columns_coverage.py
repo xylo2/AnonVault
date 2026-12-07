@@ -8,13 +8,13 @@ import tkinter as tk
 from tkinter import ttk
 import unittest
 from unittest.mock import patch
+from desktop_app_kit.tree_columns import TreeviewColumnLayoutManager
 from doc_anonymizer import gui_widgets as _gw
-from doc_anonymizer.gui_tree_columns import TreeviewColumnLayoutManager
 from doc_anonymizer.power_manager import SystemSleepInhibitor
 
 
 class TestGuiWidgetsAndColumnsCoverage(unittest.TestCase):
-    """Couvre gui_widgets, gui_tree_columns et SystemSleepInhibitor."""
+    """Couvre gui_widgets, tree_columns et SystemSleepInhibitor."""
 
     def test_font_scale_persistence_and_widgets(self) -> None:
         """Vérifie le zoom global, la sauvegarde JSON et les widgets stylisés."""
