@@ -35,9 +35,14 @@ class _FastRunnerTableHost(GuiRunnerMixin, GuiSmsTableMixin, GuiChatTableMixin):
         self.btn_review_discovered = MagicMock()
         self.stat_vars = {k: SimpleNamespace(get=lambda: "0", set=lambda _v: None) for k in ("docs", "names", "coords", "ids", "locs")}
         self.controller = MagicMock()
+        self.controller.load_dashboard_stats.return_value = {}
+        self.controller.detect_zip_files.return_value = []
         self.sms_filter_items: list[dict] = []
         self.chat_filter_items: list[dict] = []
         self.shown_pages: list[str] = []
+
+    def _refresh_audit_list(self) -> None:
+        pass
 
     def _show_page(self, key: str) -> None:
         self.active_page_key = key
