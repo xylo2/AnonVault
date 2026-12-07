@@ -40,6 +40,7 @@ class TestTodoWorkflowImprovements(unittest.TestCase):
             self.skipTest(f"Environnement headless : {exc}")
         self.app.gate_new_name_var.set("Dossier_UX_Test")
         self.app._confirm_gate_and_workspace()
+
     def tearDown(self) -> None:
         """Stoppe les progressbars, libère l'instance partagée et nettoie le dossier."""
         stack = [self.app]
@@ -58,7 +59,6 @@ class TestTodoWorkflowImprovements(unittest.TestCase):
         release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-
     def test_global_background_bar_and_non_blocking_navigation(self) -> None:
         """Vérifie la barre globale d'arrière-plan et le passage immédiat vers Contacts."""
         started_evt, release_evt = threading.Event(), threading.Event()
@@ -93,13 +93,15 @@ class TestTodoWorkflowImprovements(unittest.TestCase):
         self.app.is_running = True
         fake_proc = MagicMock()
         self.app.current_proc = fake_proc
-        with patch("doc_anonymizer.gui_navigation_mixin.messagebox.askyesno", return_value=False):
+        with patch("doc_anonymizer.gui_navigation_mixin.messagebox.askyesno", return_value=False) as m_no:
             self.app._show_page("setup")
+            m_no.assert_called_once()
             self.assertEqual(self.app.active_page_key, "run")
             self.assertTrue(self.app.is_running)
-        with patch("doc_anonymizer.gui_navigation_mixin.messagebox.askyesno", return_value=True):
+        with patch("doc_anonymizer.gui_navigation_mixin.messagebox.askyesno", return_value=True) as m_yes:
             self.app._show_page("setup")
+            m_yes.assert_called_once()
             self.assertEqual(self.app.active_page_key, "setup")
             self.assertFalse(self.app.is_running)
-            fake_proc.terminate.assert_called()
-            fake_proc.kill.assert_called()
+            fake_proc.terminate.assert_called_once()
+            fake_proc.kill.assert_called_once()

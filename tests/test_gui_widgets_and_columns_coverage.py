@@ -54,7 +54,6 @@ class TestGuiWidgetsAndColumnsCoverage(unittest.TestCase):
         finally:
             _gw.set_ui_font_scale(orig_scale)
             root.destroy()
-
     def test_treeview_column_layout_manager(self) -> None:
         """Vérifie le réordonnancement, masquage, auto-fit et persistance de colonnes."""
         try:
@@ -96,9 +95,10 @@ class TestGuiWidgetsAndColumnsCoverage(unittest.TestCase):
         with SystemSleepInhibitor(enabled=False) as inh:
             self.assertFalse(inh.enabled)
         with patch("os.name", "posix"), patch("sys.platform", "linux"):
-            with patch("shutil.which", return_value=None):
-                with SystemSleepInhibitor(enabled=True):
-                    pass
+            with patch("shutil.which", return_value=None) as mock_which:
+                with SystemSleepInhibitor(enabled=True) as inh_lin:
+                    self.assertIsNone(inh_lin._linux_proc)
+                self.assertEqual(mock_which.call_count, 1)
 
 
 if __name__ == "__main__":

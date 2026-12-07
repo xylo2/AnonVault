@@ -58,6 +58,7 @@ class TestLinkedSourcesReadOnly(unittest.TestCase):
 
         links = self.ctrl.list_linked_sources(ini_path)
         self.assertEqual(len(links), 1)
+        self.assertEqual(links[0]["storage"], "Local")
     def test_linked_files_and_folders_are_never_modified_or_moved(self) -> None:
         ini_path: str = self.ctrl.create_workspace("Dossier_Liens_RO")
         paths = self.ctrl.resolve_workspace_paths(ini_path)

@@ -46,6 +46,7 @@ class TestAnonymizerGuiApp(unittest.TestCase):
         self.app.gate_new_name_var.set(name)
         self.app._confirm_gate_and_workspace()
         return self.app.current_ini_var.get()
+
     def test_deanon_and_lawyer_pack_end_to_end_gui_flow(self) -> None:
         """Vérifie la désanonymisation d'un retour IA et l'export Pack Avocat depuis la GUI."""
         ini_path: str = self._create_and_open_test_workspace("Dossier_Deanon_Avocat_GUI")
@@ -66,8 +67,10 @@ class TestAnonymizerGuiApp(unittest.TestCase):
         self.app._on_deanon_row_selected()
         self.app.deanon_edit_val_var.set("Dr Valmont")
         self.app._apply_deanon_row_edit()
-        with patch("doc_anonymizer.gui_audit_export_mixin.messagebox.showinfo"), patch.object(self.app, "_open_path_in_os"):
+        with patch("doc_anonymizer.gui_audit_export_mixin.messagebox.showinfo") as m_info_d, patch.object(self.app, "_open_path_in_os") as m_open_d:
             self.app._export_deanonymized_files()
+            self.assertEqual(m_info_d.call_count, 1)
+            self.assertEqual(m_open_d.call_count, 1)
         nom_file: str = os.path.join(paths["workspace_root"], "retour_ia_nominatif", "synthese_ia_nominatif.txt")
         with open(nom_file, "r", encoding="utf-8") as f_nom:
             nom_txt: str = f_nom.read()
@@ -76,10 +79,11 @@ class TestAnonymizerGuiApp(unittest.TestCase):
         self.app._set_workflow_mode("lawyer", navigate=False)
         self.app._show_page("export")
         self.app.lawyer_filter_mode_var.set("all")
-        with patch("doc_anonymizer.gui_audit_export_mixin.messagebox.showinfo"), patch.object(self.app, "_open_path_in_os"):
+        with patch("doc_anonymizer.gui_audit_export_mixin.messagebox.showinfo") as m_info_l, patch.object(self.app, "_open_path_in_os") as m_open_l:
             self.app._export_lawyer_pack()
+            self.assertEqual(m_info_l.call_count, 1)
+            self.assertEqual(m_open_l.call_count, 1)
         self.assertTrue(os.path.isfile(os.path.join(paths["workspace_root"], "pack_avocat", "Pack_Avocat_Complet.zip")))
-
     def test_accessibility_and_last_opened_workspace_gate(self) -> None:
         """Vérifie zoom, navigation clavier et pré-sélection du dernier dossier."""
         ini_first: str = self._create_and_open_test_workspace("Affaire_Alpha")
@@ -94,6 +98,7 @@ class TestAnonymizerGuiApp(unittest.TestCase):
         self.app._refresh_gate_workspace_panel()
         self.assertEqual(self.app.gate_action_var.get(), "open")
         self.assertIn("Affaire_Beta", self.app.gate_existing_var.get())
+
     def test_zip_warning_audit_preview_and_sms_filtering(self) -> None:
         """Vérifie l'alerte ZIP, les dialogues d'audit et le filtrage SMS."""
         ini_path: str = self._create_and_open_test_workspace("Dossier_Dialogues_SMS")

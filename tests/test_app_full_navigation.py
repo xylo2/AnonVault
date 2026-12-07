@@ -42,15 +42,22 @@ class TestAppFullNavigation(unittest.TestCase):
 
                 for page_k in ("documents", "duplicates", "setup", "sms", "chats", "mode", "run", "audit", "contacts_export", "export", "deanon", "dossier_builder"):
                     app._show_page(page_k)
+                    self.assertEqual(app.active_page_key, page_k)
                 app._sort_contacts_by_column("domain")
+                self.assertEqual(app.contact_sort_col, "domain")
                 app._sort_sms_by_column("name")
+                self.assertEqual(app.sms_sort_col, "name")
                 app._sort_chats_by_column("platform")
+                self.assertEqual(app.chat_sort_col, "platform")
                 app._set_workflow_mode("lawyer", navigate=True)
+                self.assertEqual(app.workflow_mode, "lawyer")
                 app._adjust_font_scale(0.1)
                 app._reset_font_scale()
                 app._refresh_gate_workspace_panel()
                 app._on_gate_segment_changed("open")
+                self.assertEqual(app.gate_action_var.get(), "open")
                 app._on_gate_segment_changed("create")
+                self.assertEqual(app.gate_action_var.get(), "create")
         finally:
             app.destroy()
 

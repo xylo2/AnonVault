@@ -50,22 +50,26 @@ class TestCoverageGuiFlows(unittest.TestCase):
                 app._select_all_visible_contacts()
                 app._build_contact_context_menu(("0",))
                 app._save_contact_filter_and_continue()
+                self.assertEqual(app.active_page_key, "sms")
 
                 app._show_page("audit")
                 app._select_all_audit_rows()
                 app._approve_selected_audit()
+                self.assertEqual(app.audit_tree.get_children(), ())
 
                 app._show_page("contacts_export")
-                with patch("doc_anonymizer.gui_contacts_export_page.messagebox.showinfo"):
+                with patch("doc_anonymizer.gui_contacts_export_page.messagebox.showinfo") as m_help:
                     app._show_contacts_export_help_popup()
+                    m_help.assert_called_once()
                 out_csv = os.path.join(tmpdir, "clean_contacts.csv")
                 with patch("doc_anonymizer.gui_contacts_export_page.filedialog.asksaveasfilename", return_value=out_csv):
                     app._export_clean_contacts_roster_ui()
                 self.assertTrue(os.path.isfile(out_csv))
 
                 app._show_page("export")
-                with patch("doc_anonymizer.gui_audit_export_mixin.messagebox.showinfo"):
+                with patch("doc_anonymizer.gui_audit_export_mixin.messagebox.showinfo") as m_copy:
                     app._copy_selected_prompt()
+                    m_copy.assert_called_once()
                 mgr = getattr(app.contacts_filter_tree, "_col_layout_mgr", None)
                 if isinstance(mgr, TreeviewColumnLayoutManager):
                     mgr.auto_fit_column("alias")

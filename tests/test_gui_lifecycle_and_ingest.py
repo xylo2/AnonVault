@@ -7,7 +7,7 @@ import shutil
 import tempfile
 import tkinter as tk
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
 import gui_anonymizer
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
@@ -34,18 +34,19 @@ class TestGuiLifecycleAndIngest(unittest.TestCase):
         release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+
     def test_gate_validation_and_workspace_switching(self) -> None:
         """Vérifie le rejet d'un nom vide/invalide et l'ouverture d'un dossier existant."""
         with patch("doc_anonymizer.gui_gate_mixin.messagebox.showwarning") as m_warn:
             self.app.gate_action_var.set("create")
             self.app.gate_new_name_var.set("   ")
             self.app._confirm_gate_and_workspace()
-            m_warn.assert_called_once()
+            self.assertEqual(m_warn.call_count, 1)
 
         with patch("doc_anonymizer.gui_gate_mixin.messagebox.showerror") as m_err:
             self.app.gate_new_name_var.set("...")
             self.app._confirm_gate_and_workspace()
-            m_err.assert_called_once()
+            self.assertEqual(m_err.call_count, 1)
 
         ini_a: str = self.app.controller.create_workspace("Affaire_A")
         ini_b: str = self.app.controller.create_workspace("Affaire_B")
@@ -55,7 +56,6 @@ class TestGuiLifecycleAndIngest(unittest.TestCase):
         self.app._confirm_gate_and_workspace()
         self.assertEqual(os.path.abspath(self.app.current_ini_var.get()), os.path.abspath(ini_a))
         self.assertNotEqual(os.path.abspath(ini_a), os.path.abspath(ini_b))
-
     def test_search_clear_focus_settings_prompt_and_close_guard(self) -> None:
         """Valide Échap (vidage recherche), Ctrl+F, recalcul après réglages et fermeture."""
         self.app.gate_new_name_var.set("Dossier_Lifecycle")
@@ -70,16 +70,17 @@ class TestGuiLifecycleAndIngest(unittest.TestCase):
         self.assertEqual(self.app.ent_contact_search.get(), "")
 
         os.makedirs(os.path.join(paths["results_dir"], "batch_01"), exist_ok=True)
-        with patch("doc_anonymizer.gui_window_lifecycle.messagebox.askyesno", return_value=True), patch.object(self.app, "_start_job") as mock_job:
+        with patch("doc_anonymizer.gui_window_lifecycle.messagebox.askyesno", return_value=True) as m_ask_set, patch.object(self.app, "_start_job") as mock_job:
             self.app._on_workspace_settings_saved(ini_p)
-            mock_job.assert_called_once_with("reset_anonymize_only")
+            self.assertEqual(m_ask_set.call_count, 1)
+            self.assertEqual(mock_job.call_args[0], ("reset_anonymize_only",))
 
         self.app.is_running = True
-        fake_proc = MagicMock()
-        fake_proc.poll.return_value = None
+        fake_proc = type("FakeProc", (), {"poll": staticmethod(lambda: None)})()
         self.app.current_proc = fake_proc
-        with patch("doc_anonymizer.gui_window_lifecycle.messagebox.askyesno", return_value=False):
+        with patch("doc_anonymizer.gui_window_lifecycle.messagebox.askyesno", return_value=False) as m_ask_close:
             self.app._on_close_requested()
+            self.assertEqual(m_ask_close.call_count, 1)
             self.assertFalse(self.app._closing)
         self.app.is_running = False
         self.app.current_proc = None
@@ -92,12 +93,16 @@ class TestGuiLifecycleAndIngest(unittest.TestCase):
         with open(ext_f, "w", encoding="utf-8") as f_e:
             f_e.write("Contenu externe\n")
 
-        with patch("doc_anonymizer.gui_ingest_mixin.filedialog.askopenfilenames", return_value=(ext_f,)), patch.object(self.app, "_trigger_silent_prewarm"):
+        with patch("doc_anonymizer.gui_ingest_mixin.filedialog.askopenfilenames", return_value=(ext_f,)) as m_dlg, patch.object(self.app, "_trigger_silent_prewarm") as m_pre1:
             self.app._link_external_files()
+            self.assertEqual(m_dlg.call_count, 1)
+            self.assertEqual(m_pre1.call_count, 1)
         self.assertEqual(len(self.app.links_tree.get_children()), 1)
 
-        with patch.object(LinkedSourcesManager, "classify_storage_location", return_value=(True, "Support externe (E:)")), patch("doc_anonymizer.gui_ingest_mixin.messagebox.askyesno", return_value=True), patch.object(self.app, "_trigger_silent_prewarm"):
+        with patch.object(LinkedSourcesManager, "classify_storage_location", return_value=(True, "Support externe (E:)")), patch("doc_anonymizer.gui_ingest_mixin.messagebox.askyesno", return_value=True) as m_ask_ext, patch.object(self.app, "_trigger_silent_prewarm") as m_pre2:
             self.app._ingest_selected_paths([ext_f])
+            self.assertEqual(m_ask_ext.call_count, 1)
+            self.assertEqual(m_pre2.call_count, 1)
         self.assertIn("1 copie(s)", self.app.status_var.get())
 
         with patch.object(self.app, "_open_path_in_os") as mock_open:

@@ -59,21 +59,25 @@ class TestCtkWidgetsAndTablesCoverage(unittest.TestCase):
                     "deanon", "dossier_builder",
                 ):
                     app._show_page(page_k)
+                    self.assertEqual(app.active_page_key, page_k)
 
                 app._show_page("setup")
                 for col in ("keep", "alias", "source", "domain", "phones", "emails", "count"):
                     app._sort_contacts_by_column(col)
                     app._sort_contacts_by_column(col)
+                self.assertEqual(app.contact_sort_col, "count")
                 app._change_contact_page(1)
                 app._change_contact_page(-1)
                 for grp in ("Fusionnés", "Non fusionnés", "Découverts", "Tous types"):
                     app.contact_group_var.set(grp)
                     app._on_contact_view_changed()
+                self.assertEqual(app.contact_group_var.get(), "Tous types")
 
                 app._show_page("sms")
                 for col in ("keep", "phone", "name", "count"):
                     app._sort_sms_by_column(col)
                     app._sort_sms_by_column(col)
+                self.assertEqual(app.sms_sort_col, "count")
                 app._change_sms_page(1)
                 app._change_sms_page(-1)
 
@@ -81,14 +85,18 @@ class TestCtkWidgetsAndTablesCoverage(unittest.TestCase):
                 for col in ("keep", "platform", "conversation", "participants", "count"):
                     app._sort_chats_by_column(col)
                     app._sort_chats_by_column(col)
+                self.assertEqual(app.chat_sort_col, "count")
 
                 app._adjust_font_scale(0.1)
+                self.assertAlmostEqual(_gw.UI_FONT_SCALE, 1.1)
                 app._reset_font_scale()
+                self.assertAlmostEqual(_gw.UI_FONT_SCALE, 1.0)
                 with patch("tkinter.messagebox.showinfo"):
                     app._show_export_guide_popup()
-                    for w in app.winfo_children():
-                        if isinstance(w, tk.Toplevel):
-                            w.destroy()
+                    dialogs = [w for w in app.winfo_children() if isinstance(w, tk.Toplevel)]
+                    self.assertEqual(len(dialogs), 1)
+                    for w in dialogs:
+                        w.destroy()
         finally:
             app.destroy()
             _gw.set_screen_reader_mode(prev_sr)

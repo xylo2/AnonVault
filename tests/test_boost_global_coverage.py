@@ -66,14 +66,17 @@ class TestTextUtilsAndGuiHelpers(unittest.TestCase):
                 f_i.write("[paths]\nroot_dir = .\ncontacts_file = out/c.txt\nmanual_contacts_file = out/m.txt\ntranscriptions_dir = tr\naudit_report_file = aud/a.txt\n")
             with patch.object(sys, "argv", ["sync_contacts.py", "-s", src_c, "-d", dst_c, "-m", man_c]):
                 sc.main()
+            self.assertTrue(os.path.isfile(dst_c))
             with patch.object(sys, "argv", ["complete_manual_contacts.py", "-c", ini_p]):
                 cmc.main()
+            self.assertTrue(os.path.isfile(man_c))
             md_p, pdf_p = os.path.join(tmp_d, "g.md"), os.path.join(tmp_d, "g.pdf")
             with open(md_p, "w", encoding="utf-8") as f_md:
                 f_md.write("# Guide\n")
             with patch.object(sys, "argv", ["generate_pdf_guide.py", md_p, "-o", pdf_p]):
                 gpg.main()
+            self.assertTrue(os.path.isfile(pdf_p))
             with patch.object(sys, "argv", ["restore_transcription_names.py", "-c", ini_p]):
                 rtn.main()
-            with patch("tools.install_desktop_shortcut.create_windows_shortcut", return_value="ok.lnk"), patch("tools.install_desktop_shortcut.create_linux_desktop_entry", return_value="ok.desktop"), patch("os.path.expanduser", return_value=tmp_d):
+            with patch("tools.install_desktop_shortcut.create_windows_shortcut", return_value="ok.lnk"), patch("tools.install_desktop_shortcut.create_linux_desktop_entry", return_value="ok.desktop"):
                 self.assertEqual(ids.main(), 0)

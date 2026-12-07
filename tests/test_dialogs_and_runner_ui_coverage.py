@@ -67,7 +67,6 @@ class TestDialogsAndRunnerUiCoverage(unittest.TestCase):
             self.assertEqual(dd.get(), "B")
         finally:
             root.destroy()
-
     def test_app_runner_progress_ingest_and_duplicates_ui(self) -> None:
         """Exerce les logs anonymisés, les compteurs et les actions doublons de l'app."""
         try:
@@ -91,13 +90,20 @@ class TestDialogsAndRunnerUiCoverage(unittest.TestCase):
                     f_e.write("Pièce externe de test\n")
                 app._ingest_selected_paths([ext_f])
                 app._select_all_linked_sources()
+                self.assertEqual(len(app.links_tree.selection()), 1)
 
                 app._show_page("run")
                 app._toggle_log_panel()
+                self.assertTrue(app.log_visible)
                 app._append_log('[STATS_LIVE] {"docs": 3, "names": 5, "coords": 2, "ids": 1, "locs": 4}')
+                self.assertEqual(app.stat_vars["docs"].get(), "3")
+                self.assertEqual(app.stat_vars["names"].get(), "5")
                 app._append_log("[1/3] Extrait : piece_externe.txt")
+                self.assertIn("33 %", app.run_progress_label_var.get())
                 app._append_log("[Anonymisation 2/3] piece_externe.txt")
+                self.assertIn("67 %", app.run_progress_label_var.get())
                 app._toggle_log_panel()
+                self.assertFalse(app.log_visible)
 
                 app.duplicate_filter_items = [
                     {"group_id": "Groupe 01", "path": os.path.join(paths["sources_dir"], "a", "x.pdf"), "filename": "x.pdf", "size_display": "10 Ko", "selected": True},
@@ -105,7 +111,9 @@ class TestDialogsAndRunnerUiCoverage(unittest.TestCase):
                 ]
                 app._show_page("duplicates")
                 app._toggle_duplicate_row_by_id("1")
+                self.assertTrue(app.duplicate_filter_items[1]["selected"])
                 app._reset_default_duplicates_selection()
+                self.assertFalse(app.duplicate_filter_items[1]["selected"])
                 app._prioritize_duplicate_folder()
                 app._ignore_duplicate_folder()
         finally:

@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
+"""Tests ciblés d'AuditAndStateManager et SystemSleepInhibitor."""
+
 import os
 import shutil
 import sys
 import tempfile
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 from doc_anonymizer.audit_state_manager import AuditAndStateManager
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_rules_loader import ContactRulesLoader
@@ -30,7 +32,6 @@ class TestAuditAndPowerCoverage(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.test_dir, ignore_errors=True)
-
     def test_audit_phonetic_fuzzy_and_false_positives_filtering(self) -> None:
         audit = AuditAndStateManager(self.config, self.rules)
         self.assertEqual(AuditAndStateManager._phonetic_french_key(""), "")
@@ -41,25 +42,37 @@ class TestAuditAndPowerCoverage(unittest.TestCase):
         for idx in range(5):
             audit.scan_residual_names("Audrey Valmont et Dr Delacroix ici.\n", f"doc{idx}.txt")
         audit.scan_residual_names("Claire Morvan.\n", "doc_extra.txt")
-        written: int = audit.write_report()
-        self.assertGreaterEqual(written, 1)
+        self.assertGreaterEqual(audit.write_report(), 1)
         self.assertTrue(os.path.isfile(self.config.audit_report_file))
         audit.save()
         reloaded = AuditAndStateManager(self.config, self.rules)
         reloaded.load()
         self.assertTrue(os.path.isfile(self.config.resume_state_file))
 
-    def test_power_manager_disabled_linux_and_error_paths(self) -> None:
+    def test_power_manager_disabled_and_windows_error_path(self) -> None:
         with SystemSleepInhibitor(enabled=False) as d_inh:
             self.assertFalse(d_inh._win_active)
-        fake_proc = MagicMock()
-        with patch.object(os, "name", "posix"), patch.object(sys, "platform", "linux"), patch("shutil.which", return_value="/usr/bin/systemd-inhibit"), patch("subprocess.Popen", return_value=fake_proc):
-            with SystemSleepInhibitor(enabled=True) as l_inh:
-                self.assertIs(l_inh._linux_proc, fake_proc)
+            self.assertIsNone(d_inh._linux_proc)
         with patch.object(os, "name", "nt"), patch.object(SystemSleepInhibitor, "_apply_windows_state", side_effect=RuntimeError("err")):
             with SystemSleepInhibitor(enabled=True) as w_inh:
                 self.assertFalse(w_inh._win_active)
+                self.assertIsNone(w_inh._heartbeat_thread)
 
+    def test_power_manager_linux_inhibit_path(self) -> None:
+        events: list[str] = []
 
-if __name__ == "__main__":
-    unittest.main()
+        class _DummyProc:
+            def terminate(self) -> None:
+                events.append("terminate")
+
+            def wait(self, timeout: float = 0) -> int:
+                events.append("wait")
+                return 0
+
+        fake_proc = _DummyProc()
+        with patch.object(os, "name", "posix"), patch.object(sys, "platform", "linux"), patch("shutil.which", return_value="/usr/bin/systemd-inhibit"), patch("subprocess.Popen", return_value=fake_proc):
+            with SystemSleepInhibitor(enabled=True) as l_inh:
+                self.assertEqual(l_inh._linux_proc, fake_proc)
+            self.assertEqual(l_inh._linux_proc, None)
+            self.assertEqual(events, ["terminate", "wait"])
+            self.assertEqual(len(events), 2)

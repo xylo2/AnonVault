@@ -74,7 +74,7 @@ class TestDossierBuilderPage(unittest.TestCase):
         self.app._show_page("dossier_builder")
         with patch("doc_anonymizer.gui_dossier_builder_page.messagebox.showwarning") as mock_warn:
             self.app._export_complete_dossier_ui()
-            mock_warn.assert_called_once()
+            self.assertEqual(mock_warn.call_count, 1)
 
         ai_docx: str = os.path.join(self.tmp_root, "retour_ia.docx")
         doc_in = docx.Document()
@@ -91,12 +91,14 @@ class TestDossierBuilderPage(unittest.TestCase):
         self.app._toggle_selected_dossier_pieces()
         with patch("doc_anonymizer.gui_dossier_builder_page.messagebox.showwarning") as mock_warn_none:
             self.app._export_complete_dossier_ui()
-            mock_warn_none.assert_called_once()
+            self.assertEqual(mock_warn_none.call_count, 1)
 
         self.app._toggle_dossier_piece_by_id("0")
         self.app.dossier_create_zip_var.set(True)
-        with patch("doc_anonymizer.gui_dossier_builder_page.messagebox.showinfo"), patch.object(self.app, "_open_path_in_os"):
+        with patch("doc_anonymizer.gui_dossier_builder_page.messagebox.showinfo") as mock_info, patch.object(self.app, "_open_path_in_os") as mock_open:
             self.app._export_complete_dossier_ui()
+            self.assertEqual(mock_info.call_count, 1)
+            self.assertEqual(mock_open.call_count, 1)
 
         out_dir: str = os.path.join(paths["workspace_root"], "dossier_complet_ia")
         with zipfile.ZipFile(os.path.join(out_dir, "Dossier_Complet_Nominatif.zip"), "r") as zf:

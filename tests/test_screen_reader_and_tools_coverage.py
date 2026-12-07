@@ -46,14 +46,15 @@ class TestScreenReaderAndToolsCoverage(unittest.TestCase):
                 app._confirm_gate_and_workspace()
                 for page_k in ("documents", "duplicates", "setup", "sms", "chats", "mode", "run", "audit", "contacts_export", "export", "deanon", "dossier_builder"):
                     app._show_page(page_k)
+                    self.assertEqual(app.active_page_key, page_k)
                 app._open_workspace_settings_dialog()
-                for w in app.winfo_children():
-                    if isinstance(w, tk.Toplevel):
-                        w.destroy()
+                dialogs = [w for w in app.winfo_children() if isinstance(w, tk.Toplevel)]
+                self.assertEqual(len(dialogs), 1)
+                for w in dialogs:
+                    w.destroy()
         finally:
             app.destroy()
             _gw.set_screen_reader_mode(prev_sr)
-
     def test_cli_tools_check_rules_icon_and_sync(self) -> None:
         """Exerce check_code_rules, generate_app_icon, sync_contacts et copy_unmasked."""
         rules_mod = _load_tool("check_code_rules")
