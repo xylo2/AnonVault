@@ -33,7 +33,13 @@ def _ensure_boot_dir() -> str:
 
 
 def _reset_shared_filters(app: gui_anonymizer.AnonymizerGuiApp) -> None:
-    """Remet à zéro les variables de filtre des tableaux entre deux tests."""
+    """Remet à zéro les variables de filtre et listes de session entre deux tests."""
+    app.deanon_files = []
+    app.deanon_proposals = []
+    app.duplicate_filter_items = []
+    app.contact_filter_items = []
+    app.sms_filter_items = []
+    app.chat_filter_items = []
     for var_name, default_val in (
         ("contact_filter_search_var", ""),
         ("contact_filter_view_var", "Tous"),
@@ -48,6 +54,8 @@ def _reset_shared_filters(app: gui_anonymizer.AnonymizerGuiApp) -> None:
         var_obj = getattr(app, var_name, None)
         if var_obj is not None:
             var_obj.set(default_val)
+
+
 def acquire_shared_gui_app(
     tmp_root: str, sync_tasks: bool = True
 ) -> gui_anonymizer.AnonymizerGuiApp:

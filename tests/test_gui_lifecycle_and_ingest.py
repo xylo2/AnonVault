@@ -34,6 +34,27 @@ class TestGuiLifecycleAndIngest(unittest.TestCase):
         release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+    def test_gate_validation_and_workspace_switching(self) -> None:
+        """Vérifie le rejet d'un nom vide/invalide et l'ouverture d'un dossier existant."""
+        with patch("doc_anonymizer.gui_gate_mixin.messagebox.showwarning") as m_warn:
+            self.app.gate_action_var.set("create")
+            self.app.gate_new_name_var.set("   ")
+            self.app._confirm_gate_and_workspace()
+            m_warn.assert_called_once()
+
+        with patch("doc_anonymizer.gui_gate_mixin.messagebox.showerror") as m_err:
+            self.app.gate_new_name_var.set("...")
+            self.app._confirm_gate_and_workspace()
+            m_err.assert_called_once()
+
+        ini_a: str = self.app.controller.create_workspace("Affaire_A")
+        ini_b: str = self.app.controller.create_workspace("Affaire_B")
+        self.app._refresh_gate_workspace_panel()
+        self.assertEqual(self.app.gate_action_var.get(), "open")
+        self.app.gate_existing_var.set("Affaire_A")
+        self.app._confirm_gate_and_workspace()
+        self.assertEqual(os.path.abspath(self.app.current_ini_var.get()), os.path.abspath(ini_a))
+        self.assertNotEqual(os.path.abspath(ini_a), os.path.abspath(ini_b))
 
     def test_search_clear_focus_settings_prompt_and_close_guard(self) -> None:
         """Valide Échap (vidage recherche), Ctrl+F, recalcul après réglages et fermeture."""
@@ -64,12 +85,16 @@ class TestGuiLifecycleAndIngest(unittest.TestCase):
         self.app.current_proc = None
 
     def test_ingest_external_sources_and_open_folders(self) -> None:
-        """Vérifie le choix copie vs référence sur support externe et l'ouverture OS."""
+        """Vérifie l'ingestion via dialogues, support externe et ouverture OS."""
         self.app.gate_new_name_var.set("Dossier_Ingest")
         self.app._confirm_gate_and_workspace()
         ext_f: str = os.path.join(self.tmp_root, "usb_piece.txt")
         with open(ext_f, "w", encoding="utf-8") as f_e:
             f_e.write("Contenu externe\n")
+
+        with patch("doc_anonymizer.gui_ingest_mixin.filedialog.askopenfilenames", return_value=(ext_f,)), patch.object(self.app, "_trigger_silent_prewarm"):
+            self.app._link_external_files()
+        self.assertEqual(len(self.app.links_tree.get_children()), 1)
 
         with patch.object(LinkedSourcesManager, "classify_storage_location", return_value=(True, "Support externe (E:)")), patch("doc_anonymizer.gui_ingest_mixin.messagebox.askyesno", return_value=True), patch.object(self.app, "_trigger_silent_prewarm"):
             self.app._ingest_selected_paths([ext_f])

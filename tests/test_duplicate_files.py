@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 import os
 import shutil
@@ -54,7 +53,6 @@ class TestDuplicateFilesFeature(unittest.TestCase):
         for sp in (sms_1, sms_2):
             with open(sp, "w", encoding="utf-8") as f_s:
                 f_s.write(sms_xml)
-
         paths = {
             "workspace_root": self.ws_dir,
             "sources_dir": self.src_dir,
@@ -79,8 +77,9 @@ class TestDuplicateFilesFeature(unittest.TestCase):
         chat_mgr = ChatFilterManager(paths, importer)
         self.assertEqual(len(sms_mgr.list_export_files()), 1)
         self.assertEqual(chat_mgr.list_export_files(), [])
+
     def test_gui_duplicates_page_flow_and_back_navigation(self) -> None:
-        """Vérifie le parcours Pièces -> Doublons -> Contacts -> Retour -> Doublons."""
+        """Vérifie le parcours Pièces -> Doublons -> batch -> Contacts -> Retour."""
         orig_root: str = gui_anonymizer.ROOT_DIR
         gui_anonymizer.ROOT_DIR = self.tmp_root
         try:
@@ -104,6 +103,13 @@ class TestDuplicateFilesFeature(unittest.TestCase):
             app._advance_from_documents()
             self.assertEqual(app.active_page_key, "duplicates")
             self.assertEqual(len(app.duplicate_filter_tree.get_children()), 2)
+
+            app._select_all_duplicates()
+            app._set_selected_duplicates_state(False)
+            self.assertFalse(any(it["selected"] for it in app.duplicate_filter_items))
+            app.duplicate_filter_tree.selection_set(("0",))
+            app._toggle_selected_duplicate_filter()
+            self.assertTrue(app.duplicate_filter_items[0]["selected"])
 
             app._save_duplicates_and_continue()
             self.assertEqual(app.active_page_key, "setup")

@@ -128,6 +128,7 @@ class GuiGateMixin:
             self._show_page("documents")  # type: ignore[attr-defined]
         except (ValueError, OSError) as exc:
             messagebox.showerror("Erreur", str(exc))
+
     def _set_active_workspace_labels(self, workspace_label: str) -> None:
         """Met à jour les libellés de dossier actif (badge, barre latérale, titre)."""
         sr_suffix: str = " [Lecteur d'écran]" if _gw.SCREEN_READER_MODE else ""
@@ -170,6 +171,8 @@ class GuiGateMixin:
         self._set_active_workspace_labels(lbl)
         self._prewarm_cache_result = None
         self.duplicate_filter_items = []
+        self.deanon_files = []
+        self.deanon_proposals = []
         self._audit_loaded_for_ini = ""
         self._dashboard_loaded_for_ini = ""
         active_key: str = getattr(self, "active_page_key", "")
