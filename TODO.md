@@ -27,5 +27,4 @@
 - [ ] Rapatrier les briques métier réutilisables vers les projets frères existants :
   - `ContactsNormalizer` : fusion/défusion JSON (`contact_grouping_service.py`), parseur catalogue (`contact_catalog_parser.py`) et inférence e-mail (`discovered_contacts_builder.py`).
   - `TextAnonymizer` : caviardage visuel PDF (`pdf_visual_redactor.py`), assainissement de journaux (`log_sanitizer.py`) et assistant de relance IA (`ai_followup_prompt.py`).
-  - `DocumentExtractor` : inspection et purge des métadonnées EXIF/DOCX/PDF (`metadata_cleaner.py`).
   - `TestsRunner` : mutualisation des scripts d'audit et de lancement (`tools/check_code_rules.py`, `tools/fix_docs_and_svg_urls.py`, `tools/run_tests_clip.py`).
