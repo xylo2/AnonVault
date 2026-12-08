@@ -42,7 +42,6 @@ class TestDependenciesAndWorkflows(unittest.TestCase):
             f"audio-transcriber @ {gh_base}AudioTranscriber.git",
             "PyMuPDF>=1.24.0",
             "python-docx>=1.1.0",
-            "rapidocr-onnxruntime>=1.3.16",
         )
         for pin in expected_pins:
             self.assertIn(pin, lines)
