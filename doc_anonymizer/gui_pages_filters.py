@@ -6,14 +6,12 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from desktop_app_kit.tree_pager import build_paginated_treeview
-from doc_anonymizer import gui_widgets as _gw
 from doc_anonymizer.gui_chat_filter_page import GuiChatFilterPageMixin
 from doc_anonymizer.gui_sms_filter_page import GuiSmsFilterPageMixin
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from doc_anonymizer.gui_widgets import (
-    CleanSegmentedTabs, HAS_CTK, UI_COLORS, ctk, make_card,
-    make_modern_dropdown, make_modern_entry, make_styled_button,
-    register_scalable_font, scaled_size,
+    CleanSegmentedTabs, UI_COLORS, make_card, make_modern_dropdown,
+    make_modern_entry, make_styled_button, register_scalable_font, scaled_size,
 )
 
 
@@ -124,8 +122,8 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
         self.combo_contact_min_msg.pack(side="left")
         make_styled_button(
             row_combos, text="Règles manuelles...",
-            command=self._open_manual_contacts_editor, variant="secondary",
-        ).pack(side="right")
+            command=self._open_manual_contacts_editor, variant="secondary", height=34,
+        ).pack(side="right", padx=(8, 0))
 
     def _build_contact_actions_bar(self, card_c: tk.Frame) -> None:
         """Construit la barre de recherche et d'actions groupées de l'Étape 2."""
@@ -151,15 +149,13 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
             ("⇄ Fusionner", "secondary", self._merge_selected_contacts_ui),  # type: ignore[attr-defined]
             ("⑂ Défusionner", "secondary", self._split_selected_contact_ui),  # type: ignore[attr-defined]
         ):
-            btn_act = make_styled_button(bar_actions, text=txt_b, command=cmd_b, variant=var_b)
-            if HAS_CTK and ctk is not None and isinstance(btn_act, ctk.CTkButton):
-                btn_act.configure(width=92, height=31)
-            else:
-                btn_act.configure(padx=8, pady=4)
+            btn_act = make_styled_button(
+                bar_actions, text=txt_b, command=cmd_b, variant=var_b, height=32
+            )
             btn_act.pack(side="left", padx=(0, 4))
+
     def _build_page_setup(self) -> None:
         """Construit l'écran des contacts (Étape 2) avec mise en page adaptative."""
-        use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["setup"]
         card_c = make_card(
             page,
@@ -204,20 +200,9 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
         nav_c.pack(fill="x", pady=(6, 0))
         make_styled_button(
             nav_c, text="<- Retour (Dépôt des pièces)",
-            command=self._go_back_from_setup, variant="secondary",  # type: ignore[attr-defined]
+            command=self._go_back_from_setup, variant="secondary", height=36,  # type: ignore[attr-defined]
         ).pack(side="left")
-        if use_ctk:
-            btn_next_c = ctk.CTkButton(
-                nav_c, text="Étape suivante : Exports SMS ->",
-                command=self._save_contact_filter_and_continue,  # type: ignore[attr-defined]
-                fg_color=UI_COLORS["primary"], hover_color=UI_COLORS["primary_hover"],
-                text_color="#ffffff", corner_radius=10, height=38,
-                font=("Segoe UI", scaled_size(11), "bold"),
-            )
-            register_scalable_font(btn_next_c, "Segoe UI", 11, "bold")
-            btn_next_c.pack(side="right")
-        else:
-            make_styled_button(
-                nav_c, text="Étape suivante : Exports SMS ->",
-                command=self._save_contact_filter_and_continue, variant="primary",  # type: ignore[attr-defined]
-            ).pack(side="right")
+        make_styled_button(
+            nav_c, text="Étape suivante : Exports SMS ->",
+            command=self._save_contact_filter_and_continue, variant="primary", height=36,  # type: ignore[attr-defined]
+        ).pack(side="right")

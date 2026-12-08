@@ -35,18 +35,17 @@ from desktop_app_kit import (  # noqa: E402, F401
     set_screen_reader_mode as _kit_set_sr,
     set_ui_font_scale as _kit_set_scale,
 )
-
-
 def make_styled_button(
     parent: Any,
     text: str,
     command: Callable[[], Any],
     variant: str = "primary",
     tooltip: str = "",
+    height: int = 34,
 ) -> Any:
     """Délègue à DesktopAppKit en exposant cget('disabledforeground') sur CTkButton."""
     btn: Any = _kit_make_styled_button(
-        parent, text=text, command=command, variant=variant, tooltip=tooltip
+        parent, text=text, command=command, variant=variant, tooltip=tooltip, height=height
     )
     if HAS_CTK and ctk is not None and isinstance(btn, ctk.CTkButton):
         orig_cget = btn.cget

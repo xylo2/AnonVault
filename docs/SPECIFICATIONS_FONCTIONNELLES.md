@@ -35,6 +35,9 @@ Ce document recense l'ensemble des arbitrages fonctionnels et règles métier va
   * Le contrôle de disponibilité des moteurs hors-ligne (`rapidocr` / OCR et `audio_transcriber` / `faster-whisper`) s'exécute de manière **silencieuse et non bloquante** en arrière-plan au démarrage (sans pop-up ni bandeau bloquant à l'accueil).
   * L'état réel de chaque moteur (*Opérationnel* ou *Module manquant* avec indication d'installation) est affiché directement dans la fenêtre **Paramètres du dossier**, et une alerte ciblée n'est émise que si un fichier image/scan ou audio/vidéo est effectivement soumis au traitement sans le moteur requis.
 
+### 2.3 Réactivité UI & exécution non bloquante des opérations longues
+* **Règle appliquée** :
+  * Le chargement des contacts (Étape 2), le calcul d'empreintes SHA-256 des doublons, l'export du Pack Avocat Nominatif et l'analyse de désanonymisation IA (Étape 9) s'exécutent en thread secondaire avec notification dans la barre globale d'arrière-plan (`_set_background_task`), et l'audit résiduel met en cache les transcriptions lues par signature `(mtime_ns, size)`.
 ---
 
 ## 3. Étapes 1 & 4 — Aperçu rapide des pièces et messageries

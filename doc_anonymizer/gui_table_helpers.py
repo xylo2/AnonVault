@@ -11,10 +11,16 @@ ensure_sibling_path("DesktopAppKit")
 from desktop_app_kit.table_helpers import (  # noqa: E402
     TreeviewTableHelper as _KitTreeviewTableHelper,
 )
+from desktop_app_kit.theme import checkbox_col_width  # noqa: E402
 
 
 class TreeviewTableHelper(_KitTreeviewTableHelper):
     """Étend TreeviewTableHelper avec le formatage métier des contacts."""
+
+    @staticmethod
+    def get_checkbox_column_width() -> int:
+        """Retourne la largeur harmonisée de la colonne case à cocher (#0)."""
+        return checkbox_col_width()
 
     @staticmethod
     def format_phone_display(raw_phone: str) -> str:
