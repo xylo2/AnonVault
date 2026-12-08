@@ -1,114 +1,114 @@
 === RAPPORT DE COUVERTURE ===
 Fichier                                        Stmts   Miss   Couv.  Lignes manquantes
 -------------------------------------------------------------------------------------
-common/core_utils.py                             172     45   73.8%  126, 138, 187, 199-200, 203-210, 241-255, 259, 263-269, 272, 275-282
-doc_anonymizer/ai_followup_prompt.py              80     16   80.0%  16, 19, 21, 27, 33, 43, 47, 56-57, 65, 76-80, 87
-doc_anonymizer/anonymization_runner.py           200     27   86.5%  26, 35, 40, 44, 47, 72-73, 79, 89, 126, 152, 154, 168-172, 181, 187, 192, 196-197, 199, 202, 216, 221, 230
-doc_anonymizer/audit_review_service.py           246     38   84.6%  29-30, 39, 50, 54, 58-59, 68, 75, 79-80, 91, 99-100, 110, 118-119, 131, 138, 140, 156, 160-161, 164-165, 171, 185, 204, 217-219, 242, 245, 251-252, 257, 266, 275
-doc_anonymizer/audit_state_manager.py            198     34   82.8%  52, 72, 103, 107-108, 115, 119, 129, 133, 137-147, 167, 175-182, 198, 200, 210, 214, 220
-doc_anonymizer/batch_writer.py                    49      3   93.9%  18, 37, 53
-doc_anonymizer/chat_filter_manager.py            172     24   86.0%  43-44, 57, 79, 84, 88, 95, 99-100, 110-111, 124-126, 138, 142, 146, 149, 153-154, 173, 180-182
-doc_anonymizer/chat_prescanner.py                161     27   83.2%  10-12, 22, 25, 40, 53, 57, 59, 61, 64, 67-68, 99-100, 106-107, 114, 117-118, 137, 142, 155, 158, 163-165
-doc_anonymizer/chat_preview_service.py            64     20   68.8%  17, 19-32, 50, 67-69, 75
-doc_anonymizer/clean_contacts_exporter.py         92      9   90.2%  28, 38, 48, 60, 82, 92, 106, 109, 114
-doc_anonymizer/comm_cache_index.py                62     13   79.0%  18, 26-27, 33, 41, 54, 58, 60-61, 72-75
-doc_anonymizer/comm_extractors.py                 93     12   87.1%  14, 30, 43, 61, 64, 66, 80, 90, 94, 99, 103, 107
-doc_anonymizer/config_manager.py                 276     55   80.1%  36, 39, 42, 45, 50, 53, 56, 59, 62, 65, 68, 71, 74, 77, 80, 83, 86, 89, 92, 95, 98, 101, 105, 109, 112, 121, 124, 128, 133-134, 137, 140, 143, 146, 149, 152, 155, 158, 161, 164, 167, 170, 173, 176, 182, 185, 188, 197, 201, 203-206, 209, 296
-doc_anonymizer/contact_catalog_parser.py          91     10   89.0%  12-14, 17-20, 35, 45, 96
-doc_anonymizer/contact_csv_importer.py           310     58   81.3%  10-14, 20-23, 41, 46-47, 56-57, 64-68, 80, 84-86, 105-106, 128, 132, 136, 145, 156-159, 167, 175-176, 179, 182, 191, 212-213, 220, 234, 237, 253, 258, 263-264, 268, 276, 282, 288, 292, 295, 307, 320-321, 324
-doc_anonymizer/contact_discovery_loader.py       291     41   85.9%  9-11, 37, 47, 58, 71-72, 81, 91, 106, 117, 138, 141, 147, 158-159, 168, 171-172, 188, 203-204, 206, 210, 214-216, 234-235, 241, 262-264, 274, 278, 280, 282, 302-303, 309
-doc_anonymizer/contact_grouping_service.py       230     26   88.7%  20, 34-36, 44, 48, 55, 84, 96, 99, 104, 121, 124, 136-140, 156, 179-180, 216, 231, 242-243, 262
-doc_anonymizer/contact_merger.py                 114     18   84.2%  22, 45, 50-51, 55, 66, 72, 76, 92-93, 98, 106, 117, 119, 130, 132, 137, 146
-doc_anonymizer/contact_rules_loader.py            88      5   94.3%  35, 63, 65, 72, 74
-doc_anonymizer/date_range_filter.py               58      7   87.9%  20, 23, 43, 48, 54-55, 68
-doc_anonymizer/deanon_catalog_loader.py          267     45   83.1%  50, 52, 55, 63, 69, 88, 90, 106, 120, 132, 140, 146, 164-165, 169, 177-178, 186, 190-202, 212, 221, 224, 229, 246-247, 268-269, 283, 295-296, 298-299, 305
-doc_anonymizer/deanon_file_io.py                 107     25   76.6%  29, 54-55, 57-58, 64-65, 67-74, 89, 112-117, 120-121, 127
+common/core_utils.py                             151     30   80.1%  126, 138, 199-200, 203-210, 241-244, 249-250, 253-255, 259, 275-282
+doc_anonymizer/ai_followup_prompt.py              58      4   93.1%  27, 33, 43, 87
+doc_anonymizer/anonymization_runner.py           147     10   93.2%  79, 152, 154, 168, 187, 192, 197, 199, 216, 221
+doc_anonymizer/audit_review_service.py           196     25   87.2%  29-30, 39, 50, 54, 59, 68, 75, 79-80, 91, 99-100, 110, 118-119, 140, 164-165, 171, 185, 218-219, 242, 245
+doc_anonymizer/audit_state_manager.py            141     19   86.5%  72, 103, 107-108, 137-143, 146-147, 175-177, 181-182, 214
+doc_anonymizer/batch_writer.py                    39      0  100.0%
+doc_anonymizer/chat_filter_manager.py            152     20   86.8%  43-44, 57, 79, 84, 88, 95, 99-100, 110-111, 124-126, 138, 146, 153-154, 181-182
+doc_anonymizer/chat_prescanner.py                132     17   87.1%  53, 59, 67-68, 99-100, 106-107, 114, 117-118, 142, 155, 158, 163-165
+doc_anonymizer/chat_preview_service.py            40      3   92.5%  50, 68-69
+doc_anonymizer/clean_contacts_exporter.py         54      0  100.0%
+doc_anonymizer/comm_cache_index.py                43      8   81.4%  26-27, 33, 54, 60-61, 74-75
+doc_anonymizer/comm_extractors.py                 67      6   91.0%  14, 66, 80, 94, 99, 107
+doc_anonymizer/config_manager.py                 156      1   99.4%  296
+doc_anonymizer/contact_catalog_parser.py          84      3   96.4%  35, 45, 96
+doc_anonymizer/contact_csv_importer.py           229     21   90.8%  41, 46-47, 56-57, 64-68, 105-106, 132, 157-159, 175-176, 212-213, 324
+doc_anonymizer/contact_discovery_loader.py       189     20   89.4%  58, 71-72, 81, 106, 138, 141, 159, 171-172, 188, 206, 215-216, 263-264, 274, 282, 302-303
+doc_anonymizer/contact_grouping_service.py       187     17   90.9%  34-36, 55, 84, 96, 121, 124, 136-140, 180, 231, 242-243
+doc_anonymizer/contact_merger.py                  85     10   88.2%  45, 50-51, 66, 72, 76, 98, 106, 119, 132
+doc_anonymizer/contact_rules_loader.py            83      4   95.2%  63, 65, 72, 74
+doc_anonymizer/date_range_filter.py               48      3   93.8%  54-55, 68
+doc_anonymizer/deanon_catalog_loader.py          253     40   84.2%  50, 52, 55, 63, 69, 88, 90, 106, 120, 140, 146, 164-165, 177-178, 190-202, 221, 224, 229, 246-247, 268-269, 283, 295-296, 298-299
+doc_anonymizer/deanon_file_io.py                 101     24   76.2%  29, 54-55, 57-58, 64-65, 67-74, 112-117, 120-121, 127
 doc_anonymizer/deanon_vault.py                     4      0  100.0%
-doc_anonymizer/deanonymizer.py                   157     27   82.8%  14-15, 26-29, 32-34, 37-38, 41, 43, 45-48, 94-96, 98-100, 103, 110, 117, 142
-doc_anonymizer/discovered_chats_builder.py       136     16   88.2%  20-21, 24-25, 55, 69-72, 83, 89, 105, 121, 125-126, 153
-doc_anonymizer/discovered_contacts_builder.py    199     38   80.9%  21-24, 48, 62, 69, 76-77, 82-83, 86, 104, 108, 113, 115, 117, 129, 132, 136, 141-143, 154, 158, 163, 165, 174-176, 204, 224, 239-240, 256, 272, 275, 277
-doc_anonymizer/doc_extractor_bridge.py            28     12   57.1%  12-16, 29, 34-39
-doc_anonymizer/dossier_exporter.py               341     44   87.1%  19-20, 32, 35-37, 41, 59, 64, 80, 85-86, 92, 122-123, 140, 144, 147, 150, 155-156, 158, 162, 172, 177-178, 181-184, 191, 207, 225-226, 235, 245-247, 268-269, 288, 302, 311, 324
-doc_anonymizer/duplicate_files_manager.py        143     18   87.4%  20-21, 43, 56-57, 66-68, 76, 82, 98-99, 118, 135-136, 138, 156-157
-doc_anonymizer/extraction_helpers.py             191     27   85.9%  50, 69-70, 88-89, 98, 100-104, 116, 120, 122, 124, 129, 146-147, 174, 180, 190-193, 208, 216, 224
-doc_anonymizer/extraction_runner.py              179     37   79.3%  11-14, 16-18, 27-29, 33, 36, 44, 58, 63, 71, 120, 128, 141, 151-163, 176, 182, 187, 199, 219
-doc_anonymizer/extraction_writer.py              113     10   91.2%  24, 37, 53, 63, 71, 90, 94-95, 109, 113
-doc_anonymizer/filtered_exports_builder.py       220     42   80.9%  25, 29, 47, 54-55, 66, 99, 101, 112-113, 115, 122, 126, 129, 140, 143, 153, 163-174, 177, 186, 188-190, 200, 202, 206, 208-209, 215, 221, 238
-doc_anonymizer/gui_ai_followup_dialog.py          95     14   85.3%  10-15, 22, 51, 63, 67, 75, 79, 99, 113
-doc_anonymizer/gui_ai_prompt_templates.py         49     47    4.1%  8-54
-doc_anonymizer/gui_audit_export_mixin.py         211     42   80.1%  35, 46, 66, 71-76, 95-97, 109, 118, 124, 152-154, 159-160, 169, 173-186, 191, 204, 214, 220, 240, 243-244
-doc_anonymizer/gui_chat_actions_mixin.py          41      3   92.7%  35, 40, 54
-doc_anonymizer/gui_chat_filter_page.py           146     28   80.8%  9-12, 24, 31, 34, 39, 48, 56, 63-66, 69, 78, 85, 91, 96, 100, 126, 131, 135-138, 152, 155
-doc_anonymizer/gui_chat_preview_dialog.py        129     16   87.6%  9-13, 20, 59, 65-67, 74, 91, 94, 101, 104, 110
-doc_anonymizer/gui_chat_table_mixin.py           201     38   81.1%  26, 32, 42, 51-58, 61, 63-67, 69, 71-74, 76-80, 82, 90, 98-99, 156, 165, 225-228, 235
-doc_anonymizer/gui_contact_actions_mixin.py      128     35   72.7%  53, 56, 72-73, 81-94, 103-104, 120-121, 124-125, 144-154
-doc_anonymizer/gui_contacts_export_page.py       131     20   84.7%  12-14, 37, 88, 96, 104, 109, 134, 136, 146, 148-156
-doc_anonymizer/gui_controller.py                 102      8   92.2%  14-15, 21, 40, 107, 110, 141, 148
-doc_anonymizer/gui_controller_contacts_mixin.py    161     21   87.0%  10-12, 20, 49, 75, 81, 89, 101-102, 110-111, 114-115, 125-127, 130, 144, 147, 169
-doc_anonymizer/gui_controller_deanon_mixin.py    135     12   91.1%  14, 27, 41, 55, 59, 73, 89, 92, 107, 117, 120, 180
-doc_anonymizer/gui_deanon_actions_mixin.py       151     47   68.9%  22, 25-26, 35-48, 61, 65-68, 75, 82, 93, 95, 100, 122-123, 148-149, 152-154, 168-174, 176, 178-179, 181-182, 184
-doc_anonymizer/gui_deanon_page_mixin.py           64      9   85.9%  10-12, 28, 55-59
-doc_anonymizer/gui_dialogs.py                    272     48   82.4%  10-14, 33-35, 37-40, 45, 47, 49-50, 53-55, 59-64, 66-67, 69-71, 73, 76, 80, 82-83, 85, 94-95, 114, 132, 149, 185, 195, 222, 231, 261, 268, 291
-doc_anonymizer/gui_dossier_builder_page.py       167     24   85.6%  30, 42, 54-59, 86-87, 89, 106, 109-112, 122, 140, 142, 146, 171, 177, 181, 190
-doc_anonymizer/gui_dropdown.py                     7      3   57.1%  10-12
-doc_anonymizer/gui_duplicate_helpers.py          131     34   74.0%  24, 62, 64, 69, 84, 101, 118, 123-130, 134-152
-doc_anonymizer/gui_duplicate_table_mixin.py      137     17   87.6%  26-27, 29, 41-43, 60-61, 73, 77, 85, 108, 124, 139, 151, 162, 165
-doc_anonymizer/gui_duplicates_page.py            134     27   79.9%  10-14, 31, 47, 80, 86, 88-93, 101, 108, 112-117, 120, 123, 126, 147
-doc_anonymizer/gui_export_page_mixin.py           62     10   83.9%  8-13, 31, 52, 63, 72
-doc_anonymizer/gui_gate_mixin.py                 163     36   77.9%  32, 46-56, 60, 64, 67, 73, 77, 82-83, 89, 91, 96, 107, 109-112, 122, 142, 161, 163, 165-167, 180, 182
-doc_anonymizer/gui_ingest_mixin.py               141     50   64.5%  25-35, 41, 50, 55-56, 65, 69, 80, 82-86, 97-113, 119, 127, 134, 140, 151-153, 156, 159, 163
-doc_anonymizer/gui_navigation_mixin.py           192     31   83.9%  11-15, 33, 38, 46, 56, 63-64, 72, 78, 98, 104, 118, 123, 128, 138, 143, 147, 158, 167-169, 174-175, 180, 194-195, 209
-doc_anonymizer/gui_page_titles.py                 55     40   27.3%  9-11, 13-15, 17-19, 21-23, 25-27, 29-31, 33-35, 37-39, 41-43, 45-47, 49-51, 53-55, 57-60
-doc_anonymizer/gui_pages.py                      171     14   91.8%  15-18, 40, 43-48, 87, 129, 144
-doc_anonymizer/gui_pages_filters.py              204     34   83.3%  14-17, 37, 41-45, 57, 62, 83, 88-91, 95, 102, 110, 116, 123, 135, 141, 146, 153, 157, 169, 174, 188, 199, 202, 216, 219
-doc_anonymizer/gui_pages_secondary.py            159     14   91.2%  15-17, 22, 38-40, 43-45, 59, 91, 101, 113
-doc_anonymizer/gui_runner_mixin.py               204     43   78.9%  49, 62, 66-71, 91, 96, 102, 110-112, 142-143, 156, 162-163, 165, 186-205, 210, 227, 234
-doc_anonymizer/gui_runner_progress_mixin.py      162     27   83.3%  49, 53, 63-64, 77-78, 84-85, 94, 98, 101-102, 124, 128, 146, 152, 159, 167, 172-177, 185-187
-doc_anonymizer/gui_sidebar_mixin.py               91     26   71.4%  10-11, 18-31, 34, 52, 60, 73, 79, 83, 88-89, 99, 102
-doc_anonymizer/gui_sms_actions_mixin.py          136     35   74.3%  24-27, 31, 38, 43, 58, 61-62, 71-74, 78, 86, 92, 106-117, 124, 140-143, 153
-doc_anonymizer/gui_sms_filter_page.py             66      6   90.9%  10-13, 30, 75
-doc_anonymizer/gui_sms_link_dialog.py             94     12   87.2%  9-14, 21, 50, 102-103, 112-113
-doc_anonymizer/gui_sms_preview_dialog.py         136     20   85.3%  9-13, 20, 58, 64-68, 75, 93, 96, 103, 106, 109, 114-115
-doc_anonymizer/gui_sms_table_mixin.py            189     43   77.2%  26, 32, 42, 51, 53-60, 62-66, 68, 70-73, 75-79, 81, 89, 97-98, 114-117, 154, 162-163, 187, 199-200, 218-219
-doc_anonymizer/gui_startup_error.py               31      5   83.9%  12-14, 33, 47
-doc_anonymizer/gui_step1_prewarm_mixin.py        128     43   66.4%  22, 27, 30, 51, 54-56, 58, 69-84, 88, 90, 101, 105-107, 109, 115, 118, 120-121, 130, 136-139, 144-145, 149
-doc_anonymizer/gui_table_helpers.py               49      4   91.8%  12-13, 57, 60
+doc_anonymizer/deanonymizer.py                   135     10   92.6%  94-96, 98-100, 103, 110, 117, 142
+doc_anonymizer/discovered_chats_builder.py       109      4   96.3%  72, 121, 125-126
+doc_anonymizer/discovered_contacts_builder.py    158     20   87.3%  48, 69, 104, 115, 117, 129, 132, 136, 141-143, 154, 163, 165, 174-176, 239-240, 256
+doc_anonymizer/doc_extractor_bridge.py             9      0  100.0%
+doc_anonymizer/dossier_exporter.py               279     28   90.0%  19-20, 80, 85-86, 92, 122-123, 140, 147, 155-156, 158, 162, 172, 177-178, 181-184, 191, 207, 235, 268-269, 302, 324
+doc_anonymizer/duplicate_files_manager.py        130     14   89.2%  43, 56-57, 67-68, 76, 98-99, 118, 135-136, 138, 156-157
+doc_anonymizer/extraction_helpers.py             168     22   86.9%  69-70, 88-89, 98, 100-104, 116, 120, 122, 124, 129, 146-147, 174, 190-193
+doc_anonymizer/extraction_runner.py              120     10   91.7%  44, 71, 141, 151, 154, 159-160, 163, 176, 182
+doc_anonymizer/extraction_writer.py               85      3   96.5%  94-95, 109
+doc_anonymizer/filtered_exports_builder.py       174     30   82.8%  47, 54-55, 99, 101, 112-113, 115, 129, 153, 163-174, 186, 188-190, 202, 208-209, 221
+doc_anonymizer/gui_ai_followup_dialog.py          51      0  100.0%
+doc_anonymizer/gui_ai_prompt_templates.py          2      0  100.0%
+doc_anonymizer/gui_audit_export_mixin.py         187     31   83.4%  66, 71-72, 76, 95-97, 109, 118, 152-154, 159-160, 169, 173-182, 191, 204, 214, 220, 243-244
+doc_anonymizer/gui_chat_actions_mixin.py          32      1   96.9%  40
+doc_anonymizer/gui_chat_filter_page.py            53      1   98.1%  155
+doc_anonymizer/gui_chat_preview_dialog.py         74      1   98.6%  110
+doc_anonymizer/gui_chat_table_mixin.py           184     33   82.1%  26, 42, 51-58, 61, 63-67, 69, 71-74, 76-80, 82, 156, 225-228, 235
+doc_anonymizer/gui_contact_actions_mixin.py      118     27   77.1%  72-73, 81-94, 103-104, 120-121, 124-125, 144-145, 148, 153-154
+doc_anonymizer/gui_contacts_export_page.py       105      5   95.2%  88, 96, 104, 109, 136
+doc_anonymizer/gui_controller.py                  91      6   93.4%  14-15, 40, 110, 141, 148
+doc_anonymizer/gui_controller_contacts_mixin.py    113     14   87.6%  10-12, 20, 49, 75, 101-102, 110-111, 114-115, 126-127
+doc_anonymizer/gui_controller_deanon_mixin.py     75      1   98.7%  14
+doc_anonymizer/gui_deanon_actions_mixin.py       130     33   74.6%  22, 25-26, 35, 42-48, 61, 66-68, 82, 100, 122-123, 148-149, 152-154, 168-169, 174, 176, 178-179, 181-182, 184
+doc_anonymizer/gui_deanon_page_mixin.py           56      5   91.1%  55-59
+doc_anonymizer/gui_dialogs.py                    149      3   98.0%  261, 268, 291
+doc_anonymizer/gui_dossier_builder_page.py       125      9   92.8%  89, 106, 109-112, 122, 171, 177
+doc_anonymizer/gui_dropdown.py                     4      0  100.0%
+doc_anonymizer/gui_duplicate_helpers.py          114     28   75.4%  24, 84, 101, 118, 123-130, 134-147, 151-152
+doc_anonymizer/gui_duplicate_table_mixin.py      125     11   91.2%  26-27, 29, 41-43, 60-61, 73, 85, 151
+doc_anonymizer/gui_duplicates_page.py             57      1   98.2%  147
+doc_anonymizer/gui_export_page_mixin.py           36      0  100.0%
+doc_anonymizer/gui_gate_mixin.py                 116     13   88.8%  46, 51, 56, 73, 96, 109, 112, 142, 165-167, 180, 182
+doc_anonymizer/gui_ingest_mixin.py               110     33   70.0%  25-35, 41, 50, 55-56, 82, 85-86, 97-106, 111-113, 119, 140
+doc_anonymizer/gui_navigation_mixin.py           128      9   93.0%  46, 63-64, 72, 78, 104, 180, 194-195
+doc_anonymizer/gui_page_titles.py                  2      0  100.0%
+doc_anonymizer/gui_pages.py                      155      3   98.1%  87, 129, 144
+doc_anonymizer/gui_pages_filters.py              100      7   93.0%  41-45, 157, 219
+doc_anonymizer/gui_pages_secondary.py            131      1   99.2%  59
+doc_anonymizer/gui_runner_mixin.py               193     37   80.8%  49, 62, 71, 96, 102, 110-112, 142-143, 156, 162-163, 165, 186-205, 210, 227, 234
+doc_anonymizer/gui_runner_progress_mixin.py      140     14   90.0%  49, 53, 63-64, 77-78, 84-85, 101-102, 167, 185-187
+doc_anonymizer/gui_sidebar_mixin.py               39      1   97.4%  89
+doc_anonymizer/gui_sms_actions_mixin.py          109     24   78.0%  24, 27, 31, 43, 71, 74, 78, 106-117, 140-143, 153
+doc_anonymizer/gui_sms_filter_page.py             57      1   98.2%  75
+doc_anonymizer/gui_sms_link_dialog.py             78      4   94.9%  102-103, 112-113
+doc_anonymizer/gui_sms_preview_dialog.py          77      2   97.4%  114-115
+doc_anonymizer/gui_sms_table_mixin.py            169     36   78.7%  26, 42, 53-60, 62-66, 68, 70-73, 75-79, 81, 114-117, 154, 162-163, 187, 199-200
+doc_anonymizer/gui_startup_error.py               12      0  100.0%
+doc_anonymizer/gui_step1_prewarm_mixin.py        116     39   66.4%  20, 22, 27, 30, 55-56, 58, 69-84, 90, 101, 105-107, 109, 120-121, 130, 136-139, 144-145, 149
+doc_anonymizer/gui_table_helpers.py               47      2   95.7%  57, 60
 doc_anonymizer/gui_tables.py                       3      0  100.0%
-doc_anonymizer/gui_tables_mixin.py               303     40   86.8%  21, 43-46, 49-50, 58-59, 73, 86, 97, 100, 107-108, 143, 151, 178, 214-215, 219-220, 224-225, 233, 240, 244, 248, 261, 264, 276, 286, 294, 306, 310, 317, 326, 328, 335, 344
-doc_anonymizer/gui_widgets.py                     62     30   51.6%  12-37, 50, 66, 73, 80
-doc_anonymizer/gui_window_lifecycle.py           205     66   67.8%  33, 38-50, 68-69, 80, 91, 93-94, 110, 114-124, 142-143, 147-148, 171, 175-177, 184-185, 190, 194, 206, 209-217, 222-225, 230, 236-240, 245-246
-doc_anonymizer/gui_workspace_counters_mixin.py     84     14   83.3%  25, 39-40, 48, 50-51, 54, 57, 63, 68, 83, 93-95
-doc_anonymizer/linked_sources_manager.py         276     47   83.0%  23, 26, 33, 39-40, 50, 59-60, 62, 64-65, 73, 77, 84, 96, 105, 107, 116-117, 124, 138, 151-152, 157, 185, 190, 195, 200-201, 209, 222-223, 226, 229, 243-246, 268, 270, 272-274, 291, 297, 304-305
-doc_anonymizer/log_sanitizer.py                   99     18   81.8%  17, 20, 23-24, 27-28, 47, 59, 63, 65, 71-72, 86, 102, 110, 112, 116, 118
-doc_anonymizer/manual_contacts_importer.py       102     15   85.3%  22-24, 27, 49, 58, 61, 64, 68, 78, 85-86, 88, 114, 127
-doc_anonymizer/metadata_cleaner.py                24      1   95.8%  20
-doc_anonymizer/parallel_anon_worker.py            73      6   91.8%  23, 47-48, 66, 70, 84
-doc_anonymizer/pdf_visual_redactor.py            143     19   86.7%  18, 21, 24, 27-28, 37, 49, 60, 64, 67-68, 81-82, 93, 112, 130, 142, 158-159
-doc_anonymizer/pipeline_pool_helpers.py          193     37   80.8%  6-10, 20-22, 35, 42, 56-57, 65, 76, 85, 89, 95-96, 105, 112-114, 117, 133, 138, 143, 150, 156, 160-161, 192, 206, 209-213
-doc_anonymizer/pipeline_runner.py                246     52   78.9%  14-15, 17-18, 22-29, 37, 40, 46, 48, 56, 80, 83, 91, 95, 99, 103, 114, 123, 128, 137, 141, 146, 160-163, 180, 205-206, 225, 230-231, 236-239, 250, 253, 272-278
-doc_anonymizer/power_manager.py                   14      3   78.6%  10-11, 24
+doc_anonymizer/gui_tables_mixin.py               227     16   93.0%  43-46, 49-50, 58-59, 86, 143, 178, 240, 244, 248, 261, 276
+doc_anonymizer/gui_widgets.py                     28      3   89.3%  66, 73, 80
+doc_anonymizer/gui_window_lifecycle.py           188     58   69.1%  33, 38-50, 91, 93-94, 110, 114-124, 142-143, 147-148, 184-185, 190, 194, 209-217, 222-225, 230, 236-240, 245-246
+doc_anonymizer/gui_workspace_counters_mixin.py     61      4   93.4%  25, 39-40, 68
+doc_anonymizer/linked_sources_manager.py         206     24   88.3%  39-40, 50, 64-65, 84, 151-152, 157, 190, 200-201, 209, 226, 245-246, 270, 272-274, 291, 297, 304-305
+doc_anonymizer/log_sanitizer.py                   72      6   91.7%  59, 65, 71-72, 86, 102
+doc_anonymizer/manual_contacts_importer.py        78      6   92.3%  49, 58, 61, 64, 78, 88
+doc_anonymizer/metadata_cleaner.py                20      1   95.0%  20
+doc_anonymizer/parallel_anon_worker.py            49      1   98.0%  70
+doc_anonymizer/pdf_visual_redactor.py            112      8   92.9%  60, 67-68, 112, 130, 142, 158-159
+doc_anonymizer/pipeline_pool_helpers.py          117     17   85.5%  56-57, 85, 95-96, 112-114, 156, 160-161, 206, 209-213
+doc_anonymizer/pipeline_runner.py                183     29   84.2%  48, 56, 83, 91, 95, 141, 160-163, 180, 205-206, 225, 230-231, 236-239, 250, 253, 272-278
+doc_anonymizer/power_manager.py                    7      0  100.0%
 doc_anonymizer/residual_name_scanner.py            4      0  100.0%
 doc_anonymizer/sensitive_masker.py                45      6   86.7%  31-34, 44, 67
-doc_anonymizer/sibling_bootstrap.py               38      3   92.1%  11, 21, 30
-doc_anonymizer/sms_contact_linker.py             100     15   85.0%  9-11, 38, 40-41, 44, 55, 68, 80, 97, 103, 113-114, 118
-doc_anonymizer/sms_filter_manager.py             186     25   86.6%  30, 39, 41, 44, 56-57, 90, 101, 104, 107, 128-129, 138-139, 146-147, 151, 163-165, 178-179, 196, 210-211
-doc_anonymizer/sms_preview_service.py             92     12   87.0%  20, 47-48, 53, 58, 65, 71, 73, 96, 98, 103, 109
-doc_anonymizer/source_mapping_manager.py         114     17   85.1%  24-25, 27, 37, 60, 63, 81-83, 103-105, 108, 119, 124, 141, 145
-doc_anonymizer/text_utils.py                     249     49   80.3%  27, 30-46, 50, 53-57, 71, 108, 117, 130, 180-189, 202, 230, 238, 256, 271-272, 278-279, 288, 299-300
-doc_anonymizer/workflow_navigator.py             102     19   81.4%  16, 35-38, 44-45, 51-52, 58, 63-64, 75, 77-79, 88, 94, 120
-doc_anonymizer/workspace_manager.py              264     51   80.7%  15, 29, 32, 45-47, 51, 54, 63-64, 68, 92, 97-99, 102-106, 129, 132, 136, 139, 142, 145, 148, 151, 154, 157-158, 165, 168, 170, 174, 176-180, 198-199, 204-205, 218, 225, 233-234, 271, 277, 290
-doc_anonymizer/workspace_reset_service.py         59     11   81.4%  14-17, 24, 33, 36-37, 61-62, 65
-doc_anonymizer/workspace_settings_dialog.py      161     11   93.2%  10-17, 47, 137, 180
-doc_anonymizer/workspace_step1_scanner.py        142     27   81.0%  34, 45, 52, 58-60, 66-67, 73-75, 84-86, 90, 98, 104, 108, 110-111, 123, 133-134, 148, 151-153
-tools/check_code_rules.py                         96     17   82.3%  25, 46-47, 59, 73, 75, 81, 85, 100-104, 107, 111-113
-tools/complete_manual_contacts.py                119     16   86.6%  13, 38-39, 53, 55-59, 78, 86, 90, 97-98, 132, 154
-tools/copy_unmasked_transcriptions.py            179     41   77.1%  15, 32, 35, 46, 58-59, 63, 67, 70, 79, 137, 144, 148-149, 164, 174, 185, 191-193, 207-215, 220-230, 234
-tools/fix_docs_and_svg_urls.py                   147     16   89.1%  42-45, 115, 120-128, 163, 171
-tools/generate_app_icon.py                        42     17   59.5%  12, 19-20, 30, 42, 47-57, 61
-tools/generate_pdf_guide.py                      174     28   83.9%  25, 27, 34, 42-55, 62, 69, 81, 123, 134, 142, 152, 169, 177, 186, 200
-tools/install_desktop_shortcut.py                 53     12   77.4%  10, 17-18, 23-25, 39, 53, 62, 64, 70, 76
-tools/restore_transcription_names.py              96     22   77.1%  13, 26-27, 29, 36, 50-57, 65-66, 69, 72, 79, 83, 96, 103, 121
-tools/run_tests_clip.py                           64     15   76.6%  12, 21, 26, 32, 37, 43, 49, 55, 68-73, 78
-tools/sync_contacts.py                            89     17   80.9%  13, 32-35, 41, 56, 65-66, 72, 79, 84, 89, 94, 99, 111, 115
+doc_anonymizer/sibling_bootstrap.py               24      0  100.0%
+doc_anonymizer/sms_contact_linker.py              78      6   92.3%  38, 68, 80, 103, 113-114
+doc_anonymizer/sms_filter_manager.py             175     22   87.4%  30, 39, 41, 44, 56-57, 90, 101, 107, 128-129, 138-139, 146-147, 151, 164-165, 178-179, 210-211
+doc_anonymizer/sms_preview_service.py             66      5   92.4%  20, 47-48, 53, 73
+doc_anonymizer/source_mapping_manager.py          77      6   92.2%  63, 81-83, 104-105
+doc_anonymizer/text_utils.py                     196     23   88.3%  108, 130, 180-189, 202, 230, 238, 256, 271-272, 278-279, 288, 299-300
+doc_anonymizer/workflow_navigator.py              81     12   85.2%  35-38, 51-52, 58, 75, 77-79, 94
+doc_anonymizer/workspace_manager.py              134      9   93.3%  45-47, 51, 54, 198-199, 233-234
+doc_anonymizer/workspace_reset_service.py         49      4   91.8%  24, 33, 36-37
+doc_anonymizer/workspace_settings_dialog.py      113      0  100.0%
+doc_anonymizer/workspace_step1_scanner.py        102     17   83.3%  34, 47, 52, 59-60, 74-75, 85-86, 104, 110-111, 123, 133-134, 152-153
+tools/check_code_rules.py                         94     16   83.0%  25, 47, 59, 73, 75, 81, 85, 100-104, 107, 111-113
+tools/complete_manual_contacts.py                117     14   88.0%  13, 38-39, 53, 55, 58-59, 78, 86, 90, 97-98, 132, 154
+tools/copy_unmasked_transcriptions.py            159     33   79.2%  15, 58-59, 63, 67, 70, 79, 137, 148-149, 185, 191-193, 207, 210-215, 220-230, 234
+tools/fix_docs_and_svg_urls.py                    88      1   98.9%  171
+tools/generate_app_icon.py                        25      9   64.0%  12, 47, 50-53, 56-57, 61
+tools/generate_pdf_guide.py                      133      6   95.5%  62, 69, 81, 123, 142, 200
+tools/install_desktop_shortcut.py                 29      5   82.8%  10, 23, 62, 64, 76
+tools/restore_transcription_names.py              85     18   78.8%  13, 50-57, 65-66, 69, 72, 79, 83, 96, 103, 121
+tools/run_tests_clip.py                           30      4   86.7%  12, 68-69, 78
+tools/sync_contacts.py                            49      4   91.8%  13, 65-66, 115
 -------------------------------------------------------------------------------------
-TOTAL                                          14599   2610   82.1%
+TOTAL                                          10970   1255   88.6%

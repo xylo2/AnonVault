@@ -25,11 +25,12 @@ jobs:
         shell: python
         run: |
           import pathlib, subprocess, sys
-          py = sys.executable
-          subprocess.check_call([py, "-m", "pip", "install", "-U", "pip"])
+          subprocess.check_call([sys.executable, "-m", "venv", ".venv"])
+          vpy = ".venv/Scripts/python.exe" if sys.platform == "win32" else ".venv/bin/python"
+          subprocess.check_call([vpy, "-m", "pip", "install", "-U", "pip"])
           req = pathlib.Path("requirements.txt")
           if req.exists():
-              skip = ("faster-whisper", "rapidocr")
+              skip = ("faster-whisper", "rapidocr", "onnxruntime")
               lines = [
                   l for l in req.read_text("utf-8").splitlines()
                   if not l.lstrip().startswith(skip)
@@ -38,12 +39,11 @@ jobs:
                   "\n".join(lines) + "\n", encoding="utf-8"
               )
               subprocess.check_call(
-                  [py, "-m", "pip", "install", "-r", "req_ci.txt"]
+                  [vpy, "-m", "pip", "install", "-r", "req_ci.txt"]
               )
 
       - name: VÃ©rifier la qualitÃ© du code et les URLs
-        run: python tools/run_tests_clip.py --no-clipboard --audit-only
-
+        run: .venv/bin/python tools/run_tests_clip.py --no-clipboard --audit-only
   tests:
     needs: quality
     strategy:
@@ -72,11 +72,12 @@ jobs:
         shell: python
         run: |
           import pathlib, subprocess, sys
-          py = sys.executable
-          subprocess.check_call([py, "-m", "pip", "install", "-U", "pip"])
+          subprocess.check_call([sys.executable, "-m", "venv", ".venv"])
+          vpy = ".venv/Scripts/python.exe" if sys.platform == "win32" else ".venv/bin/python"
+          subprocess.check_call([vpy, "-m", "pip", "install", "-U", "pip"])
           req = pathlib.Path("requirements.txt")
           if req.exists():
-              skip = ("faster-whisper", "rapidocr")
+              skip = ("faster-whisper", "rapidocr", "onnxruntime")
               lines = [
                   l for l in req.read_text("utf-8").splitlines()
                   if not l.lstrip().startswith(skip)
@@ -85,12 +86,12 @@ jobs:
                   "\n".join(lines) + "\n", encoding="utf-8"
               )
               subprocess.check_call(
-                  [py, "-m", "pip", "install", "-r", "req_ci.txt"]
+                  [vpy, "-m", "pip", "install", "-r", "req_ci.txt"]
               )
 
       - name: Lancer les tests (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a python tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --coverage-pct-file coverage.txt --min-coverage 85
+        run: xvfb-run -a .venv/bin/python tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --coverage-pct-file coverage.txt --min-coverage 85
 
       - name: Publier l'artefact de couverture
         if: runner.os == 'Linux' && matrix.python-version == '3.13' && github.ref == 'refs/heads/main'
@@ -102,4 +103,4 @@ jobs:
 
       - name: Lancer les tests (Windows)
         if: runner.os == 'Windows'
-        run: python tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --min-coverage 85
+        run: .venv\Scripts\python.exe tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --min-coverage 85
