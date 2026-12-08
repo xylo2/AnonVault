@@ -3,6 +3,8 @@
 """Actions de désanonymisation et génération de requête IA de suivi (Étape 9)."""
 
 import os
+import sys
+import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from typing import Any, Dict, List
@@ -54,17 +56,24 @@ class GuiDeanonActionsMixin:
         self.deanon_edit_val_var.set("")  # type: ignore[attr-defined]
         self._render_deanon_tree()
 
-    def _run_deanon_analysis(self) -> None:
-        """Analyse les fichiers IA et remplit le tableau des propositions."""
-        ini_path: str = self.current_ini_var.get()
-        if not ini_path or not self.deanon_files:  # type: ignore[attr-defined]
+    def _apply_deanon_analysis_result(
+        self,
+        ini_path: str,
+        proposals: List[Dict[str, Any]],
+        archived_paths: List[str],
+        err_msg: str = "",
+    ) -> None:
+        """Applique les propositions de désanonymisation sur le thread UI."""
+        self._deanon_analyzing = False
+        if hasattr(self, "_set_background_task"):
+            self._set_background_task("deanon_scan", "")  # type: ignore[attr-defined]
+        if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
             return
-        try:
-            proposals, _, archived_paths = self.controller.analyze_ai_files_for_deanonymization(
-                ini_path, self.deanon_files  # type: ignore[attr-defined]
+        if err_msg:
+            self.status_var.set("Échec de l'analyse des documents IA.")
+            messagebox.showerror(
+                "Erreur d'analyse", f"Impossible d'analyser les fichiers :\n{err_msg}"
             )
-        except Exception as exc:
-            messagebox.showerror("Erreur d'analyse", f"Impossible d'analyser les fichiers :\n{exc}")
             return
         self.deanon_files = archived_paths  # type: ignore[attr-defined]
         self.deanon_proposals = proposals  # type: ignore[attr-defined]
@@ -75,6 +84,46 @@ class GuiDeanonActionsMixin:
         )
         self._render_deanon_tree()
         self.status_var.set(f"Analyse terminée : {len(proposals)} terme(s) détecté(s).")
+    def _run_deanon_analysis(self) -> None:
+        """Analyse les fichiers IA en arrière-plan et remplit le tableau."""
+        ini_path: str = self.current_ini_var.get()
+        if not ini_path or not self.deanon_files or getattr(self, "_deanon_analyzing", False):  # type: ignore[attr-defined]
+            return
+        files_snap: List[str] = list(self.deanon_files)  # type: ignore[attr-defined]
+        is_sync: bool = (
+            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
+        ) and not getattr(self, "_force_async_bg", False)
+        if is_sync:
+            try:
+                props, _, arch = self.controller.analyze_ai_files_for_deanonymization(
+                    ini_path, files_snap
+                )
+                self._apply_deanon_analysis_result(ini_path, props, arch)
+            except Exception as exc:
+                self._apply_deanon_analysis_result(ini_path, [], files_snap, str(exc))
+            return
+        self._deanon_analyzing = True
+        self.status_var.set("Analyse des documents IA en cours...")
+        if hasattr(self, "_set_background_task"):
+            self._set_background_task("deanon_scan", "Analyse des documents IA...")  # type: ignore[attr-defined]
+        threading.Thread(
+            target=lambda: self._run_deanon_bg_worker(ini_path, files_snap), daemon=True
+        ).start()
+
+    def _run_deanon_bg_worker(self, ini_path: str, files_snap: List[str]) -> None:
+        """Exécute l'analyse de désanonymisation hors du thread graphique."""
+        try:
+            props, _, arch = self.controller.analyze_ai_files_for_deanonymization(
+                ini_path, files_snap
+            )
+            err = ""
+        except Exception as exc:
+            props, arch, err = [], files_snap, str(exc)
+        if not getattr(self, "_closing", False) and hasattr(self, "after"):
+            try:
+                self.after(0, lambda: self._apply_deanon_analysis_result(ini_path, props, arch, err))  # type: ignore[attr-defined]
+            except (RuntimeError, tk.TclError):
+                pass
 
     def _render_deanon_tree(self) -> None:
         """Affiche les propositions de désanonymisation dans le tableau."""

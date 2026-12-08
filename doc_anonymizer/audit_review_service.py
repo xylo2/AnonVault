@@ -11,14 +11,13 @@ from doc_anonymizer.text_utils import DocumentTextUtils
 
 
 class AuditReviewService:
-    """
-    Gère le tableau de bord d'audit, la recherche d'occurrences Avant/Après,
-    la validation ou l'exclusion des candidats et la résolution des pièces sélectionnées par l'IA.
-    """
+    """Gestion de l'audit résiduel, des aperçus et de la résolution IA."""
+
+    _TRANSCRIPT_CACHE: Dict[str, Tuple[int, int, str, List[str]]] = {}
 
     @staticmethod
     def load_dashboard_stats(paths: Dict[str, str]) -> Dict[str, Any]:
-        """Fonction load_dashboard_stats."""
+        """Charge les statistiques d'anonymisation depuis l'état JSON."""
         state_file: str = os.path.join(paths["results_dir"], ".anonymization_state.json")
         if os.path.isfile(state_file):
             try:
@@ -32,7 +31,7 @@ class AuditReviewService:
 
     @staticmethod
     def _build_candidate_search_pattern(candidate: str) -> Pattern[str]:
-        """Construit un motif insensible aux accents, tirets et ordre Prénom/Nom."""
+        """Construit un motif insensible aux accents, tirets et ordre."""
         norm_cand: str = SharedCoreUtils.strip_accents(candidate.strip().lower())
         tokens: List[str] = [t for t in re.split(r"[\s\-_]+", norm_cand) if t]
         if not tokens:
@@ -42,7 +41,7 @@ class AuditReviewService:
         if len(tokens) == 2 and tokens[0] != tokens[1]:
             variants.append(sep.join(re.escape(t) for t in reversed(tokens)))
         joined: str = "|".join(variants)
-        return re.compile(rf"(?<![A-Za-z0-9_])(?:{joined})(?![A-Za-z0-9_])", re.IGNORECASE)
+        return re.compile(rf"(?<![A-Za-z0-9_])(?:{joined})(?![A-Za-z0-9_])", re.I)
     @classmethod
     def _iter_transcription_files(cls, trans_dir: str) -> List[str]:
         """Liste les fichiers texte extraits valides dans transcriptions_dir."""
@@ -60,9 +59,31 @@ class AuditReviewService:
                 found.append(os.path.join(rp, fn))
         return found
 
+    @classmethod
+    def _read_transcription_cached(cls, full_p: str) -> Tuple[str, List[str]]:
+        """Lit et met en cache le texte normalisé et les lignes d'un fichier."""
+        try:
+            st = os.stat(full_p)
+            sig: Tuple[int, int] = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            return ("", [])
+        cached = cls._TRANSCRIPT_CACHE.get(full_p)
+        if cached is not None and cached[0] == sig[0] and cached[1] == sig[1]:
+            return (cached[2], cached[3])
+        try:
+            with open(full_p, "r", encoding="utf-8", errors="ignore") as f_t:
+                raw_txt: str = f_t.read()
+        except OSError:
+            return ("", [])
+        norm_txt: str = SharedCoreUtils.strip_accents(raw_txt.lower())
+        lines: List[str] = raw_txt.splitlines()
+        if len(cls._TRANSCRIPT_CACHE) > 2048:
+            cls._TRANSCRIPT_CACHE.clear()
+        cls._TRANSCRIPT_CACHE[full_p] = (sig[0], sig[1], norm_txt, lines)
+        return (norm_txt, lines)
     @staticmethod
     def load_audit_candidates(paths: Dict[str, str]) -> List[Tuple[str, str]]:
-        """Fonction load_audit_candidates."""
+        """Charge les paires (candidat, alias) depuis audit_copy_file."""
         copy_file: str = paths["audit_copy_file"]
         if not os.path.isfile(copy_file):
             return []
@@ -84,7 +105,7 @@ class AuditReviewService:
     def count_candidate_occurrences(
         cls, paths: Dict[str, str], candidate: str
     ) -> int:
-        """Compte le nombre réel d'occurrences d'un candidat dans transcriptions_dir."""
+        """Compte les occurrences réelles d'un candidat dans transcriptions_dir."""
         trans_dir: str = paths.get("transcriptions_dir", "")
         files = cls._iter_transcription_files(trans_dir)
         if not candidate or not files:
@@ -92,57 +113,63 @@ class AuditReviewService:
         pattern = cls._build_candidate_search_pattern(candidate)
         total: int = 0
         for full_p in files:
-            try:
-                with open(full_p, "r", encoding="utf-8", errors="ignore") as f_t:
-                    norm_txt: str = SharedCoreUtils.strip_accents(f_t.read().lower())
+            norm_txt, _ = cls._read_transcription_cached(full_p)
+            if norm_txt:
                 total += len(pattern.findall(norm_txt))
-            except OSError:
-                continue
         return total
+    @classmethod
+    def _collect_file_occurrences(
+        cls, full_p: str, trans_dir: str, pattern: Pattern[str],
+        candidate: str, replacement_lbl: str, limit: int,
+    ) -> List[Dict[str, str]]:
+        """Extrait les extraits Avant/Après d'un fichier transcription."""
+        norm_txt, lines = cls._read_transcription_cached(full_p)
+        if not norm_txt or not pattern.search(norm_txt):
+            return []
+        hits: List[Dict[str, str]] = []
+        for idx, line in enumerate(lines):
+            m_hit = pattern.search(SharedCoreUtils.strip_accents(line.lower()))
+            if not m_hit:
+                continue
+            matched_raw: str = line[m_hit.start() : m_hit.end()] or candidate
+            raw_excerpt: str = "\n".join(lines[max(0, idx - 2) : min(len(lines), idx + 3)])
+            anon_excerpt: str = re.sub(
+                re.escape(matched_raw), replacement_lbl, raw_excerpt, flags=re.I
+            )
+            hits.append({
+                "file_label": os.path.relpath(full_p, trans_dir),
+                "line_num": str(idx + 1),
+                "matched_term": matched_raw,
+                "raw_excerpt": raw_excerpt,
+                "anon_excerpt": anon_excerpt,
+            })
+            if len(hits) >= limit:
+                break
+        return hits
+
     @classmethod
     def load_audit_occurrences(
         cls, paths: Dict[str, str], candidate: str, alias: str = ""
     ) -> List[Dict[str, str]]:
-        """Recherche les occurrences réelles d'un candidat dans transcriptions_dir."""
+        """Recherche les occurrences réelles d'un candidat."""
         trans_dir: str = paths.get("transcriptions_dir", "")
         files = cls._iter_transcription_files(trans_dir)
         if not candidate or not files:
             return []
         pattern = cls._build_candidate_search_pattern(candidate)
-        replacement_lbl: str = alias.strip() or f"{candidate.strip()[:1].upper()}."
+        rep_lbl: str = alias.strip() or f"{candidate.strip()[:1].upper()}."
         occurrences: List[Dict[str, str]] = []
         for full_p in files:
-            try:
-                with open(full_p, "r", encoding="utf-8", errors="ignore") as f_t:
-                    lines: List[str] = f_t.read().splitlines()
-            except OSError:
-                continue
-            for idx, line in enumerate(lines):
-                norm_ln: str = SharedCoreUtils.strip_accents(line.lower())
-                m_hit = pattern.search(norm_ln)
-                if not m_hit:
-                    continue
-                matched_raw: str = line[m_hit.start() : m_hit.end()] or candidate
-                start: int = max(0, idx - 2)
-                end: int = min(len(lines), idx + 3)
-                raw_excerpt: str = "\n".join(lines[start:end])
-                anon_excerpt: str = re.sub(
-                    re.escape(matched_raw), replacement_lbl, raw_excerpt, flags=re.IGNORECASE
-                )
-                occurrences.append({
-                    "file_label": os.path.relpath(full_p, trans_dir),
-                    "line_num": str(idx + 1),
-                    "matched_term": matched_raw,
-                    "raw_excerpt": raw_excerpt,
-                    "anon_excerpt": anon_excerpt,
-                })
-                if len(occurrences) >= 25:
-                    return occurrences
+            rem: int = 25 - len(occurrences)
+            if rem <= 0:
+                break
+            occurrences.extend(
+                cls._collect_file_occurrences(full_p, trans_dir, pattern, candidate, rep_lbl, rem)
+            )
         return occurrences
-
     @staticmethod
     def remove_candidate_from_audit_files(paths: Dict[str, str], candidate: str) -> None:
-        """Fonction remove_candidate_from_audit_files."""
+        """Supprime un candidat traité des fichiers d'audit."""
         target_low: str = candidate.strip().lower()
         for key in ("audit_copy_file", "audit_report_file"):
             fpath: str = paths.get(key, "")
@@ -153,25 +180,23 @@ class AuditReviewService:
                     lines: List[str] = f_in.readlines()
                 kept: List[str] = [
                     ln for ln in lines
-                    if not (
-                        "=" in ln
-                        and not ln.lstrip().startswith("#")
-                        and ln.split("=", 1)[0].strip().lower() == target_low
-                    )
+                    if not ("=" in ln and not ln.lstrip().startswith("#") and ln.split("=", 1)[0].strip().lower() == target_low)
                 ]
                 with open(fpath, "w", encoding="utf-8") as f_out:
                     f_out.writelines(kept)
             except OSError:
                 pass
+
     @classmethod
     def approve_audit_mask(cls, paths: Dict[str, str], candidate: str, alias: str) -> None:
-        """Fonction approve_audit_mask."""
+        """Ajoute une règle manuelle de masquage et purge l'audit."""
         clean_cand: str = candidate.strip()
         if not clean_cand:
             return
         tokens: List[str] = [t for t in clean_cand.split() if t]
         first_tok: str = next(iter(tokens), clean_cand)
-        final_alias: str = alias.strip() or (f"{first_tok} {tokens[-1][:1].upper()}." if len(tokens) >= 2 else f"{clean_cand[:1].upper()}.")
+        auto_al: str = f"{first_tok} {tokens[-1][:1].upper()}." if len(tokens) >= 2 else f"{clean_cand[:1].upper()}."
+        final_alias: str = alias.strip() or auto_al
         os.makedirs(os.path.dirname(paths["manual_contacts_file"]), exist_ok=True)
         with open(paths["manual_contacts_file"], "a", encoding="utf-8") as f_man:
             f_man.write(f"{clean_cand} = {final_alias}\n")
@@ -179,7 +204,7 @@ class AuditReviewService:
 
     @classmethod
     def exclude_audit_false_positive(cls, paths: Dict[str, str], candidate: str) -> None:
-        """Fonction exclude_audit_false_positive."""
+        """Ajoute les mots d'un faux positif à excluded_words_file."""
         clean_cand: str = candidate.strip()
         if not clean_cand:
             return
@@ -189,19 +214,11 @@ class AuditReviewService:
                 if len(tok) >= 2:
                     f_ex.write(f"{tok.lower()}\n")
         cls.remove_candidate_from_audit_files(paths, clean_cand)
-
     @staticmethod
-    def resolve_ai_cited_pieces_details(
-        paths: Dict[str, str], raw_ai_text: str
-    ) -> List[Dict[str, Any]]:
-        """Résout chaque référence anonymisée citée par l'IA vers ses fichiers réels."""
-        ws_root: str = paths["workspace_root"]
-        trans_dir: str = paths["transcriptions_dir"]
-        mapping_lookup: Dict[str, Dict[str, str]] = {}
-        for map_path in (
-            paths.get("mapping_file", ""),
-            os.path.join(os.path.dirname(paths["audit_report_file"]), "source_files_mapping.json"),
-        ):
+    def _load_mapping_lookup(paths: Dict[str, str]) -> Dict[str, Dict[str, str]]:
+        """Charge l'index des fichiers extraits et sources originales."""
+        lookup: Dict[str, Dict[str, str]] = {}
+        for map_path in (paths.get("mapping_file", ""), os.path.join(os.path.dirname(paths["audit_report_file"]), "source_files_mapping.json")):
             if not map_path or not os.path.isfile(map_path):
                 continue
             try:
@@ -211,65 +228,39 @@ class AuditReviewService:
                 if isinstance(files_map, dict):
                     for k, meta in files_map.items():
                         if isinstance(meta, dict) and meta.get("extracted_file"):
-                            mapping_lookup[str(k).strip().replace("\\", "/").lower()] = {
-                                "extracted_file": str(meta.get("extracted_file") or ""),
-                                "original_source_file": str(meta.get("original_source_file") or ""),
-                            }
+                            lookup[str(k).strip().replace("\\", "/").lower()] = {"extracted_file": str(meta.get("extracted_file") or ""), "original_source_file": str(meta.get("original_source_file") or "")}
             except (OSError, json.JSONDecodeError):
                 pass
-        items: List[Dict[str, Any]] = []
-        seen_ext: Set[str] = set()
+        return lookup
+
+    @classmethod
+    def resolve_ai_cited_pieces_details(cls, paths: Dict[str, str], raw_ai_text: str) -> List[Dict[str, Any]]:
+        """Résout chaque référence anonymisée citée par l'IA."""
+        ws_root, trans_dir, lookup = paths["workspace_root"], paths["transcriptions_dir"], cls._load_mapping_lookup(paths)
+        items, seen_ext = [], set()
         for raw_ln in (raw_ai_text or "").splitlines():
-            for m in re.finditer(r"([^\s`\"':#<>|;*?]+\.txt)\b", raw_ln.strip(), re.IGNORECASE):
+            for m in re.finditer(r"([^\s`\"':#<>|;*?]+\.txt)\b", raw_ln.strip(), re.I):
                 rel_cand: str = m.group(1).replace("\\", "/").lstrip("./")
-                rel_low: str = rel_cand.lower()
-                meta_hit = mapping_lookup.get(rel_low)
-                if meta_hit is None:
-                    meta_hit = next((v for k_low, v in mapping_lookup.items() if k_low.endswith(rel_low)), None)
-                ext_p: str = ""
-                orig_p: str = ""
-                if meta_hit:
-                    ext_p = meta_hit.get("extracted_file", "")
-                    orig_p = meta_hit.get("original_source_file", "")
+                hit = lookup.get(rel_cand.lower()) or next((v for k_l, v in lookup.items() if k_l.endswith(rel_cand.lower())), None)
+                ext_p, orig_p = (hit.get("extracted_file", ""), hit.get("original_source_file", "")) if hit else ("", "")
                 if not ext_p or not os.path.isfile(ext_p):
-                    trimmed: str = re.sub(r"^extracted_texts/", "", rel_cand, flags=re.IGNORECASE)
-                    for base, r_opt in ((ws_root, rel_cand), (trans_dir, rel_cand), (trans_dir, trimmed)):
-                        cand_p: str = os.path.normpath(os.path.join(base, r_opt))
+                    trimmed = re.sub(r"^extracted_texts/", "", rel_cand, flags=re.I)
+                    for base, r_o in ((ws_root, rel_cand), (trans_dir, rel_cand), (trans_dir, trimmed)):
+                        cand_p = os.path.normpath(os.path.join(base, r_o))
                         if os.path.isfile(cand_p):
                             ext_p = cand_p
                             break
-                if not ext_p or not os.path.isfile(ext_p):
+                if not ext_p or not os.path.isfile(ext_p) or os.path.normpath(ext_p).lower() in seen_ext:
                     continue
-                norm_ext: str = os.path.normpath(ext_p)
-                if norm_ext.lower() in seen_ext:
-                    continue
+                norm_ext = os.path.normpath(ext_p)
                 seen_ext.add(norm_ext.lower())
-                parent_per: str = os.path.basename(os.path.dirname(os.path.dirname(norm_ext)))
-                period: str = (
-                    parent_per
-                    if re.fullmatch(r"20\d{2}-(?:0[1-9]|1[0-2])", parent_per)
-                    else (DocumentTextUtils.detect_period_in_text(os.path.basename(norm_ext)) or "Date non précisée")
-                )
-                real_label: str = (
-                    os.path.basename(orig_p)
-                    if (orig_p and os.path.isfile(orig_p))
-                    else os.path.basename(norm_ext)
-                )
-                items.append({
-                    "anon_ref": rel_cand,
-                    "extracted_file": norm_ext,
-                    "original_source_file": os.path.normpath(orig_p) if orig_p else "",
-                    "real_label": real_label,
-                    "period": period,
-                    "status": "Original disponible" if (orig_p and os.path.isfile(orig_p)) else "Transcription seule",
-                    "selected": True,
-                })
+                parent_per = os.path.basename(os.path.dirname(os.path.dirname(norm_ext)))
+                period = parent_per if re.fullmatch(r"20\d{2}-(?:0[1-9]|1[0-2])", parent_per) else (DocumentTextUtils.detect_period_in_text(os.path.basename(norm_ext)) or "Date non précisée")
+                has_orig = bool(orig_p and os.path.isfile(orig_p))
+                items.append({"anon_ref": rel_cand, "extracted_file": norm_ext, "original_source_file": os.path.normpath(orig_p) if orig_p else "", "real_label": os.path.basename(orig_p) if has_orig else os.path.basename(norm_ext), "period": period, "status": "Original disponible" if has_orig else "Transcription seule", "selected": True})
         return items
 
     @classmethod
     def resolve_ai_selected_extracted_files(cls, paths: Dict[str, str], raw_ai_text: str) -> Set[str]:
-        """Retourne l'ensemble des chemins extraits cités dans le retour IA."""
-        return {
-            it["extracted_file"]
-            for it in cls.resolve_ai_cited_pieces_details(paths, raw_ai_text)
-        }
+        """Retourne les chemins extraits cités dans le retour IA."""
+        return {it["extracted_file"] for it in cls.resolve_ai_cited_pieces_details(paths, raw_ai_text)}

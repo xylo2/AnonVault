@@ -4,6 +4,8 @@
 """Module gui_audit_export_mixin.py."""
 import json
 import os
+import sys
+import threading
 import tkinter as tk
 from tkinter import messagebox
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -48,7 +50,6 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             _, body = templates[idx]
             self.txt_prompt_preview.delete("1.0", "end")  # type: ignore[attr-defined]
             self.txt_prompt_preview.insert("1.0", body)  # type: ignore[attr-defined]
-
     def _copy_selected_prompt(self) -> None:
         """Copie la requête IA affichée dans le presse-papiers."""
         if hasattr(self, "_ensure_page_built"):
@@ -59,6 +60,7 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             self.clipboard_append(txt)  # type: ignore[attr-defined]
             self.status_var.set("Requête IA copiée dans le presse-papiers !")
             messagebox.showinfo("Copié", "La requête IA a été copiée.")
+
     def _redact_workspace_pdfs_ui(self) -> None:
         """Exécute le caviardage visuel irréversible des PDF du dossier actif."""
         ini_path: str = self.current_ini_var.get()
@@ -95,9 +97,8 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
         except (OSError, ValueError, json.JSONDecodeError):
             pass
         return {}
-
     def _refresh_audit_list(self, keep_index: int = 0) -> None:
-        """Actualise le tableau des noms propres résiduels avec occurrences réelles."""
+        """Actualise le tableau des noms propres résiduels avec occurrences."""
         if hasattr(self, "_ensure_page_built"):
             self._ensure_page_built("audit")  # type: ignore[attr-defined]
         tree = self.audit_tree  # type: ignore[attr-defined]
@@ -108,7 +109,9 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
         if not ini_path:
             return
         paths = self.controller.resolve_workspace_paths(ini_path)
-        has_trans: bool = bool(AuditReviewService._iter_transcription_files(paths.get("transcriptions_dir", "")))
+        has_trans: bool = bool(
+            AuditReviewService._iter_transcription_files(paths.get("transcriptions_dir", ""))
+        )
         candidates = self.controller.load_audit_candidates(ini_path)
         counts_map: Dict[str, int] = self._load_audit_counts_map(ini_path)
         for cand, alias in candidates:
@@ -128,6 +131,7 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             tree.selection_set(next_iid)
             tree.focus(next_iid)
             self._on_audit_row_selected()
+
     def _select_all_audit_rows(self, _event: object = None) -> str:
         """Sélectionne toutes les lignes du tableau d'audit (Ctrl+A)."""
         children = self.audit_tree.get_children()  # type: ignore[attr-defined]
@@ -153,7 +157,6 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
                 cand_txt, alias_txt = vals
                 pairs.append((str(cand_txt).strip(), str(alias_txt).strip(), row_idx))
         return pairs
-
     def _get_selected_audit_pair(self) -> Optional[Tuple[str, str, int]]:
         """Retourne la première paire sélectionnée dans le tableau d'audit."""
         pairs = self._get_selected_audit_pairs()
@@ -184,6 +187,7 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             on_approve=self._approve_selected_audit,
             on_exclude=self._exclude_selected_audit,
         )
+
     def _approve_selected_audit(self) -> None:
         """Masque en lot tous les candidats sélectionnés dans le tableau d'audit."""
         pairs = self._get_selected_audit_pairs()
@@ -208,15 +212,35 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             self.controller.exclude_audit_false_positive(ini_path, cand_txt)
         self._refresh_audit_list(keep_index=first_idx)
         self.status_var.set(f"{len(pairs)} faux positif(s) ignoré(s).")
-
     def _apply_audit_and_go_export(self) -> None:
         """Relance l'anonymisation avec les règles validées puis ouvre l'export."""
         self._start_job("anonymize_only", go_export_after=True)  # type: ignore[attr-defined]
 
+    def _finish_lawyer_pack_export(
+        self, count: int, out_folder: str, err_msg: str = ""
+    ) -> None:
+        """Finalise l'export du Pack Avocat sur le thread graphique."""
+        self._lawyer_pack_running = False
+        if hasattr(self, "_set_background_task"):
+            self._set_background_task("lawyer_pack", "")  # type: ignore[attr-defined]
+        if err_msg:
+            self.status_var.set("Échec de la génération du Pack Avocat.")
+            messagebox.showerror("Erreur Pack Avocat", err_msg)
+            return
+        if count == 0:
+            self.status_var.set("Aucune pièce extraite pour le Pack Avocat.")
+            messagebox.showinfo("Aucune pièce extraite", "Lancez d'abord l'étape 5.")
+            return
+        self.status_var.set(f"Pack Avocat prêt : {count} pièce(s) numérotée(s).")
+        messagebox.showinfo(
+            "Pack Avocat Nominatif prêt", f"{count} pièce(s) numérotée(s) !\n{out_folder}"
+        )
+        self._open_path_in_os(out_folder)  # type: ignore[attr-defined]
+
     def _export_lawyer_pack(self) -> None:
-        """Génère le Pack Avocat Nominatif (Word, CSV et médias originaux)."""
+        """Génère le Pack Avocat Nominatif en arrière-plan."""
         ini_path: str = self.current_ini_var.get()
-        if not ini_path:
+        if not ini_path or getattr(self, "_lawyer_pack_running", False):
             return
         paths = self.controller.resolve_workspace_paths(ini_path)
         cfg = PipelineConfig(ini_path)
@@ -227,20 +251,43 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             if not selected_set:
                 messagebox.showwarning("Aucune pièce reconnue", "Aucun chemin valide trouvé.")
                 return
-        from doc_anonymizer.dossier_exporter import LawyerDossierExporter
-        exporter = LawyerDossierExporter(
-            results_dir=paths["results_dir"],
-            export_dir=os.path.join(os.path.dirname(os.path.abspath(ini_path)), "pack_avocat"),
-            transcriptions_dir=paths["transcriptions_dir"],
-            sources_dir=paths["sources_dir"],
-            mapping_file=paths["mapping_file"],
-            selected_extracted_files=selected_set,
-            date_filter=cfg.date_filter,
-            clean_metadata=cfg.clean_metadata_before_export,
-        )
-        count, out_folder = exporter.export_lawyer_pack()
-        if count == 0:
-            messagebox.showinfo("Aucune pièce extraite", "Lancez d'abord l'étape 5.")
+        out_dir: str = os.path.join(os.path.dirname(os.path.abspath(ini_path)), "pack_avocat")
+        is_sync: bool = (
+            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
+        ) and not getattr(self, "_force_async_bg", False)
+
+        def _work() -> Tuple[int, str]:
+            """Construit le recueil Word, le bordereau CSV et copie les médias."""
+            from doc_anonymizer.dossier_exporter import LawyerDossierExporter
+            exporter = LawyerDossierExporter(
+                results_dir=paths["results_dir"], export_dir=out_dir,
+                transcriptions_dir=paths["transcriptions_dir"], sources_dir=paths["sources_dir"],
+                mapping_file=paths["mapping_file"], selected_extracted_files=selected_set,
+                date_filter=cfg.date_filter, clean_metadata=cfg.clean_metadata_before_export,
+            )
+            return exporter.export_lawyer_pack()
+
+        if is_sync:
+            cnt, folder = _work()
+            self._finish_lawyer_pack_export(cnt, folder)
             return
-        messagebox.showinfo("Pack Avocat Nominatif prêt", f"{count} pièce(s) numérotée(s) !\n{out_folder}")
-        self._open_path_in_os(out_folder)  # type: ignore[attr-defined]
+        self._lawyer_pack_running = True
+        self.status_var.set("Génération du Pack Avocat Nominatif en cours...")
+        if hasattr(self, "_set_background_task"):
+            self._set_background_task("lawyer_pack", "Génération du Pack Avocat...")  # type: ignore[attr-defined]
+        threading.Thread(
+            target=lambda: self._run_lawyer_pack_bg(_work), daemon=True
+        ).start()
+
+    def _run_lawyer_pack_bg(self, work_fn: Any) -> None:
+        """Exécute la construction du Pack Avocat hors du thread principal."""
+        try:
+            cnt, folder = work_fn()
+            err = ""
+        except Exception as exc:
+            cnt, folder, err = 0, "", str(exc)
+        if not getattr(self, "_closing", False) and hasattr(self, "after"):
+            try:
+                self.after(0, lambda: self._finish_lawyer_pack_export(cnt, folder, err))  # type: ignore[attr-defined]
+            except (RuntimeError, tk.TclError):
+                pass
