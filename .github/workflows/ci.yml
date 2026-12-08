@@ -10,30 +10,16 @@ permissions:
   contents: read
 
 jobs:
-  tests:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        python-version: ["3.12", "3.13"]
-    runs-on: ${{ matrix.os }}
-
+  quality:
+    runs-on: ubuntu-latest
     steps:
       - name: RÃ©cupÃ©rer le code
         uses: actions/checkout@v7
 
-      - name: Configurer Python ${{ matrix.python-version }}
+      - name: Configurer Python 3.13
         uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Installer Tkinter et Xvfb (Linux si utilisÃ©)
-        if: runner.os == 'Linux'
-        run: |
-          if grep -rnq "tkinter" . --include="*.py"; then
-            sudo apt-get update
-            sudo apt-get install -y python3-tk xvfb
-          fi
+          python-version: "3.13"
 
       - name: Installer les dÃ©pendances Python
         shell: python
@@ -54,20 +40,57 @@ jobs:
               subprocess.check_call(
                   [py, "-m", "pip", "install", "-r", "req_ci.txt"]
               )
-      - name: Lancer les tests et vÃ©rifier la couverture (>= 85 %) (Linux)
+
+      - name: VÃ©rifier la qualitÃ© du code et les URLs
+        run: python tools/run_tests_clip.py --no-clipboard --audit-only
+
+  tests:
+    needs: quality
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: RÃ©cupÃ©rer le code
+        uses: actions/checkout@v7
+
+      - name: Configurer Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Installer Tkinter et Xvfb (Linux)
         if: runner.os == 'Linux'
         run: |
-          args="--no-clipboard --report-file ci_report.txt --coverage-file ci_coverage.txt --min-coverage 85"
-          if command -v xvfb-run >/dev/null 2>&1; then
-            xvfb-run -a python tools/run_tests_clip.py $args
-          else
-            python tools/run_tests_clip.py $args
-          fi
+          sudo apt-get update
+          sudo apt-get install -y python3-tk xvfb
 
-      - name: Exporter le taux de couverture
-        if: runner.os == 'Linux' && matrix.python-version == '3.13' && github.ref == 'refs/heads/main'
+      - name: Installer les dÃ©pendances Python
+        shell: python
         run: |
-          python -c "import re; txt=open('ci_coverage.txt', encoding='utf-8').read(); m=re.findall(r'TOTAL\s+.*?(\d+(?:\.\d+)?%)', txt); open('coverage.txt', 'w', encoding='utf-8').write(m[-1] if m else '0.0%')"
+          import pathlib, subprocess, sys
+          py = sys.executable
+          subprocess.check_call([py, "-m", "pip", "install", "-U", "pip"])
+          req = pathlib.Path("requirements.txt")
+          if req.exists():
+              skip = ("faster-whisper", "rapidocr")
+              lines = [
+                  l for l in req.read_text("utf-8").splitlines()
+                  if not l.lstrip().startswith(skip)
+              ]
+              pathlib.Path("req_ci.txt").write_text(
+                  "\n".join(lines) + "\n", encoding="utf-8"
+              )
+              subprocess.check_call(
+                  [py, "-m", "pip", "install", "-r", "req_ci.txt"]
+              )
+
+      - name: Lancer les tests (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --coverage-pct-file coverage.txt --min-coverage 85
 
       - name: Publier l'artefact de couverture
         if: runner.os == 'Linux' && matrix.python-version == '3.13' && github.ref == 'refs/heads/main'
@@ -77,6 +100,6 @@ jobs:
           path: coverage.txt
           retention-days: 30
 
-      - name: Lancer les tests et vÃ©rifier la couverture (>= 85 %) (Windows)
+      - name: Lancer les tests (Windows)
         if: runner.os == 'Windows'
-        run: python tools/run_tests_clip.py --no-clipboard --report-file ci_report.txt --coverage-file ci_coverage.txt --min-coverage 85
+        run: python tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --min-coverage 85
