@@ -56,7 +56,7 @@ jobs:
       - name: Exporter le taux de couverture
         if: runner.os == 'Linux' && github.ref == 'refs/heads/main'
         run: |
-          python -c "import coverage; c=coverage.Coverage(); c.load(); open('coverage.txt', 'w', encoding='utf-8').write(f'{c.report(show_missing=False):.1f}%')"
+          python -c "import re; txt=open('ci_coverage.txt', encoding='utf-8').read(); m=re.findall(r'TOTAL\s+.*?(\d+(?:\.\d+)?%)', txt); open('coverage.txt', 'w', encoding='utf-8').write(m[-1] if m else '0.0%')"
 
       - name: Publier l'artefact de couverture
         if: runner.os == 'Linux' && github.ref == 'refs/heads/main'
