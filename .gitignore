@@ -63,3 +63,5 @@ assets/anonvault_icon_*.ico
 todo.txt
 coverage.txt
 coverage.Txt
+ci_report.txt
+ci_coverage.txt

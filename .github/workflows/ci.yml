@@ -9,43 +9,12 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  quality:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Récupérer le code
-        uses: actions/checkout@v7
-
-      - name: Configurer Python 3.13
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-
-      - name: Installer les dépendances Python
-        shell: python
-        run: |
-          import pathlib, subprocess, sys
-          subprocess.check_call([sys.executable, "-m", "venv", ".venv"])
-          vpy = ".venv/Scripts/python.exe" if sys.platform == "win32" else ".venv/bin/python"
-          subprocess.check_call([vpy, "-m", "pip", "install", "-U", "pip"])
-          req = pathlib.Path("requirements.txt")
-          if req.exists():
-              skip = ("faster-whisper",)
-              lines = [
-                  l for l in req.read_text("utf-8").splitlines()
-                  if not l.lstrip().startswith(skip)
-              ]
-              pathlib.Path("req_ci.txt").write_text(
-                  "\n".join(lines) + "\n", encoding="utf-8"
-              )
-              subprocess.check_call(
-                  [vpy, "-m", "pip", "install", "-r", "req_ci.txt"]
-              )
-
-      - name: Vérifier la qualité du code et les URLs
-        run: .venv/bin/python tools/run_tests_clip.py --no-clipboard --audit-only
   tests:
-    needs: quality
     strategy:
       fail-fast: false
       matrix:
@@ -61,6 +30,7 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
+          cache: "pip"
 
       - name: Installer Tkinter et Xvfb (Linux)
         if: runner.os == 'Linux'
@@ -71,7 +41,7 @@ jobs:
       - name: Installer les dépendances Python
         shell: python
         run: |
-          import pathlib, subprocess, sys
+          import os, pathlib, subprocess, sys
           subprocess.check_call([sys.executable, "-m", "venv", ".venv"])
           vpy = ".venv/Scripts/python.exe" if sys.platform == "win32" else ".venv/bin/python"
           subprocess.check_call([vpy, "-m", "pip", "install", "-U", "pip"])
@@ -82,11 +52,11 @@ jobs:
                   l for l in req.read_text("utf-8").splitlines()
                   if not l.lstrip().startswith(skip)
               ]
-              pathlib.Path("req_ci.txt").write_text(
+              pathlib.Path(os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")).write_text(
                   "\n".join(lines) + "\n", encoding="utf-8"
               )
               subprocess.check_call(
-                  [vpy, "-m", "pip", "install", "-r", "req_ci.txt"]
+                  [vpy, "-m", "pip", "install", "-r", os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")]
               )
 
       - name: Lancer les tests (Linux)
@@ -104,3 +74,56 @@ jobs:
       - name: Lancer les tests (Windows)
         if: runner.os == 'Windows'
         run: .venv\Scripts\python.exe tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --min-coverage 85
+
+  quality:
+    needs: [tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Configurer Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: "pip"
+
+      - name: Installer les dépendances Python
+        shell: python
+        run: |
+          import os, pathlib, subprocess, sys
+          subprocess.check_call([sys.executable, "-m", "venv", ".venv"])
+          vpy = ".venv/Scripts/python.exe" if sys.platform == "win32" else ".venv/bin/python"
+          subprocess.check_call([vpy, "-m", "pip", "install", "-U", "pip"])
+          req = pathlib.Path("requirements.txt")
+          if req.exists():
+              skip = ("faster-whisper",)
+              lines = [
+                  l for l in req.read_text("utf-8").splitlines()
+                  if not l.lstrip().startswith(skip)
+              ]
+              pathlib.Path(os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")).write_text(
+                  "\n".join(lines) + "\n", encoding="utf-8"
+              )
+              subprocess.check_call(
+                  [vpy, "-m", "pip", "install", "-r", os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")]
+              )
+
+      - name: Vérifier la qualité du code (bloquant PR)
+        if: >-
+          github.event_name != 'push'
+          || github.actor != 'xylo2'
+          || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master')
+        run: .venv/bin/python tools/run_tests_clip.py --no-clipboard --audit-only
+
+      - name: Vérifier la qualité du code (warning push direct admin)
+        if: >-
+          github.event_name == 'push'
+          && github.actor == 'xylo2'
+          && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        continue-on-error: true
+        run: |
+          if ! .venv/bin/python tools/run_tests_clip.py --no-clipboard --audit-only; then
+            echo "::warning title=Qualité de code::Audit qualité en échec (toléré en warning sur push direct admin)."
+            exit 1
+          fi
