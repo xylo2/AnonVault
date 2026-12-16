@@ -1,6 +1,6 @@
 # AnonVault — Pièces protégées
 
-[![Tests Ubuntu & Windows](https://github.com/xylo2/AnonVault/actions/workflows/ci.yml/badge.svg)](https://github.com/xylo2/AnonVault/actions/workflows/ci.yml)
+[![Tests Ubuntu & Windows](https://github.com/xylo2/Anonymizer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xylo2/Anonymizer/actions/workflows/ci.yml)
 
 Application **100 % locale et hors-ligne** (Windows & Linux) permettant de rassembler,
 filtrer, anonymiser ou classer chronologiquement des pièces confidentielles (documents,
