@@ -8,6 +8,10 @@ import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from typing import Any, List
+from doc_anonymizer.gui_source_preview_dialog import (
+    SourceFilePreviewDialog,
+    extract_source_preview_lines,
+)
 from doc_anonymizer.gui_step1_prewarm_mixin import GuiStep1PrewarmMixin
 from doc_anonymizer.gui_workspace_counters_mixin import GuiWorkspaceCountersMixin
 
@@ -44,6 +48,7 @@ class GuiIngestMixin(GuiStep1PrewarmMixin, GuiWorkspaceCountersMixin):
         if folder:
             os.makedirs(folder, exist_ok=True)
             self._open_path_in_os(folder)
+
     def _enable_windows_drag_and_drop(self) -> None:
         """Active la réception de fichiers glissés-déposés sous Windows."""
         if os.name != "nt" or getattr(self, "_closing", False):
@@ -54,7 +59,6 @@ class GuiIngestMixin(GuiStep1PrewarmMixin, GuiWorkspaceCountersMixin):
             ctypes.windll.shell32.DragAcceptFiles(hwnd, True)
         except Exception:
             pass
-
     def _link_external_files(self) -> None:
         """Ouvre un sélecteur de fichiers et les référence ou copie."""
         ini_path: str = self.current_ini_var.get()
@@ -92,6 +96,22 @@ class GuiIngestMixin(GuiStep1PrewarmMixin, GuiWorkspaceCountersMixin):
             if children:
                 self.links_tree.selection_set(children)  # type: ignore[attr-defined]
         return "break"
+
+    def _preview_selected_linked_source(self, _event: object = None) -> None:
+        """Ouvre l'aperçu des 20 premières lignes du fichier sélectionné."""
+        if not hasattr(self, "links_tree"):
+            return
+        sel = self.links_tree.selection()  # type: ignore[attr-defined]
+        if not sel:
+            return
+        vals = self.links_tree.item(next(iter(sel)), "values")  # type: ignore[attr-defined]
+        if len(vals) < 4:
+            return
+        target_p: str = str(vals[3])
+        if not target_p or os.path.isdir(target_p):
+            return
+        lines: List[str] = extract_source_preview_lines(target_p, max_lines=20)
+        SourceFilePreviewDialog(self, target_p, lines)  # type: ignore[arg-type]
     def _open_selected_linked_source(self) -> None:
         """Ouvre dans l'explorateur chaque source externe sélectionnée."""
         if not hasattr(self, "links_tree"):
