@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module gui_dialogs.py."""
+
 import re
 import tkinter as tk
 from typing import Callable, Dict, List, Optional, Tuple
@@ -93,6 +94,7 @@ class ExportGuideDialog(tk.Toplevel):
             f"• Signal ({_u('signal', 'org')}) : Export JSON via « signal-back » ({_u('github', 'com', '/xeals/signal-back')}, Android) ou « sigtop » ({_u('github', 'com', '/tbvdm/sigtop')}, Desktop).",
         ),
     ]
+
     def __init__(self, parent: tk.Misc, initial_tab: int = 0) -> None:
         """Fonction __init__."""
         super().__init__(parent)
@@ -167,9 +169,15 @@ class ExportGuideDialog(tk.Toplevel):
             url: str = match.group(0).rstrip(".,;:")
             tag_name: str = f"link_{idx}"
             self.txt_guide.tag_configure(tag_name, foreground="#2563eb", underline=True)
-            self.txt_guide.tag_bind(tag_name, "<Enter>", lambda _e: self.txt_guide.configure(cursor="hand2"))
-            self.txt_guide.tag_bind(tag_name, "<Leave>", lambda _e: self.txt_guide.configure(cursor="xterm"))
-            self.txt_guide.tag_bind(tag_name, "<Button-1>", lambda _e, u=url: webbrowser.open(u))
+            self.txt_guide.tag_bind(
+                tag_name, "<Enter>", lambda _e: self.txt_guide.configure(cursor="hand2")
+            )
+            self.txt_guide.tag_bind(
+                tag_name, "<Leave>", lambda _e: self.txt_guide.configure(cursor="xterm")
+            )
+            self.txt_guide.tag_bind(
+                tag_name, "<Button-1>", lambda _e, u=url: webbrowser.open(u)
+            )
             self.txt_guide.insert("end", url, (tag_name,))
             pos = match.start() + len(url)
         if pos < len(content):
@@ -188,6 +196,8 @@ class ExportGuideDialog(tk.Toplevel):
         self.txt_guide.delete("1.0", "end")
         self._insert_with_clickable_links(content)
         self.txt_guide.configure(state="disabled")
+
+
 class BeforeAfterPreviewDialog(tk.Toplevel):
     """Fenêtre dédiée côte à côte (Avant / Après) pour vérifier un nom détecté dans son contexte."""
 
@@ -238,25 +248,72 @@ class BeforeAfterPreviewDialog(tk.Toplevel):
         panes.columnconfigure(1, weight=1)
         panes.rowconfigure(1, weight=1)
 
-        lbl_av = tk.Label(panes, text="AVANT (Texte extrait original)", bg="#fee2e2", fg="#991b1b", font=("Segoe UI", scaled_size(9), "bold"), pady=6)
+        lbl_av = tk.Label(
+            panes,
+            text="AVANT (Texte extrait original)",
+            bg="#fee2e2",
+            fg="#991b1b",
+            font=("Segoe UI", scaled_size(9), "bold"),
+            pady=6,
+        )
         lbl_av.grid(row=0, column=0, sticky="ew", padx=(0, 6))
         register_scalable_font(lbl_av, "Segoe UI", 9, "bold")
-        lbl_ap = tk.Label(panes, text="APRÈS (Résultat si vous masquez ce nom)", bg="#dcfce7", fg="#166534", font=("Segoe UI", scaled_size(9), "bold"), pady=6)
+        lbl_ap = tk.Label(
+            panes,
+            text="APRÈS (Résultat si vous masquez ce nom)",
+            bg="#dcfce7",
+            fg="#166534",
+            font=("Segoe UI", scaled_size(9), "bold"),
+            pady=6,
+        )
         lbl_ap.grid(row=0, column=1, sticky="ew", padx=(6, 0))
         register_scalable_font(lbl_ap, "Segoe UI", 9, "bold")
 
-        self.txt_before = tk.Text(panes, wrap="word", font=("Consolas", scaled_size(9)), bg="#ffffff", fg="#0f172a", relief="solid", bd=1, padx=10, pady=8)
+        self.txt_before = tk.Text(
+            panes,
+            wrap="word",
+            font=("Consolas", scaled_size(9)),
+            bg="#ffffff",
+            fg="#0f172a",
+            relief="solid",
+            bd=1,
+            padx=10,
+            pady=8,
+        )
         self.txt_before.grid(row=1, column=0, sticky="nsew", padx=(0, 6))
         register_scalable_font(self.txt_before, "Consolas", 9, "normal")
-        self.txt_after = tk.Text(panes, wrap="word", font=("Consolas", scaled_size(9)), bg="#ffffff", fg="#0f172a", relief="solid", bd=1, padx=10, pady=8)
+        self.txt_after = tk.Text(
+            panes,
+            wrap="word",
+            font=("Consolas", scaled_size(9)),
+            bg="#ffffff",
+            fg="#0f172a",
+            relief="solid",
+            bd=1,
+            padx=10,
+            pady=8,
+        )
         self.txt_after.grid(row=1, column=1, sticky="nsew", padx=(6, 0))
         register_scalable_font(self.txt_after, "Consolas", 9, "normal")
 
-        self.txt_before.tag_configure("hit", background="#fde047", foreground="#0f172a", font=("Consolas", scaled_size(9), "bold"))
-        self.txt_after.tag_configure("rep", background="#bbf7d0", foreground="#14532d", font=("Consolas", scaled_size(9), "bold"))
+        self.txt_before.tag_configure(
+            "hit",
+            background="#fde047",
+            foreground="#0f172a",
+            font=("Consolas", scaled_size(9), "bold"),
+        )
+        self.txt_after.tag_configure(
+            "rep",
+            background="#bbf7d0",
+            foreground="#14532d",
+            font=("Consolas", scaled_size(9), "bold"),
+        )
 
         if not occurrences:
-            self.txt_before.insert("1.0", "Aucune occurrence exacte trouvée dans les transcriptions actuelles.")
+            self.txt_before.insert(
+                "1.0",
+                "Aucune occurrence exacte trouvée dans les transcriptions actuelles.",
+            )
             self.txt_after.insert("1.0", "Aucun aperçu disponible.")
         else:
             terms_to_highlight: List[str] = [candidate]
@@ -266,7 +323,9 @@ class BeforeAfterPreviewDialog(tk.Toplevel):
                 matched_t: str = occ.get("matched_term") or candidate
                 if matched_t and matched_t not in terms_to_highlight:
                     terms_to_highlight.append(matched_t)
-                replaced_txt: str = occ.get("anon_excerpt") or raw_txt.replace(matched_t, proposed_alias)
+                replaced_txt: str = occ.get("anon_excerpt") or raw_txt.replace(
+                    matched_t, proposed_alias
+                )
                 self.txt_before.insert("end", header + raw_txt + "\n\n")
                 self.txt_after.insert("end", header + replaced_txt + "\n\n")
             for term in terms_to_highlight:
@@ -278,11 +337,23 @@ class BeforeAfterPreviewDialog(tk.Toplevel):
 
         footer = tk.Frame(self, bg=UI_COLORS["bg"], padx=14, pady=10)
         footer.pack(fill="x")
-        make_styled_button(footer, text="Fermer", command=self.destroy, variant="secondary").pack(side="right")
+        make_styled_button(
+            footer, text="Fermer", command=self.destroy, variant="secondary"
+        ).pack(side="right")
         if on_exclude is not None:
-            make_styled_button(footer, text="Ignorer (c'est un faux positif)", command=self._handle_exclude, variant="secondary").pack(side="left", padx=(0, 8))
+            make_styled_button(
+                footer,
+                text="Ignorer (c'est un faux positif)",
+                command=self._handle_exclude,
+                variant="secondary",
+            ).pack(side="left", padx=(0, 8))
         if on_approve is not None:
-            make_styled_button(footer, text="Masquer ce nom", command=self._handle_approve, variant="primary").pack(side="left")
+            make_styled_button(
+                footer,
+                text="Masquer ce nom",
+                command=self._handle_approve,
+                variant="primary",
+            ).pack(side="left")
 
     @staticmethod
     def _highlight_term(widget: tk.Text, term: str, tag: str) -> None:

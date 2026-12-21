@@ -3,6 +3,7 @@
 # Commandes pip à exécuter : pip install python-docx striprtf odfpy
 
 """Module deanon_file_io.py."""
+
 import os
 import shutil
 from typing import Any, Callable, List
@@ -48,6 +49,7 @@ class DeanonFileIO:
         if ext == ".docx":
             try:
                 import docx
+
                 doc = docx.Document(file_path)
                 parts: List[str] = [p.text for p in doc.paragraphs if p.text.strip()]
                 for tbl in doc.tables:
@@ -59,6 +61,7 @@ class DeanonFileIO:
         if ext == ".rtf":
             try:
                 from striprtf.striprtf import rtf_to_text
+
                 with open(file_path, "r", encoding="utf-8", errors="ignore") as f_r:
                     return rtf_to_text(f_r.read())
             except Exception:
@@ -68,8 +71,11 @@ class DeanonFileIO:
                 from odf.opendocument import load as load_odt
                 from odf import teletype
                 from odf.text import P as OdfP
+
                 doc_odt = load_odt(file_path)
-                return "\n".join(teletype.extractText(p) for p in doc_odt.getElementsByType(OdfP))
+                return "\n".join(
+                    teletype.extractText(p) for p in doc_odt.getElementsByType(OdfP)
+                )
             except Exception:
                 pass
         with open(file_path, "r", encoding="utf-8", errors="ignore") as f_in:
@@ -102,6 +108,7 @@ class DeanonFileIO:
         if ext == ".docx":
             try:
                 import docx
+
                 doc = docx.Document(source_path)
                 for p in doc.paragraphs:
                     if p.text:
@@ -122,7 +129,9 @@ class DeanonFileIO:
 
         raw_txt: str = cls.read_document_text(source_path)
         updated_txt: str = replacer_fn(raw_txt, proposals)
-        out_txt_path: str = dest_path if ext in {".txt", ".md", ".csv", ".html"} else f"{dest_path}.txt"
+        out_txt_path: str = (
+            dest_path if ext in {".txt", ".md", ".csv", ".html"} else f"{dest_path}.txt"
+        )
         if out_txt_path != dest_path and os.path.exists(out_txt_path):
             out_txt_path = cls.unique_dest_path(out_dir, os.path.basename(out_txt_path))
         with open(out_txt_path, "w", encoding="utf-8") as f_out:

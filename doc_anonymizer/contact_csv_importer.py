@@ -55,6 +55,7 @@ class ContactCatalogImporter:
             return bool(headers & cls.CONTACT_HEADER_HINTS)
         except OSError:
             return False
+
     @staticmethod
     def _unique_dest_path(dest_dir: str, filename: str) -> str:
         """Retourne un chemin de destination sans collision."""
@@ -105,6 +106,7 @@ class ContactCatalogImporter:
             except (OSError, json.JSONDecodeError):
                 pass
         return counts
+
     def list_contact_files(self) -> List[str]:
         """Retourne les fichiers carnets (.csv / .vcf) actifs (internes et liés)."""
         found: List[str] = []
@@ -157,6 +159,7 @@ class ContactCatalogImporter:
         except (OSError, json.JSONDecodeError):
             pass
         return {}
+
     def sync_active_catalog_sources(self) -> bool:
         """Reconstruit mapping.json et purge les contacts issus de carnets retirés."""
         mapping_path = self.paths["mapping_file"]
@@ -202,7 +205,9 @@ class ContactCatalogImporter:
         kept_contacts: Dict[str, str] = {}
         if os.path.isfile(contacts_txt):
             try:
-                with open(contacts_txt, "r", encoding="utf-8", errors="ignore") as f_old:
+                with open(
+                    contacts_txt, "r", encoding="utf-8", errors="ignore"
+                ) as f_old:
                     for raw_ln in f_old:
                         ln: str = raw_ln.strip()
                         if ln and not ln.startswith("#") and "=" in ln:
@@ -225,6 +230,7 @@ class ContactCatalogImporter:
             it["decision"], it["selected"] = dec, (dec != "ignore")
         self.save_filter_selection(items)
         return True
+
     def import_contact_file(self, source_file: str, move_source: bool = False) -> str:
         """Importe un carnet CSV/vCard dans input_contacts et resynchronise."""
         os.makedirs(self.paths["input_contacts_dir"], exist_ok=True)
@@ -232,7 +238,8 @@ class ContactCatalogImporter:
         dest_dir: str = self.paths["input_contacts_dir"]
         dest_path: str = (
             source_file
-            if os.path.abspath(os.path.dirname(source_file)) == os.path.abspath(dest_dir)
+            if os.path.abspath(os.path.dirname(source_file))
+            == os.path.abspath(dest_dir)
             else self._unique_dest_path(dest_dir, os.path.basename(source_file))
         )
         if dest_path != source_file:
@@ -262,7 +269,9 @@ class ContactCatalogImporter:
                 "Audit",
             ),
         ]
-        ContactLiveDiscoveryLoader.inject_rule_files(sources_spec, grouped, known_idents)
+        ContactLiveDiscoveryLoader.inject_rule_files(
+            sources_spec, grouped, known_idents
+        )
         ContactLiveDiscoveryLoader.inject_from_sms_and_chats(
             self.paths, grouped, known_idents
         )

@@ -29,7 +29,10 @@ class SmsContactLinker:
         return any_p if any_p else norm
 
     def assign_phone_to_existing_contact(
-        self, raw_phone: str, target_contact: Dict[str, Any], all_items: List[Dict[str, Any]]
+        self,
+        raw_phone: str,
+        target_contact: Dict[str, Any],
+        all_items: List[Dict[str, Any]],
     ) -> str:
         """Rattache le numéro SMS à un contact existant et met à jour les règles."""
         phone: str = self._canonical_phone(raw_phone)
@@ -40,7 +43,9 @@ class SmsContactLinker:
             build_person_initial_alias("", "", fallback=disp_name)
         )
         existing_ids: List[str] = [
-            str(x).strip() for x in target_contact.get("identifiers", []) if str(x).strip()
+            str(x).strip()
+            for x in target_contact.get("identifiers", [])
+            if str(x).strip()
         ]
         if phone not in existing_ids:
             existing_ids.append(phone)
@@ -58,9 +63,8 @@ class SmsContactLinker:
         self._persist_phone_rule(phone, alias_val)
         self._mark_contact_kept(disp_name)
         return disp_name
-    def create_contact_for_phone(
-        self, raw_phone: str, new_contact_name: str
-    ) -> str:
+
+    def create_contact_for_phone(self, raw_phone: str, new_contact_name: str) -> str:
         """Crée un nouveau contact manuel pour le numéro SMS et l'enregistre."""
         phone: str = self._canonical_phone(raw_phone)
         clean_name: str = new_contact_name.strip()
@@ -93,7 +97,10 @@ class SmsContactLinker:
             rules[person_name] = alias_val
         DocumentTextUtils.atomic_write_text(
             manual_file,
-            "".join(f"{k} = {v}\n" for k, v in sorted(rules.items(), key=lambda x: x[0].lower())),
+            "".join(
+                f"{k} = {v}\n"
+                for k, v in sorted(rules.items(), key=lambda x: x[0].lower())
+            ),
         )
 
     def _mark_contact_kept(self, display_name: str) -> None:

@@ -28,9 +28,7 @@ class DateRangeFilter:
         return self.start_date is not None or self.end_date is not None
 
     @staticmethod
-    def parse_bound_date(
-        raw_val: str, is_end: bool = False
-    ) -> Optional[datetime.date]:
+    def parse_bound_date(raw_val: str, is_end: bool = False) -> Optional[datetime.date]:
         """Convertit une saisie utilisateur en datetime.date (début ou fin de mois)."""
         clean: str = (raw_val or "").strip()
         if not clean:

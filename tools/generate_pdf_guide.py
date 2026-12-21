@@ -72,6 +72,7 @@ class MarkdownPdfConverter:
                 html_parts.append(f"<pre>{code_body}</pre>")
                 code_lines = []
                 in_code_block = False
+
         for raw_line in md_text.splitlines():
             stripped: str = raw_line.strip()
             if stripped.startswith(fence):
@@ -93,19 +94,29 @@ class MarkdownPdfConverter:
                 continue
             if stripped.startswith("# "):
                 _close_list()
-                html_parts.append(f"<h1>{cls.format_inline_markdown(stripped[2:])}</h1>")
+                html_parts.append(
+                    f"<h1>{cls.format_inline_markdown(stripped[2:])}</h1>"
+                )
             elif stripped.startswith("## "):
                 _close_list()
-                html_parts.append(f"<h2>{cls.format_inline_markdown(stripped[3:])}</h2>")
+                html_parts.append(
+                    f"<h2>{cls.format_inline_markdown(stripped[3:])}</h2>"
+                )
             elif stripped.startswith("### "):
                 _close_list()
-                html_parts.append(f"<h3>{cls.format_inline_markdown(stripped[4:])}</h3>")
+                html_parts.append(
+                    f"<h3>{cls.format_inline_markdown(stripped[4:])}</h3>"
+                )
             elif stripped.startswith("#### "):
                 _close_list()
-                html_parts.append(f"<h4>{cls.format_inline_markdown(stripped[5:])}</h4>")
+                html_parts.append(
+                    f"<h4>{cls.format_inline_markdown(stripped[5:])}</h4>"
+                )
             elif stripped.startswith("> "):
                 _close_list()
-                html_parts.append(f"<blockquote>{cls.format_inline_markdown(stripped[2:])}</blockquote>")
+                html_parts.append(
+                    f"<blockquote>{cls.format_inline_markdown(stripped[2:])}</blockquote>"
+                )
             elif re.match(r"^[\*\-]\s+", stripped):
                 if list_mode != "ul":
                     _close_list()
@@ -148,7 +159,10 @@ class MarkdownPdfConverter:
         margin: float = 42.0
         footer_height: float = 24.0
         content_rect = pymupdf.Rect(
-            margin, margin, page_rect.width - margin, page_rect.height - margin - footer_height
+            margin,
+            margin,
+            page_rect.width - margin,
+            page_rect.height - margin - footer_height,
         )
         pdf_buffer = io.BytesIO()
         story = pymupdf.Story(html=styled_html)
@@ -165,7 +179,10 @@ class MarkdownPdfConverter:
         for page_idx in range(total_pages):
             page = doc[page_idx]
             footer_rect = pymupdf.Rect(
-                margin, page_rect.height - margin - 14.0, page_rect.width - margin, page_rect.height - margin + 6.0
+                margin,
+                page_rect.height - margin - 14.0,
+                page_rect.width - margin,
+                page_rect.height - margin + 6.0,
             )
             page.insert_textbox(
                 footer_rect,
@@ -193,7 +210,9 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     """Point d'entrée CLI pour la génération du guide PDF."""
     args: argparse.Namespace = parse_args()
-    MarkdownPdfConverter.convert(md_path=args.input_md, pdf_path=args.output, footer_label=args.title)
+    MarkdownPdfConverter.convert(
+        md_path=args.input_md, pdf_path=args.output, footer_label=args.title
+    )
 
 
 if __name__ == "__main__":

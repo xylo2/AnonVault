@@ -18,6 +18,7 @@ def _import_audio_transcriber_classes() -> Tuple[Any, Any]:
     """Importe AudioTranscriber depuis le venv ou le dépôt voisin AudioTranscriber."""
     ensure_sibling_path("AudioTranscriber")
     from audio_transcriber import AudioTranscriber, TranscriberConfig
+
     return AudioTranscriber, TranscriberConfig
 
 
@@ -41,13 +42,16 @@ class CommunicationExtractor:
         self._whisper_cache_dir: str = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "..", ".whisper_cache"
         )
+
     @property
     def audio_engine(self) -> Optional[AudioTranscriber]:
         """Charge paresseusement le moteur audio_transcriber avec cache local."""
         if not self.config.enable_audio:
             return None
         if self._audio_engine is None:
-            AudioTranscriberCls, TranscriberConfigCls = _import_audio_transcriber_classes()
+            AudioTranscriberCls, TranscriberConfigCls = (
+                _import_audio_transcriber_classes()
+            )
             cache_dir: str = os.path.normpath(self._whisper_cache_dir)
             os.makedirs(cache_dir, exist_ok=True)
             cfg = TranscriberConfigCls(
@@ -94,7 +98,9 @@ class CommunicationExtractor:
                 return None, "Interrompu par l'utilisateur"
             diarized_on: bool = bool(getattr(self.config, "enable_diarization", True))
             include_spk: bool = diarized_on and len(result.speakers) >= 2
-            body_txt: str = result.to_timestamped_text(include_speaker=include_spk).strip()
+            body_txt: str = result.to_timestamped_text(
+                include_speaker=include_spk
+            ).strip()
             if not body_txt:
                 return None, "Aucune parole détectée dans le média"
             return (
@@ -103,7 +109,11 @@ class CommunicationExtractor:
             )
         except Exception as exc:
             err_low: str = str(exc).lower()
-            if "no audio" in err_low or "audio stream" in err_low or "invalid data" in err_low:
+            if (
+                "no audio" in err_low
+                or "audio stream" in err_low
+                or "invalid data" in err_low
+            ):
                 return None, "Vidéo sans piste audio exploitable"
             return None, f"Erreur transcription média ({exc})"
 
@@ -111,6 +121,8 @@ class CommunicationExtractor:
         """Transcrit la piste vocale d'une vidéo."""
         return self.extract_audio(file_path, media_label="VIDÉO")
 
-    def extract_audacity_aup3(self, file_path: str) -> Tuple[Optional[str], Optional[str]]:
+    def extract_audacity_aup3(
+        self, file_path: str
+    ) -> Tuple[Optional[str], Optional[str]]:
         """Transcrit un projet Audacity .aup3."""
         return self.extract_audio(file_path, media_label="AUDIO")

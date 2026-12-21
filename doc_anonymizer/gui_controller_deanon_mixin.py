@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Méthodes de désanonymisation, audit et dossier IA pour le contrôleur."""
+
 import os
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -22,13 +23,10 @@ class GuiControllerDeanonMixin:
         return [
             os.path.abspath(os.path.join(archive_dir, fn))
             for fn in sorted(os.listdir(archive_dir))
-            if not fn.startswith(".")
-            and os.path.isfile(os.path.join(archive_dir, fn))
+            if not fn.startswith(".") and os.path.isfile(os.path.join(archive_dir, fn))
         ]
 
-    def archive_ai_input_files(
-        self, ini_path: str, file_paths: List[str]
-    ) -> List[str]:
+    def archive_ai_input_files(self, ini_path: str, file_paths: List[str]) -> List[str]:
         """Archive les fichiers IA dans retour_ia_brut."""
         from doc_anonymizer.deanonymizer import DocumentDeanonymizer
 
@@ -39,6 +37,7 @@ class GuiControllerDeanonMixin:
             for fp in file_paths
             if os.path.isfile(fp)
         ]
+
     def analyze_ai_files_for_deanonymization(
         self, ini_path: str, file_paths: List[str]
     ) -> Tuple[List[Dict[str, Any]], str, List[str]]:
@@ -84,10 +83,9 @@ class GuiControllerDeanonMixin:
         deanon = DocumentDeanonymizer(paths)
         proposals = deanon.analyze_text(raw_ai_text)
         nom_txt: str = deanon.apply_replacements_to_text(raw_ai_text, proposals)
-        cited = AuditReviewService.resolve_ai_cited_pieces_details(
-            paths, raw_ai_text
-        )
+        cited = AuditReviewService.resolve_ai_cited_pieces_details(paths, raw_ai_text)
         return nom_txt, cited
+
     def build_complete_dossier_from_ai(
         self,
         ini_path: str,
@@ -150,18 +148,14 @@ class GuiControllerDeanonMixin:
         paths = self.resolve_workspace_paths(ini_path)
         return AuditReviewService.load_audit_occurrences(paths, candidate)
 
-    def approve_audit_mask(
-        self, ini_path: str, candidate: str, alias: str
-    ) -> None:
+    def approve_audit_mask(self, ini_path: str, candidate: str, alias: str) -> None:
         """Valide le masquage d'un candidat d'audit."""
         from doc_anonymizer.audit_review_service import AuditReviewService
 
         paths = self.resolve_workspace_paths(ini_path)
         AuditReviewService.approve_audit_mask(paths, candidate, alias)
 
-    def exclude_audit_false_positive(
-        self, ini_path: str, candidate: str
-    ) -> None:
+    def exclude_audit_false_positive(self, ini_path: str, candidate: str) -> None:
         """Ignore un faux positif d'audit."""
         from doc_anonymizer.audit_review_service import AuditReviewService
 

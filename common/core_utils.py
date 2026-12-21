@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module core_utils.py."""
+
 import ctypes
 import os
 import re
@@ -62,6 +63,7 @@ class SharedCoreUtils:
         no_acc: str = cls.strip_accents(text.strip().lower())
         cleaned: str = re.sub(r"[^\w\s'-]+", " ", no_acc)
         return re.sub(r"\s+", " ", cleaned).strip()
+
     @staticmethod
     def normalize_fr_phone(raw_val: str) -> str:
         """
@@ -125,6 +127,7 @@ class SharedCoreUtils:
         if os.path.exists(config_arg):
             return os.path.abspath(config_arg)
         return os.path.normpath(os.path.join(root_dir, config_arg))
+
     @classmethod
     def load_words_set(cls, file_path: str) -> Set[str]:
         """
@@ -208,6 +211,7 @@ class SharedCoreUtils:
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
             raise
+
     @staticmethod
     def format_duration(seconds: float) -> str:
         """

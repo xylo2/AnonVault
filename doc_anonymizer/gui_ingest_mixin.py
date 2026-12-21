@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module gui_ingest_mixin.py."""
+
 import os
 import subprocess
 import sys
@@ -55,10 +56,12 @@ class GuiIngestMixin(GuiStep1PrewarmMixin, GuiWorkspaceCountersMixin):
             return
         try:
             import ctypes
+
             hwnd: int = int(self.winfo_id())  # type: ignore[attr-defined]
             ctypes.windll.shell32.DragAcceptFiles(hwnd, True)
         except Exception:
             pass
+
     def _link_external_files(self) -> None:
         """Ouvre un sélecteur de fichiers et les référence ou copie."""
         ini_path: str = self.current_ini_var.get()
@@ -83,9 +86,7 @@ class GuiIngestMixin(GuiStep1PrewarmMixin, GuiWorkspaceCountersMixin):
                 "Veuillez d'abord ouvrir ou créer un dossier à l'étape 0.",
             )
             return
-        folder = filedialog.askdirectory(
-            title="Sélectionner un dossier de pièces"
-        )
+        folder = filedialog.askdirectory(title="Sélectionner un dossier de pièces")
         if folder:
             self._ingest_selected_paths([folder])
 
@@ -112,6 +113,7 @@ class GuiIngestMixin(GuiStep1PrewarmMixin, GuiWorkspaceCountersMixin):
             return
         lines: List[str] = extract_source_preview_lines(target_p, max_lines=20)
         SourceFilePreviewDialog(self, target_p, lines)  # type: ignore[arg-type]
+
     def _open_selected_linked_source(self) -> None:
         """Ouvre dans l'explorateur chaque source externe sélectionnée."""
         if not hasattr(self, "links_tree"):
@@ -149,9 +151,7 @@ class GuiIngestMixin(GuiStep1PrewarmMixin, GuiWorkspaceCountersMixin):
         if removed_count > 0:
             self._prewarm_cache_result = None
             self._refresh_workspace_counters()
-            self.status_var.set(
-                f"{removed_count} référence(s) externe(s) retirée(s)."
-            )
+            self.status_var.set(f"{removed_count} référence(s) externe(s) retirée(s).")
 
     def _ingest_selected_paths(self, paths_list: List[str]) -> None:
         """Référence ou copie les éléments sélectionnés et lance le pré-scan."""

@@ -13,9 +13,7 @@ from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
 class PdfVisualRedactor:
     """Applique un caviardage noir irréversible sur les PDF du dossier."""
 
-    EMAIL_RE = re.compile(
-        r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"
-    )
+    EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
     PHONE_RE = re.compile(
         r"(?<!\d)(?:(?:\+33|0033)\s*[1-9]|0\s*[1-9])(?:[\s.\-]*\d){8}(?!\d)"
     )
@@ -70,6 +68,7 @@ class PdfVisualRedactor:
             if len(loc.strip()) >= 4:
                 terms.add(loc.strip())
         return sorted(terms, key=lambda s: (-len(s), s.lower()))
+
     def _collect_pdf_sources(self) -> List[str]:
         """Liste tous les fichiers PDF sources (internes et référencés)."""
         found: List[str] = []
@@ -77,7 +76,8 @@ class PdfVisualRedactor:
         if os.path.isdir(self.config.sources_dir):
             for root_p, dirs, files in os.walk(self.config.sources_dir):
                 dirs[:] = [
-                    d for d in sorted(dirs)
+                    d
+                    for d in sorted(dirs)
                     if d not in self.config.ignored_dirs and not d.startswith(".")
                 ]
                 for fn in sorted(files):

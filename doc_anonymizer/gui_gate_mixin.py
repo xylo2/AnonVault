@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module gui_gate_mixin.py."""
+
 import os
 import tkinter as tk
 from tkinter import messagebox
@@ -46,25 +47,40 @@ class GuiGateMixin:
                 btn_open.configure(
                     fg_color=UI_COLORS["tab_active_bg"] if is_open else "transparent",
                     hover_color=UI_COLORS["tab_active_bg"] if is_open else "#cbd5e1",
-                    text_color=UI_COLORS["tab_active_fg"] if is_open else UI_COLORS["tab_inactive_fg"],
+                    text_color=UI_COLORS["tab_active_fg"]
+                    if is_open
+                    else UI_COLORS["tab_inactive_fg"],
                 )
                 btn_create.configure(
-                    fg_color=UI_COLORS["tab_active_bg"] if not is_open else "transparent",
-                    hover_color=UI_COLORS["tab_active_bg"] if not is_open else "#cbd5e1",
-                    text_color=UI_COLORS["tab_active_fg"] if not is_open else UI_COLORS["tab_inactive_fg"],
+                    fg_color=UI_COLORS["tab_active_bg"]
+                    if not is_open
+                    else "transparent",
+                    hover_color=UI_COLORS["tab_active_bg"]
+                    if not is_open
+                    else "#cbd5e1",
+                    text_color=UI_COLORS["tab_active_fg"]
+                    if not is_open
+                    else UI_COLORS["tab_inactive_fg"],
                 )
             else:
                 btn_open.configure(
                     bg=UI_COLORS["tab_active_bg"] if is_open else UI_COLORS["tab_rail"],
-                    fg=UI_COLORS["tab_active_fg"] if is_open else UI_COLORS["tab_inactive_fg"],
+                    fg=UI_COLORS["tab_active_fg"]
+                    if is_open
+                    else UI_COLORS["tab_inactive_fg"],
                 )
                 btn_create.configure(
-                    bg=UI_COLORS["tab_active_bg"] if not is_open else UI_COLORS["tab_rail"],
-                    fg=UI_COLORS["tab_active_fg"] if not is_open else UI_COLORS["tab_inactive_fg"],
+                    bg=UI_COLORS["tab_active_bg"]
+                    if not is_open
+                    else UI_COLORS["tab_rail"],
+                    fg=UI_COLORS["tab_active_fg"]
+                    if not is_open
+                    else UI_COLORS["tab_inactive_fg"],
                 )
         (self.frame_gate_existing if is_open else self.frame_gate_create).pack(
             fill="x", pady=(8, 4)
         )
+
     def _refresh_gate_workspace_panel(self) -> None:
         """Actualise la liste des dossiers isolés disponibles à l'accueil."""
         self.workspaces = self.controller.list_workspaces()
@@ -102,7 +118,11 @@ class GuiGateMixin:
         if self.gate_action_var.get() == "open" and self.workspaces:
             selected_lbl: str = self.gate_existing_var.get()
             idx: int = next(
-                (i for i, (lbl, _) in enumerate(self.workspaces) if lbl == selected_lbl),
+                (
+                    i
+                    for i, (lbl, _) in enumerate(self.workspaces)
+                    if lbl == selected_lbl
+                ),
                 -1,
             )
             if idx < 0:

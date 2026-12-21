@@ -16,13 +16,18 @@ from doc_anonymizer.gui_widgets import (
 )
 
 _PLAIN_EXTS: Tuple[str, ...] = (
-    ".txt", ".md", ".csv", ".log", ".json", ".xml", ".ics", ".vtt",
+    ".txt",
+    ".md",
+    ".csv",
+    ".log",
+    ".json",
+    ".xml",
+    ".ics",
+    ".vtt",
 )
 
 
-def extract_source_preview_lines(
-    file_path: str, max_lines: int = 20
-) -> List[str]:
+def extract_source_preview_lines(file_path: str, max_lines: int = 20) -> List[str]:
     """Extrait jusqu'à max_lines lignes lisibles depuis un fichier source."""
     if not file_path or not os.path.isfile(file_path):
         return ["Fichier introuvable ou inaccessible."]
@@ -31,9 +36,7 @@ def extract_source_preview_lines(
     if ext not in _PLAIN_EXTS:
         try:
             res = DocumentExtractor().extract_file(file_path)
-            raw_text = "\n".join(
-                doc.content for doc in res.documents if doc.content
-            )
+            raw_text = "\n".join(doc.content for doc in res.documents if doc.content)
         except Exception:
             raw_text = ""
     if not raw_text.strip():
@@ -47,17 +50,13 @@ def extract_source_preview_lines(
         for ln in raw_text.splitlines()
         if ln.strip() and set(ln.strip()) not in ({"="}, {"-"})
     ]
-    return (
-        lines[:max_lines]
-        if lines
-        else ["Aucun texte extractible dans cette pièce."]
-    )
+    return lines[:max_lines] if lines else ["Aucun texte extractible dans cette pièce."]
+
+
 class SourceFilePreviewDialog(tk.Toplevel):
     """Fenêtre modale affichant les 20 premières lignes d'un fichier déposé."""
 
-    def __init__(
-        self, parent: tk.Misc, file_path: str, lines: List[str]
-    ) -> None:
+    def __init__(self, parent: tk.Misc, file_path: str, lines: List[str]) -> None:
         """Initialise la modale d'aperçu en lecture seule."""
         super().__init__(parent)
         name: str = os.path.basename(file_path) or file_path
@@ -75,14 +74,22 @@ class SourceFilePreviewDialog(tk.Toplevel):
         top = tk.Frame(self, bg=UI_COLORS["sidebar"], padx=16, pady=10)
         top.pack(fill="x")
         lbl_t = tk.Label(
-            top, text=f"Pièce : {name}", bg=UI_COLORS["sidebar"],
-            fg="#ffffff", font=("Segoe UI", scaled_size(10), "bold"), anchor="w",
+            top,
+            text=f"Pièce : {name}",
+            bg=UI_COLORS["sidebar"],
+            fg="#ffffff",
+            font=("Segoe UI", scaled_size(10), "bold"),
+            anchor="w",
         )
         lbl_t.pack(anchor="w")
         register_scalable_font(lbl_t, "Segoe UI", 10, "bold")
         lbl_p = tk.Label(
-            top, text=file_path, bg=UI_COLORS["sidebar"], fg="#94a3b8",
-            font=("Segoe UI", scaled_size(8)), anchor="w",
+            top,
+            text=file_path,
+            bg=UI_COLORS["sidebar"],
+            fg="#94a3b8",
+            font=("Segoe UI", scaled_size(8)),
+            anchor="w",
         )
         lbl_p.pack(anchor="w", pady=(2, 0))
         register_scalable_font(lbl_p, "Segoe UI", 8, "normal")
@@ -90,13 +97,17 @@ class SourceFilePreviewDialog(tk.Toplevel):
         body = tk.Frame(self, bg=UI_COLORS["bg"], padx=14, pady=12)
         body.pack(fill="both", expand=True)
         self.txt_preview = tk.Text(
-            body, wrap="word", font=("Consolas", scaled_size(9)),
-            bg="#ffffff", fg=UI_COLORS["text"], relief="solid", bd=1,
-            padx=12, pady=10,
+            body,
+            wrap="word",
+            font=("Consolas", scaled_size(9)),
+            bg="#ffffff",
+            fg=UI_COLORS["text"],
+            relief="solid",
+            bd=1,
+            padx=12,
+            pady=10,
         )
-        sb = ttk.Scrollbar(
-            body, orient="vertical", command=self.txt_preview.yview
-        )
+        sb = ttk.Scrollbar(body, orient="vertical", command=self.txt_preview.yview)
         self.txt_preview.configure(yscrollcommand=sb.set)
         self.txt_preview.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")

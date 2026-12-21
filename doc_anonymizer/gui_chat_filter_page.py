@@ -19,6 +19,7 @@ from doc_anonymizer.gui_widgets import (
     scaled_size,
 )
 
+
 class GuiChatFilterPageMixin:
     """Construit l'écran de filtrage des messageries et chats."""
 
@@ -61,6 +62,7 @@ class GuiChatFilterPageMixin:
             command=on_view_chg,
         )
         self.combo_chat_min_msg.pack(side="left")
+
     def _build_chat_actions_bar(self, card_ch: tk.Frame) -> None:
         """Construit la barre de recherche et d'actions groupées."""
         bar_ch = tk.Frame(
@@ -79,9 +81,7 @@ class GuiChatFilterPageMixin:
             width=180,
             placeholder="Rechercher...",
         )
-        self.ent_chat_search.pack(
-            side="left", fill="x", expand=True, padx=(0, 10)
-        )
+        self.ent_chat_search.pack(side="left", fill="x", expand=True, padx=(0, 10))
         for seq in (
             "<KeyRelease>",
             "<FocusOut>",
@@ -123,6 +123,7 @@ class GuiChatFilterPageMixin:
             command=on_ign,
             variant="danger_soft",
         ).pack(side="left")
+
     def _build_chat_context_menu(
         self, sel: Tuple[str, ...]
     ) -> List[Optional[Tuple[str, Any]]]:
@@ -153,9 +154,7 @@ class GuiChatFilterPageMixin:
 
     def _build_page_chats(self) -> None:
         """Construit l'écran des messageries (Étape 4)."""
-        use_ctk: bool = bool(
-            HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE
-        )
+        use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["chats"]
         card_ch = make_card(
             page,
@@ -200,8 +199,13 @@ class GuiChatFilterPageMixin:
             self.btn_chat_prev_page,
             self.btn_chat_next_page,
         ) = self._build_tree_and_pager(  # type: ignore[attr-defined]
-            card_ch, cols, self._build_chat_headers(),
-            None, on_space, on_prev_p, on_next_p,
+            card_ch,
+            cols,
+            self._build_chat_headers(),
+            None,
+            on_space,
+            on_prev_p,
+            on_next_p,
         )
         on_open = lambda _e: self._open_chat_preview_dialog()  # type: ignore[attr-defined]
         self.chat_filter_tree.bind("<Double-1>", on_open)
@@ -213,17 +217,23 @@ class GuiChatFilterPageMixin:
         nav_ch.pack(fill="x", pady=(6, 0))
         on_back = lambda: self._show_page("sms")  # type: ignore[attr-defined]
         make_styled_button(
-            nav_ch, text="<- Retour (Exports SMS)",
-            command=on_back, variant="secondary",
+            nav_ch,
+            text="<- Retour (Exports SMS)",
+            command=on_back,
+            variant="secondary",
         ).pack(side="left")
         next_lbl: str = "Étape suivante : Choisir l'objectif ->"
         on_save = self._save_chat_filter_and_continue  # type: ignore[attr-defined]
         if use_ctk and ctk is not None:
             btn_next = ctk.CTkButton(
-                nav_ch, text=next_lbl, command=on_save,
+                nav_ch,
+                text=next_lbl,
+                command=on_save,
                 fg_color=UI_COLORS["primary"],
                 hover_color=UI_COLORS["primary_hover"],
-                text_color="#ffffff", corner_radius=10, height=40,
+                text_color="#ffffff",
+                corner_radius=10,
+                height=40,
                 font=("Segoe UI", scaled_size(11), "bold"),
             )
             register_scalable_font(btn_next, "Segoe UI", 11, "bold")

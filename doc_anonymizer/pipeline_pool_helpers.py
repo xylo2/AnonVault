@@ -30,9 +30,7 @@ def emit_live_stats(
 ) -> None:
     """Émet les compteurs de protection en direct sur stdout."""
     st = anonymizer.audit.stats
-    docs_val: int = max(
-        int(st.get("documents_traites", 0)), int(extracted_override)
-    )
+    docs_val: int = max(int(st.get("documents_traites", 0)), int(extracted_override))
     payload: Dict[str, int] = {
         "docs": docs_val,
         "names": int(st.get("noms_masques", 0)),
@@ -63,6 +61,8 @@ def save_extraction_dashboard_state(
         config.resume_state_file,
         json.dumps(payload, ensure_ascii=False, indent=2),
     )
+
+
 def run_optional_pdf_redaction(config: PipelineConfig) -> None:
     """Exécute le caviardage PDF visuel si l'option est activée."""
     if not getattr(config, "visual_pdf_redaction", False):
@@ -100,8 +100,13 @@ def register_extracted_mapping(config: PipelineConfig) -> None:
 def commit_parallel_worker_item(
     anonymizer: DocumentAnonymizationRunner,
     item: Tuple[
-        str, str, str, str, Dict[str, int],
-        List[str], List[Tuple[str, str, str]],
+        str,
+        str,
+        str,
+        str,
+        Dict[str, int],
+        List[str],
+        List[Tuple[str, str, str]],
     ],
 ) -> None:
     """Intègre le résultat d'un worker dans les lots, l'audit et le coffre."""
@@ -112,9 +117,9 @@ def commit_parallel_worker_item(
         norm_id, _ = anonymizer.audit._canonicalize_key(cand)
         anonymizer.audit.pair_counter[norm_id] += 1
         anonymizer.audit.files_by_name[norm_id].add(norm_p)
-    anonymizer._commit_anonymized_result(
-        (norm_p, raw_txt, anon_txt, anon_hdr, f_stats)
-    )
+    anonymizer._commit_anonymized_result((norm_p, raw_txt, anon_txt, anon_hdr, f_stats))
+
+
 def run_mp_anonymization_pool(
     config: PipelineConfig,
     anonymizer: DocumentAnonymizationRunner,
@@ -133,8 +138,7 @@ def run_mp_anonymization_pool(
     )
     try:
         fut_map = {
-            pool.submit(process_transcription_in_worker, fp): fp
-            for fp in pending_files
+            pool.submit(process_transcription_in_worker, fp): fp for fp in pending_files
         }
         pending_futs = set(fut_map.keys())
         while pending_futs and not stop_event.is_set():
@@ -185,8 +189,14 @@ def extract_sources_parallel(
         print(f"Inventaire : {total_f} fichier(s) ({workers} thread(s)).", flush=True)
         futs = {
             executor.submit(
-                extractor.process_single_file, fp, target_phones, allowed_emails,
-                already_ext, sms_proc, disc_p, disc_e,
+                extractor.process_single_file,
+                fp,
+                target_phones,
+                allowed_emails,
+                already_ext,
+                sms_proc,
+                disc_p,
+                disc_e,
             ): fp
             for fp in files
         }
@@ -200,11 +210,17 @@ def extract_sources_parallel(
                 pending.remove(f)
                 total_gen += len(f.result())
                 idx: int = total_f - len(pending)
-                print(f"[{idx}/{total_f}] Extrait : {os.path.basename(futs[f])}", flush=True)
+                print(
+                    f"[{idx}/{total_f}] Extrait : {os.path.basename(futs[f])}",
+                    flush=True,
+                )
                 if anonymizer is not None:
                     emit_live_stats(anonymizer, extracted_override=total_gen)
                 else:
-                    print(f"[STATS_LIVE] {json.dumps({'docs': total_gen, 'names': 0, 'coords': 0, 'ids': 0, 'locs': 0})}", flush=True)
+                    print(
+                        f"[STATS_LIVE] {json.dumps({'docs': total_gen, 'names': 0, 'coords': 0, 'ids': 0, 'locs': 0})}",
+                        flush=True,
+                    )
         executor.shutdown(wait=True)
     except KeyboardInterrupt:
         stop_event.set()

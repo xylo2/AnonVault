@@ -39,6 +39,7 @@ class GuiNavigationMixin(GuiSidebarMixin):
         if step_pos > 0 and total_steps > 0:
             return f"Étape {step_pos} / {total_steps} — {base_title}", sub
         return base_title, sub
+
     def _sync_header_and_sidebar(self, page_key: str = "") -> None:
         """Synchronise le compteur d'en-tête et la barre latérale."""
         target_key: str = page_key or getattr(self, "active_page_key", "")
@@ -52,7 +53,9 @@ class GuiNavigationMixin(GuiSidebarMixin):
         if hasattr(self, "sidebar_nav_frame"):
             has_ws: bool = bool(self.current_ini_var.get())  # type: ignore[attr-defined]
             self._build_sidebar_steps(
-                self.sidebar_nav_frame, self._show_page, has_workspace=has_ws  # type: ignore[attr-defined]
+                self.sidebar_nav_frame,
+                self._show_page,
+                has_workspace=has_ws,  # type: ignore[attr-defined]
             )
 
     def _set_background_task(self, task_key: str, message: str) -> None:
@@ -79,6 +82,7 @@ class GuiNavigationMixin(GuiSidebarMixin):
             self.global_bg_var.set("")
             if self.global_bg_frame.winfo_manager():
                 self.global_bg_frame.pack_forget()
+
     def _get_page_builders_map(self) -> Dict[str, Callable[[], None]]:
         """Retourne les constructeurs de pages pour chargement paresseux."""
         return {
@@ -113,13 +117,21 @@ class GuiNavigationMixin(GuiSidebarMixin):
         """Construit les barres de statut, le conteneur et l'accueil."""
         self._bg_tasks: Dict[str, str] = {}
         self.global_bg_frame = tk.Frame(
-            content_area, bg="#eff6ff", highlightbackground="#93c5fd",
-            highlightthickness=1, padx=12, pady=6,
+            content_area,
+            bg="#eff6ff",
+            highlightbackground="#93c5fd",
+            highlightthickness=1,
+            padx=12,
+            pady=6,
         )
         self.global_bg_var = tk.StringVar(value="")
         lbl_bg = tk.Label(
-            self.global_bg_frame, textvariable=self.global_bg_var, bg="#eff6ff",
-            fg="#1e40af", font=("Segoe UI", scaled_size(9), "bold"), anchor="w",
+            self.global_bg_frame,
+            textvariable=self.global_bg_var,
+            bg="#eff6ff",
+            fg="#1e40af",
+            font=("Segoe UI", scaled_size(9), "bold"),
+            anchor="w",
         )
         lbl_bg.pack(side="left", fill="x", expand=True)
         register_scalable_font(lbl_bg, "Segoe UI", 9, "bold")
@@ -133,8 +145,11 @@ class GuiNavigationMixin(GuiSidebarMixin):
         self.pages = {}
         self._ensure_page_built("gate")
         status_bar = tk.Frame(
-            content_area, bg="#e2e8f0", highlightbackground="#cbd5e1",
-            highlightthickness=1, height=30,
+            content_area,
+            bg="#e2e8f0",
+            highlightbackground="#cbd5e1",
+            highlightthickness=1,
+            height=30,
         )
         status_bar.pack(fill="x", side="bottom")
         status_bar.pack_propagate(False)
@@ -142,11 +157,17 @@ class GuiNavigationMixin(GuiSidebarMixin):
             value="Bienvenue. Choisissez ou créez un dossier pour commencer."
         )
         lbl_st = tk.Label(
-            status_bar, textvariable=self.status_var, bg="#e2e8f0", fg="#1e293b",
-            font=("Segoe UI", scaled_size(9)), anchor="w", padx=14,
+            status_bar,
+            textvariable=self.status_var,
+            bg="#e2e8f0",
+            fg="#1e293b",
+            font=("Segoe UI", scaled_size(9)),
+            anchor="w",
+            padx=14,
         )
         lbl_st.pack(side="left", fill="x", expand=True)
         register_scalable_font(lbl_st, "Segoe UI", 9, "normal")
+
     def _set_workflow_mode(self, mode: str, navigate: bool = False) -> None:
         """Définit l'objectif actif ('ia' ou 'lawyer') et actualise l'UI."""
         self.workflow_mode = mode if mode in {"ia", "lawyer"} else "ia"
@@ -164,8 +185,14 @@ class GuiNavigationMixin(GuiSidebarMixin):
     def _show_page(self, page_key: str) -> None:
         """Construit si nécessaire et affiche la page demandée."""
         blocked_keys = {
-            "gate", "documents", "duplicates", "setup",
-            "contacts_export", "sms", "chats", "mode",
+            "gate",
+            "documents",
+            "duplicates",
+            "setup",
+            "contacts_export",
+            "sms",
+            "chats",
+            "mode",
         }
         if getattr(self, "is_running", False) and page_key in blocked_keys:
             if not messagebox.askyesno(
@@ -210,7 +237,9 @@ class GuiNavigationMixin(GuiSidebarMixin):
         if page_key == "contacts_export":
             if not getattr(self, "contact_filter_items", None) and has_ws:
                 ini_p: str = self.current_ini_var.get()  # type: ignore[attr-defined]
-                self.contact_filter_items = self.controller.load_contact_filter_items(ini_p)  # type: ignore[attr-defined]
+                self.contact_filter_items = self.controller.load_contact_filter_items(
+                    ini_p
+                )  # type: ignore[attr-defined]
             self._refresh_contacts_export_summary()  # type: ignore[attr-defined]
         elif page_key in refresh_map and hasattr(self, refresh_map[page_key]):
             getattr(self, refresh_map[page_key])()

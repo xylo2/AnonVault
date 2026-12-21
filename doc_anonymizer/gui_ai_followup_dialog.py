@@ -39,6 +39,7 @@ class AiFollowupPromptDialog(tk.Toplevel):
         self._build_ui()
         self._regenerate_preview()
         self.bind("<Escape>", lambda _e: self.destroy())
+
     def _build_ui(self) -> None:
         """Construit les zones de saisie des précisions et d'aperçu."""
         hdr = tk.Frame(self, bg=UI_COLORS["sidebar"], padx=18, pady=12)
@@ -46,7 +47,8 @@ class AiFollowupPromptDialog(tk.Toplevel):
         lbl_h = tk.Label(
             hdr,
             text="Assistant de relance IA — Compléter le dossier sans fuite de données",
-            bg=UI_COLORS["sidebar"], fg="#ffffff",
+            bg=UI_COLORS["sidebar"],
+            fg="#ffffff",
             font=("Segoe UI", scaled_size(11), "bold"),
         )
         lbl_h.pack(anchor="w")
@@ -62,8 +64,16 @@ class AiFollowupPromptDialog(tk.Toplevel):
             accent_color="#2563eb",
         )
         self.txt_notes = tk.Text(
-            card_in, height=3, wrap="word", font=("Segoe UI", scaled_size(9)),
-            bg="#ffffff", fg=UI_COLORS["text"], relief="solid", bd=1, padx=8, pady=6,
+            card_in,
+            height=3,
+            wrap="word",
+            font=("Segoe UI", scaled_size(9)),
+            bg="#ffffff",
+            fg=UI_COLORS["text"],
+            relief="solid",
+            bd=1,
+            padx=8,
+            pady=6,
         )
         self.txt_notes.pack(fill="x", pady=(0, 6))
         self.txt_notes.bind("<KeyRelease>", lambda _e: self._regenerate_preview())
@@ -74,8 +84,16 @@ class AiFollowupPromptDialog(tk.Toplevel):
             accent_color="#059669",
         )
         self.txt_preview = tk.Text(
-            card_out, height=11, wrap="word", font=("Segoe UI", scaled_size(9)),
-            bg="#ffffff", fg=UI_COLORS["text"], relief="solid", bd=1, padx=10, pady=8,
+            card_out,
+            height=11,
+            wrap="word",
+            font=("Segoe UI", scaled_size(9)),
+            bg="#ffffff",
+            fg=UI_COLORS["text"],
+            relief="solid",
+            bd=1,
+            padx=10,
+            pady=8,
         )
         self.txt_preview.pack(fill="both", expand=True)
 
@@ -85,7 +103,10 @@ class AiFollowupPromptDialog(tk.Toplevel):
             footer, text="Fermer", command=self.destroy, variant="secondary"
         ).pack(side="right")
         make_styled_button(
-            footer, text="Copier la requête de suivi", command=self._copy_prompt, variant="primary"
+            footer,
+            text="Copier la requête de suivi",
+            command=self._copy_prompt,
+            variant="primary",
         ).pack(side="left")
 
     def _regenerate_preview(self) -> None:

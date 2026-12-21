@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Anonymisation des lignes du journal technique pour éviter toute fuite PII."""
+
 import os
 import re
 from typing import Dict, List, Tuple
@@ -45,6 +46,7 @@ class TechnicalLogSanitizer:
             cfg.discovered_contacts_file,
             cfg.discovered_chats_file,
         ]
+
     def _load_workspace_rules(self) -> None:
         """Compile les motifs des noms et coordonnées connus du dossier."""
         raw_names: Dict[str, str] = {}
@@ -77,6 +79,7 @@ class TechnicalLogSanitizer:
     @staticmethod
     def _replace_isolated_match(text: str, pat: re.Pattern[str], alias: str) -> str:
         """Remplace une correspondance uniquement si elle n'est pas collée à des lettres/chiffres."""
+
         def _sub(match: re.Match[str]) -> str:
             """Vérifie les bornes alphanumériques autour de la correspondance."""
             s_idx, e_idx = match.span()

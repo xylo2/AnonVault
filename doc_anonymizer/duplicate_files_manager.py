@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module duplicate_files_manager.py."""
+
 import hashlib
 import json
 import os
@@ -66,6 +67,7 @@ class DuplicateFilesManager:
             )
         except OSError:
             pass
+
     def _get_cached_sha256(
         self, file_path: str, cache: Dict[str, List[Any]], state: Dict[str, bool]
     ) -> str:
@@ -93,17 +95,30 @@ class DuplicateFilesManager:
         try:
             with open(self.selection_file, "r", encoding="utf-8") as f_in:
                 payload = json.load(f_in)
-            raw_list = payload.get("ignored_paths", []) if isinstance(payload, dict) else []
-            return {os.path.normcase(os.path.normpath(str(p))) for p in raw_list if str(p).strip()}
+            raw_list = (
+                payload.get("ignored_paths", []) if isinstance(payload, dict) else []
+            )
+            return {
+                os.path.normcase(os.path.normpath(str(p)))
+                for p in raw_list
+                if str(p).strip()
+            }
         except (OSError, json.JSONDecodeError):
             return set()
 
     def save_selection(self, items: List[Dict[str, Any]]) -> Tuple[int, int]:
         """Enregistre la sélection des doublons conservés et ignorés."""
-        ignored: List[str] = [os.path.normpath(str(it["path"])) for it in items if not it.get("selected") and it.get("path")]
+        ignored: List[str] = [
+            os.path.normpath(str(it["path"]))
+            for it in items
+            if not it.get("selected") and it.get("path")
+        ]
         kept_count: int = sum(1 for it in items if it.get("selected"))
         os.makedirs(os.path.dirname(self.selection_file), exist_ok=True)
-        DocumentTextUtils.atomic_write_text(self.selection_file, json.dumps({"ignored_paths": ignored}, ensure_ascii=False, indent=2))
+        DocumentTextUtils.atomic_write_text(
+            self.selection_file,
+            json.dumps({"ignored_paths": ignored}, ensure_ascii=False, indent=2),
+        )
         return kept_count, len(ignored)
 
     def find_duplicate_items(self) -> List[Dict[str, Any]]:
@@ -121,7 +136,9 @@ class DuplicateFilesManager:
                     if norm_p not in seen_paths:
                         seen_paths.add(norm_p)
                         candidates.append((full_p, "copied"))
-        linked_files, _ = LinkedSourcesManager(self.workspace_root).expand_linked_files(set())
+        linked_files, _ = LinkedSourcesManager(self.workspace_root).expand_linked_files(
+            set()
+        )
         for linked_p in linked_files:
             norm_p = os.path.normcase(linked_p)
             if norm_p not in seen_paths:
@@ -137,7 +154,9 @@ class DuplicateFilesManager:
             if file_size <= 0:
                 continue
             _, raw_ext = os.path.splitext(full_p)
-            by_type_and_size.setdefault((raw_ext.lower(), file_size), []).append((full_p, origin))
+            by_type_and_size.setdefault((raw_ext.lower(), file_size), []).append(
+                (full_p, origin)
+            )
 
         hash_cache = self._load_hash_cache()
         cache_state: Dict[str, bool] = {"dirty": False}
@@ -151,7 +170,9 @@ class DuplicateFilesManager:
             by_hash: Dict[str, List[Tuple[str, str]]] = {}
             for full_p, origin in group:
                 try:
-                    digest: str = self._get_cached_sha256(full_p, hash_cache, cache_state)
+                    digest: str = self._get_cached_sha256(
+                        full_p, hash_cache, cache_state
+                    )
                     by_hash.setdefault(digest, []).append((full_p, origin))
                 except OSError:
                     continue
@@ -160,10 +181,27 @@ class DuplicateFilesManager:
                     continue
                 group_idx += 1
                 gid: str = f"Groupe {group_idx:02d}"
-                same_items.sort(key=lambda item: (0 if item[1] == "copied" else 1, item[0].lower()))
+                same_items.sort(
+                    key=lambda item: (0 if item[1] == "copied" else 1, item[0].lower())
+                )
                 for idx_in_grp, (fp, origin) in enumerate(same_items):
-                    is_sel: bool = (os.path.normcase(fp) not in ignored_saved) if has_saved else (idx_in_grp == 0)
-                    results.append({"group_id": gid, "path": fp, "filename": os.path.basename(fp), "origin": origin, "size": file_size, "size_display": self.format_size_display(file_size), "sha256": digest, "selected": is_sel})
+                    is_sel: bool = (
+                        (os.path.normcase(fp) not in ignored_saved)
+                        if has_saved
+                        else (idx_in_grp == 0)
+                    )
+                    results.append(
+                        {
+                            "group_id": gid,
+                            "path": fp,
+                            "filename": os.path.basename(fp),
+                            "origin": origin,
+                            "size": file_size,
+                            "size_display": self.format_size_display(file_size),
+                            "sha256": digest,
+                            "selected": is_sel,
+                        }
+                    )
         if cache_state["dirty"]:
             self._save_hash_cache(hash_cache)
         return results

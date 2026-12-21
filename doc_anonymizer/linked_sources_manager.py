@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module linked_sources_manager.py."""
+
 import ctypes
 import json
 import os
@@ -18,9 +19,7 @@ class LinkedSourcesManager:
     def __init__(self, workspace_root: str) -> None:
         """Initialise le gestionnaire avec le dossier du workspace."""
         self.workspace_root: str = os.path.abspath(workspace_root)
-        self.links_file: str = os.path.join(
-            self.workspace_root, "linked_sources.json"
-        )
+        self.links_file: str = os.path.join(self.workspace_root, "linked_sources.json")
         self.cache_file: str = os.path.join(
             self.workspace_root, "audits", ".linked_files_cache.json"
         )
@@ -28,9 +27,7 @@ class LinkedSourcesManager:
     def _invalidate_expand_cache(self) -> None:
         """Invalide le cache mémoire et disque des fichiers référencés."""
         prefix: str = os.path.normcase(self.workspace_root) + "|"
-        stale_keys: List[str] = [
-            k for k in self._MEMORY_CACHE if k.startswith(prefix)
-        ]
+        stale_keys: List[str] = [k for k in self._MEMORY_CACHE if k.startswith(prefix)]
         for k in stale_keys:
             self._MEMORY_CACHE.pop(k, None)
         if os.path.isfile(self.cache_file):
@@ -38,6 +35,7 @@ class LinkedSourcesManager:
                 os.remove(self.cache_file)
             except OSError:
                 pass
+
     def load_links(self) -> List[Dict[str, str]]:
         """Charge les chemins référencés depuis linked_sources.json."""
         if not os.path.isfile(self.links_file):
@@ -52,14 +50,16 @@ class LinkedSourcesManager:
             for item in items:
                 if isinstance(item, dict) and str(item.get("path") or "").strip():
                     raw_path: str = str(item["path"]).strip()
-                    valid.append({
-                        "path": os.path.normpath(raw_path),
-                        "kind": str(
-                            item.get("kind")
-                            or ("dir" if os.path.isdir(raw_path) else "file")
-                        ),
-                        "storage": str(item.get("storage") or "Local"),
-                    })
+                    valid.append(
+                        {
+                            "path": os.path.normpath(raw_path),
+                            "kind": str(
+                                item.get("kind")
+                                or ("dir" if os.path.isdir(raw_path) else "file")
+                            ),
+                            "storage": str(item.get("storage") or "Local"),
+                        }
+                    )
             return valid
         except (OSError, json.JSONDecodeError):
             return []
@@ -110,18 +110,21 @@ class LinkedSourcesManager:
             if is_dir:
                 before_len: int = len(existing)
                 existing = [
-                    item for item in existing
+                    item
+                    for item in existing
                     if not self._is_same_or_child(
                         os.path.normcase(os.path.abspath(item["path"])), norm_key
                     )
                 ]
                 if len(existing) != before_len:
                     changed = True
-            existing.append({
-                "path": abs_path,
-                "kind": "dir" if is_dir else "file",
-                "storage": storage_label,
-            })
+            existing.append(
+                {
+                    "path": abs_path,
+                    "kind": "dir" if is_dir else "file",
+                    "storage": storage_label,
+                }
+            )
             added += 1
             changed = True
         if changed:
@@ -130,16 +133,20 @@ class LinkedSourcesManager:
 
     def remove_link(self, target_path: str) -> bool:
         """Retire une référence du fichier linked_sources.json sans toucher au disque."""
-        norm_target: str = os.path.normcase(os.path.normpath(os.path.abspath(target_path)))
+        norm_target: str = os.path.normcase(
+            os.path.normpath(os.path.abspath(target_path))
+        )
         existing: List[Dict[str, str]] = self.load_links()
         kept: List[Dict[str, str]] = [
-            item for item in existing
+            item
+            for item in existing
             if os.path.normcase(os.path.abspath(item["path"])) != norm_target
         ]
         if len(kept) == len(existing):
             return False
         self.save_links(kept)
         return True
+
     def _compute_links_signature(
         self, links: List[Dict[str, str]], ignored_dirs: Set[str]
     ) -> Tuple[Any, ...]:
@@ -218,7 +225,8 @@ class LinkedSourcesManager:
             elif os.path.isdir(path_val):
                 for root_dir, dir_names, file_names in os.walk(path_val):
                     dir_names[:] = [
-                        d for d in dir_names
+                        d
+                        for d in dir_names
                         if d not in ignored_dirs and not d.startswith(".")
                     ]
                     for file_name in sorted(file_names):
@@ -263,9 +271,7 @@ class LinkedSourcesManager:
             drive, _ = os.path.splitdrive(abs_p)
             if drive:
                 try:
-                    drive_type: int = ctypes.windll.kernel32.GetDriveTypeW(
-                        drive + "\\"
-                    )
+                    drive_type: int = ctypes.windll.kernel32.GetDriveTypeW(drive + "\\")
                     if drive_type == 4:
                         return True, f"Lecteur réseau ({drive})"
                     if drive_type in (2, 5):
@@ -280,9 +286,7 @@ class LinkedSourcesManager:
         return False, "Local"
 
     @staticmethod
-    def copy_paths_into_directory(
-        source_paths: List[str], dest_dir: str
-    ) -> int:
+    def copy_paths_into_directory(source_paths: List[str], dest_dir: str) -> int:
         """Copie fichiers et dossiers sélectionnés vers le répertoire cible."""
         os.makedirs(dest_dir, exist_ok=True)
         copied: int = 0

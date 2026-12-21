@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Gestion de l'état JSON, de la pseudonymisation et des rapports d'audit."""
+
 from collections import Counter, defaultdict
 import hashlib
 import json
@@ -26,9 +27,7 @@ class AuditAndStateManager:
     COMMON_FRENCH_STOPWORDS = ResidualNameScanner.COMMON_FRENCH_STOPWORDS
     AMBIGUOUS_FIRST_NAMES = ResidualNameScanner.AMBIGUOUS_FIRST_NAMES
 
-    def __init__(
-        self, config: PipelineConfig, rules: ContactRulesLoader
-    ) -> None:
+    def __init__(self, config: PipelineConfig, rules: ContactRulesLoader) -> None:
         """Initialise le gestionnaire d'état, les compteurs et l'analyseur résiduel."""
         self.config: PipelineConfig = config
         self.rules: ContactRulesLoader = rules
@@ -59,6 +58,7 @@ class AuditAndStateManager:
     def _is_plausible_pair(self, p1: str, p2: str) -> bool:
         """Délègue la validation d'une paire candidate à ResidualNameScanner."""
         return self.scanner.is_plausible_pair(p1, p2)
+
     def _canonicalize_key(self, raw_key: str) -> Tuple[str, str]:
         """Ordonne une paire en 'Prénom Nom' grâce au référentiel des prénoms."""
         tokens: List[str] = raw_key.strip().split()
@@ -84,9 +84,7 @@ class AuditAndStateManager:
         if not os.path.exists(self.config.resume_state_file):
             return
         try:
-            with open(
-                self.config.resume_state_file, "r", encoding="utf-8"
-            ) as f:
+            with open(self.config.resume_state_file, "r", encoding="utf-8") as f:
                 st: Dict[str, Any] = json.load(f)
             self.already_processed = set(st.get("fichiers_traites", []))
             self.auto_cache = st.get("cache_auto", {})
@@ -106,6 +104,7 @@ class AuditAndStateManager:
                 self.files_by_name[norm_id].update(raw_files.get(raw_name, []))
         except Exception:
             pass
+
     def save(self) -> None:
         """Sauvegarde l'état courant et les statistiques sur le disque de façon atomique."""
         os.makedirs(self.config.results_dir, exist_ok=True)
@@ -140,9 +139,7 @@ class AuditAndStateManager:
         salted: bytes = (norm_id + self.config.secret_salt).encode("utf-8")
         digest: str = hashlib.sha256(salted).hexdigest()[:10]
         if digest not in self.auto_cache:
-            self.auto_cache[digest] = (
-                f"{category}_{self.counters[category]:03d}"
-            )
+            self.auto_cache[digest] = f"{category}_{self.counters[category]:03d}"
             self.counters[category] += 1
         return self.auto_cache[digest]
 
@@ -152,6 +149,7 @@ class AuditAndStateManager:
             norm_id, _ = self._canonicalize_key(raw_candidate)
             self.pair_counter[norm_id] += 1
             self.files_by_name[norm_id].add(display_path)
+
     @staticmethod
     def _audit_sort_key(entry: Tuple[str, str, int]) -> Tuple[int, str]:
         """Trie les entrées d'audit par fréquence décroissante puis ordre alphabétique."""
@@ -175,8 +173,7 @@ class AuditAndStateManager:
             suggested_alias, close_last = suggestion
             rule_col: str = f"{display_name:<{pad_width}} = {suggested_alias}"
             detailed: str = (
-                f"{rule_col}   # [{count:>3}x] "
-                f"(Proche de '{close_last}') {preview}\n"
+                f"{rule_col}   # [{count:>3}x] (Proche de '{close_last}') {preview}\n"
             )
             copy_line: str = f"{display_name} = {suggested_alias}\n"
             return detailed, copy_line
@@ -214,20 +211,37 @@ class AuditAndStateManager:
         else:
             pad_width: int = max(len(disp) for _, disp, _ in results) + 1
             tiers = [
-                (" PRIORITÉ HAUTE (5 occurrences et plus)", [x for x in results if x[2] >= 5]),
-                (" PRIORITÉ MOYENNE (2 à 4 occurrences)", [x for x in results if 2 <= x[2] <= 4]),
-                (" OCCURRENCES UNIQUES (1 seule apparition)", [x for x in results if x[2] == 1]),
+                (
+                    " PRIORITÉ HAUTE (5 occurrences et plus)",
+                    [x for x in results if x[2] >= 5],
+                ),
+                (
+                    " PRIORITÉ MOYENNE (2 à 4 occurrences)",
+                    [x for x in results if 2 <= x[2] <= 4],
+                ),
+                (
+                    " OCCURRENCES UNIQUES (1 seule apparition)",
+                    [x for x in results if x[2] == 1],
+                ),
             ]
             for title, items in tiers:
                 if not items:
                     continue
-                report_lines.append(f"# {sep_sub}\n# {title} — {len(items)} entrée(s)\n# {sep_sub}\n")
+                report_lines.append(
+                    f"# {sep_sub}\n# {title} — {len(items)} entrée(s)\n# {sep_sub}\n"
+                )
                 for nid, disp, count in items:
-                    det_ln, cp_ln = self._format_audit_entry(nid, disp, count, pad_width)
+                    det_ln, cp_ln = self._format_audit_entry(
+                        nid, disp, count, pad_width
+                    )
                     report_lines.append(det_ln)
                     copy_lines.append(cp_ln)
                 report_lines.append("\n")
 
-        DocumentTextUtils.atomic_write_text(self.config.audit_report_file, "".join(report_lines))
-        DocumentTextUtils.atomic_write_text(self.config.audit_copy_file, "".join(copy_lines))
+        DocumentTextUtils.atomic_write_text(
+            self.config.audit_report_file, "".join(report_lines)
+        )
+        DocumentTextUtils.atomic_write_text(
+            self.config.audit_copy_file, "".join(copy_lines)
+        )
         return len(results)

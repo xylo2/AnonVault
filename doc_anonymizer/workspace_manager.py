@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 """Gestion de l'isolation des dossiers d'affaires et de leurs config.ini."""
+
 import configparser
 import json
 import os
@@ -45,6 +46,7 @@ class WorkspaceManager:
         except (OSError, json.JSONDecodeError):
             pass
         return ""
+
     def save_last_opened_workspace(self, ini_path: str) -> None:
         """Mémorise le dernier dossier ouvert pour le proposer au démarrage."""
         if not ini_path:
@@ -58,9 +60,7 @@ class WorkspaceManager:
                 json.dump(
                     {
                         "last_ini_path": abs_ini,
-                        "workspace_name": os.path.basename(
-                            os.path.dirname(abs_ini)
-                        ),
+                        "workspace_name": os.path.basename(os.path.dirname(abs_ini)),
                     },
                     f_out,
                     ensure_ascii=False,
@@ -80,11 +80,12 @@ class WorkspaceManager:
             if os.path.isdir(ws_dir) and os.path.isfile(ini_path):
                 results.append((entry, os.path.abspath(ini_path)))
         return results
+
     def create_workspace(self, workspace_name: str) -> str:
         """Crée l'arborescence isolée et génère le config.ini d'une nouvelle affaire."""
-        clean_name: str = re.sub(
-            r'[<>:"/\\|?*]+', "_", workspace_name.strip()
-        ).strip(". ")
+        clean_name: str = re.sub(r'[<>:"/\\|?*]+', "_", workspace_name.strip()).strip(
+            ". "
+        )
         if not clean_name:
             raise ValueError("Veuillez saisir un nom de dossier valide.")
         ws_dir: str = os.path.abspath(
@@ -94,8 +95,12 @@ class WorkspaceManager:
         if os.path.exists(ini_path):
             raise ValueError(f"Le dossier « {clean_name} » existe déjà.")
         for sub in (
-            "input_documents", "input_contacts", "contacts",
-            "transcriptions", "results", "audits",
+            "input_documents",
+            "input_contacts",
+            "contacts",
+            "transcriptions",
+            "results",
+            "audits",
         ):
             os.makedirs(os.path.join(ws_dir, sub), exist_ok=True)
         for rel_file in (
@@ -143,9 +148,7 @@ class WorkspaceManager:
             "all_sms_numbers_file": os.path.join(
                 ws_dir, "audits", "all_sms_numbers.txt"
             ),
-            "all_emails_file": os.path.join(
-                ws_dir, "audits", "all_found_emails.txt"
-            ),
+            "all_emails_file": os.path.join(ws_dir, "audits", "all_found_emails.txt"),
             "audit_report_file": os.path.join(
                 ws_dir, "audits", "residual_names_audit.txt"
             ),
@@ -160,9 +163,7 @@ class WorkspaceManager:
             "csv_directory": os.path.join(ws_dir, "input_contacts"),
             "first_names_file": os.path.join(shared_data, "prenoms.txt"),
             "locations_file": ws_locations,
-            "surname_collisions_file": os.path.join(
-                shared_data, "collisions_noms.txt"
-            ),
+            "surname_collisions_file": os.path.join(shared_data, "collisions_noms.txt"),
             "excluded_words_file": os.path.join(
                 ws_dir, "contacts", "mots_exclus_dossier.txt"
             ),
@@ -182,6 +183,7 @@ class WorkspaceManager:
             cfg.write(f_ini)
         self.save_last_opened_workspace(ini_path)
         return ini_path
+
     @classmethod
     def _ensure_contacts_ini_keys(
         cls, abs_ini: str, ws_dir: str, cfg: configparser.ConfigParser
@@ -199,29 +201,33 @@ class WorkspaceManager:
             dirty = True
         cur_csv: str = cfg.get("files", "csv_directory", fallback="").strip()
         cur_csv_abs: str = (
-            os.path.normcase(os.path.abspath(cur_csv))
-            if os.path.isabs(cur_csv)
-            else ""
+            os.path.normcase(os.path.abspath(cur_csv)) if os.path.isabs(cur_csv) else ""
         )
         if not cur_csv_abs or not cur_csv_abs.startswith(ws_norm + os.sep):
             cfg.set("files", "csv_directory", in_contacts)
             dirty = True
         expected_files: Dict[str, str] = {
             "output_file": os.path.join(inter_dir, "indexed_contacts.txt"),
-            "anonymized_output_file": os.path.join(inter_dir, "anonymized_contacts.txt"),
+            "anonymized_output_file": os.path.join(
+                inter_dir, "anonymized_contacts.txt"
+            ),
             "surnames_output_file": os.path.join(inter_dir, "contact_surnames.txt"),
-            "deduplicated_output_file": os.path.join(inter_dir, "deduplicated_contacts.txt"),
-            "suggested_first_names_file": os.path.join(inter_dir, "suggested_first_names.txt"),
+            "deduplicated_output_file": os.path.join(
+                inter_dir, "deduplicated_contacts.txt"
+            ),
+            "suggested_first_names_file": os.path.join(
+                inter_dir, "suggested_first_names.txt"
+            ),
             "inverted_output_file": os.path.join(contacts_dir, "contacts.txt"),
             "manual_contacts_file": os.path.join(contacts_dir, "contacts_manuels.txt"),
-            "discovered_contacts_file": os.path.join(contacts_dir, "discovered_email_contacts.txt"),
+            "discovered_contacts_file": os.path.join(
+                contacts_dir, "discovered_email_contacts.txt"
+            ),
         }
         for key, target_p in expected_files.items():
             cur_v: str = cfg.get("files", key, fallback="").strip()
             cur_v_abs: str = (
-                os.path.normcase(os.path.abspath(cur_v))
-                if os.path.isabs(cur_v)
-                else ""
+                os.path.normcase(os.path.abspath(cur_v)) if os.path.isabs(cur_v) else ""
             )
             if not cur_v_abs or not cur_v_abs.startswith(ws_norm + os.sep):
                 cfg.set("files", key, target_p)
@@ -250,7 +256,11 @@ class WorkspaceManager:
                     raw = cfg.get(sec, key).strip()
                     break
             val: str = raw or default_rel
-            return val if os.path.isabs(val) else os.path.abspath(os.path.join(ws_dir, val))
+            return (
+                val
+                if os.path.isabs(val)
+                else os.path.abspath(os.path.join(ws_dir, val))
+            )
 
         return {
             "workspace_root": ws_dir,
@@ -260,14 +270,32 @@ class WorkspaceManager:
             "contacts_dir": _get("contacts_dir", "contacts"),
             "transcriptions_dir": _get("transcriptions_dir", "transcriptions"),
             "results_dir": _get("results_dir", "results"),
-            "contacts_file": _get("contacts_file", os.path.join("contacts", "contacts.txt")),
-            "selected_extraction_contacts_file": _get("selected_extraction_contacts_file", os.path.join("contacts", "selected_extraction_contacts.txt")),
-            "mapping_file": _get("mapping_file", os.path.join("contacts", "mapping.json")),
-            "manual_contacts_file": _get("manual_contacts_file", os.path.join("contacts", "contacts_manuels.txt")),
-            "locations_file": _get("locations_file", os.path.join("contacts", "villes_masquees.txt")),
-            "audit_copy_file": _get("audit_copy_file", os.path.join("audits", "residual_names_copy.txt")),
-            "excluded_words_file": _get("excluded_words_file", os.path.join("contacts", "mots_exclus_dossier.txt")),
-            "audit_report_file": _get("audit_report_file", os.path.join("audits", "residual_names_audit.txt")),
+            "contacts_file": _get(
+                "contacts_file", os.path.join("contacts", "contacts.txt")
+            ),
+            "selected_extraction_contacts_file": _get(
+                "selected_extraction_contacts_file",
+                os.path.join("contacts", "selected_extraction_contacts.txt"),
+            ),
+            "mapping_file": _get(
+                "mapping_file", os.path.join("contacts", "mapping.json")
+            ),
+            "manual_contacts_file": _get(
+                "manual_contacts_file", os.path.join("contacts", "contacts_manuels.txt")
+            ),
+            "locations_file": _get(
+                "locations_file", os.path.join("contacts", "villes_masquees.txt")
+            ),
+            "audit_copy_file": _get(
+                "audit_copy_file", os.path.join("audits", "residual_names_copy.txt")
+            ),
+            "excluded_words_file": _get(
+                "excluded_words_file",
+                os.path.join("contacts", "mots_exclus_dossier.txt"),
+            ),
+            "audit_report_file": _get(
+                "audit_report_file", os.path.join("audits", "residual_names_audit.txt")
+            ),
         }
 
     def detect_zip_files(self, ini_path: str) -> List[str]:

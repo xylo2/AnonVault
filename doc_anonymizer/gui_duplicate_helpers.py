@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module gui_duplicate_helpers.py."""
+
 import os
 import tkinter as tk
 from tkinter import ttk
@@ -48,7 +49,9 @@ class DuplicateTableActionsMixin:
             mark: str = "✓ Garder" if is_kept else "✕ Ignorer"
             parity_suf: str = "odd" if group_parity[gid] == 1 else "even"
             row_tag: str = f"{'kept' if is_kept else 'ignored'}_{parity_suf}"
-            short_p: str = self._format_abbreviated_path(str(item.get("path") or ""), common_root)  # type: ignore[attr-defined]
+            short_p: str = self._format_abbreviated_path(
+                str(item.get("path") or ""), common_root
+            )  # type: ignore[attr-defined]
             tree.insert(
                 "",
                 "end",
@@ -67,12 +70,15 @@ class DuplicateTableActionsMixin:
             self.dup_filter_summary_var.set(  # type: ignore[attr-defined]
                 f"{kept_cnt} fichier(s) conservé(s) (vert) • {ign_cnt} doublon(s) ignoré(s) (rouge){root_hint}"
             )
+
     def _item_matches_folder_tag(self, item: Dict[str, Any], folder_tag: str) -> bool:
         """Indique si un élément appartient au sous-dossier sélectionné."""
         full_p: str = str(item.get("path") or "")
         common_root: str = getattr(self, "_dup_common_root", "")
         short_p: str = self._format_abbreviated_path(full_p, common_root)  # type: ignore[attr-defined]
-        parts_low: List[str] = [p.lower() for p in short_p.split(os.sep) if p and p != "…"]
+        parts_low: List[str] = [
+            p.lower() for p in short_p.split(os.sep) if p and p != "…"
+        ]
         parent_parts: List[str] = parts_low[:-1] if len(parts_low) > 1 else parts_low
         return folder_tag.lower() in parent_parts
 
@@ -86,7 +92,11 @@ class DuplicateTableActionsMixin:
         for item in getattr(self, "duplicate_filter_items", []):
             groups.setdefault(str(item.get("group_id") or ""), []).append(item)
         for grp_items in groups.values():
-            preferred = [it for it in grp_items if self._item_matches_folder_tag(it, target_folder)]
+            preferred = [
+                it
+                for it in grp_items
+                if self._item_matches_folder_tag(it, target_folder)
+            ]
             chosen = next(iter(preferred), next(iter(grp_items), None))
             for it in grp_items:
                 it["selected"] = it is chosen
@@ -109,7 +119,9 @@ class DuplicateTableActionsMixin:
             if not any(it.get("selected") for it in grp_items) and grp_items:
                 next(iter(grp_items))["selected"] = True
         self._render_duplicate_filter_tree()
-        self.status_var.set(f"Doublons du dossier « {target_folder} » ignorés (1 copie conservée).")
+        self.status_var.set(
+            f"Doublons du dossier « {target_folder} » ignorés (1 copie conservée)."
+        )
 
     def _bind_duplicate_hover_tooltip(self) -> None:
         """Affiche le chemin complet d'un doublon au survol de la souris."""
@@ -132,7 +144,9 @@ class DuplicateTableActionsMixin:
         def _on_motion(ev: Any) -> None:
             """Ouvre l'infobulle sur la ligne survolée."""
             iid: str = tree.identify_row(ev.y)
-            items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
+            items_list: List[Dict[str, Any]] = getattr(
+                self, "duplicate_filter_items", []
+            )
             if not iid or not iid.isdigit() or int(iid) >= len(items_list):
                 _hide()
                 return
@@ -145,8 +159,14 @@ class DuplicateTableActionsMixin:
             tw.wm_overrideredirect(True)
             tw.wm_geometry(f"+{int(ev.x_root) + 14}+{int(ev.y_root) + 12}")
             tk.Label(
-                tw, text=tip_txt, bg="#0f172a", fg="#ffffff",
-                font=("Segoe UI", 8), padx=10, pady=6, justify="left",
+                tw,
+                text=tip_txt,
+                bg="#0f172a",
+                fg="#ffffff",
+                font=("Segoe UI", 8),
+                padx=10,
+                pady=6,
+                justify="left",
             ).pack()
             tip_state["win"] = tw
             tip_state["iid"] = iid

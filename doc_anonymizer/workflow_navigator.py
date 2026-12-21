@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module workflow_navigator.py."""
+
 import os
 import threading
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
@@ -28,6 +29,7 @@ class WorkflowNavigator:
         self._cached_sig: Optional[Tuple[Any, ...]] = None
         self._cached_duplicates: List[Dict[str, Any]] = []
         self._cached_files: List[str] = []
+
     def compute_sources_signature(self) -> Tuple[Any, ...]:
         """Calcule une empreinte légère de l'état des liens et documents."""
         links_mtime: float = 0.0
@@ -40,7 +42,8 @@ class WorkflowNavigator:
         if os.path.isdir(self.docs_dir):
             for root_dir, dir_names, file_names in os.walk(self.docs_dir):
                 dir_names[:] = [
-                    d for d in dir_names
+                    d
+                    for d in dir_names
                     if d not in self.ignored_dirs and not d.startswith(".")
                 ]
                 for fname in sorted(file_names):
@@ -59,12 +62,14 @@ class WorkflowNavigator:
         if os.path.isdir(self.docs_dir):
             for _root, dir_names, file_names in os.walk(self.docs_dir):
                 dir_names[:] = [
-                    d for d in dir_names
+                    d
+                    for d in dir_names
                     if d not in self.ignored_dirs and not d.startswith(".")
                 ]
                 if file_names:
                     return True
         return False
+
     def trigger_background_scan(
         self, on_complete: Optional[Callable[[Dict[str, Any]], None]] = None
     ) -> bool:
@@ -84,7 +89,10 @@ class WorkflowNavigator:
             try:
                 expanded, _ = self.links_mgr.expand_linked_files(self.ignored_dirs)
                 dup_mgr = DuplicateFilesManager(
-                    {"workspace_root": self.workspace_root, "sources_dir": self.docs_dir}
+                    {
+                        "workspace_root": self.workspace_root,
+                        "sources_dir": self.docs_dir,
+                    }
                 )
                 dups: List[Dict[str, Any]] = dup_mgr.find_duplicate_items()
                 with self._lock:

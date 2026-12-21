@@ -3,6 +3,7 @@
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module contact_merger.py."""
+
 import os
 import re
 from typing import Dict, List, Optional, Set, Tuple
@@ -44,7 +45,9 @@ class ContactCatalogMerger:
                     if not line or line.startswith("#") or "=" not in line:
                         continue
                     left, right = line.split("=", 1)
-                    target, alias, _ = DocumentTextUtils.resolve_contact_pair(left, right)
+                    target, alias, _ = DocumentTextUtils.resolve_contact_pair(
+                        left, right
+                    )
                     if target and alias:
                         pairs.append((target, alias))
         except OSError:
@@ -81,7 +84,9 @@ class ContactCatalogMerger:
             return cand1
 
         if len(clean_last) >= 2:
-            cand2: str = f"{first_cap} {clean_last[:1].upper()}{clean_last[1:2].lower()}."
+            cand2: str = (
+                f"{first_cap} {clean_last[:1].upper()}{clean_last[1:2].lower()}."
+            )
             if cand2 not in used_aliases:
                 return cand2
 

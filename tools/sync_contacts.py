@@ -63,7 +63,10 @@ class ContactsSynchronizer:
             shutil.copy2(resolved_src, resolved_dst)
             print(f"[OK] '{resolved_src}' copié vers '{resolved_dst}'.", flush=True)
         else:
-            print(f"[INFO] Source et destination identiques ('{resolved_dst}').", flush=True)
+            print(
+                f"[INFO] Source et destination identiques ('{resolved_dst}').",
+                flush=True,
+            )
 
         target_manual: str = (
             manual_path
@@ -72,23 +75,28 @@ class ContactsSynchronizer:
         )
         if preserve_manual_rules:
             cls.ensure_manual_contacts_file(target_manual)
+
+
 def parse_args() -> argparse.Namespace:
     """Analyse les arguments CLI pour la copie de contacts.txt."""
     parser: argparse.ArgumentParser = argparse.ArgumentParser(
         description="Synchronise contacts.txt et prépare manual_contacts.txt."
     )
     parser.add_argument(
-        "-s", "--source",
+        "-s",
+        "--source",
         default=os.path.join(ROOT_DIR, "output_contacts", "contacts.txt"),
         help="Chemin du contacts.txt généré (défaut : output_contacts/contacts.txt).",
     )
     parser.add_argument(
-        "-d", "--dest",
+        "-d",
+        "--dest",
         default=os.path.join(ROOT_DIR, "output_contacts", "contacts.txt"),
         help="Chemin de destination (défaut : output_contacts/contacts.txt).",
     )
     parser.add_argument(
-        "-m", "--manual",
+        "-m",
+        "--manual",
         default=None,
         help="Chemin vers manual_contacts.txt (défaut : même dossier que dest).",
     )

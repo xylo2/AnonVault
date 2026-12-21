@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Helpers purs de tri, filtrage et domaines pour le tableau des contacts."""
+
 from typing import Any, Callable, Dict, List, Tuple
 from doc_anonymizer.contact_grouping_service import ContactGroupingService
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
@@ -40,6 +41,8 @@ def build_contact_sort_key(item: Dict[str, Any], sort_col: str) -> Tuple[Any, ..
     if sort_col == "count":
         return (cnt, alias_low)
     return (alias_low, src_low, doms_s, emails_s.lower(), phones_s)
+
+
 def build_domain_dropdown_options(items_list: List[Dict[str, Any]]) -> List[str]:
     """Construit la liste triée des domaines e-mail avec compteurs."""
     counts: Dict[str, int] = {}
@@ -69,11 +72,17 @@ def _matches_contact_filters(
     is_disc: bool = bool(item.get("is_discovered"))
     view_m: str = str(filters.get("view_mode") or "Tous")
     grp_m: str = str(filters.get("group_mode") or "Tous types")
-    if (view_m == "À trier" and dec != "undecided") or (view_m == "Gardés" and dec != "keep"):
+    if (view_m == "À trier" and dec != "undecided") or (
+        view_m == "Gardés" and dec != "keep"
+    ):
         return False
-    if (view_m == "Mis de côté" and dec != "ignore") or (view_m == "Fusionnés" and not is_grp):
+    if (view_m == "Mis de côté" and dec != "ignore") or (
+        view_m == "Fusionnés" and not is_grp
+    ):
         return False
-    if (view_m == "Découverts" and not is_disc) or (grp_m == "Fusionnés" and not is_grp):
+    if (view_m == "Découverts" and not is_disc) or (
+        grp_m == "Fusionnés" and not is_grp
+    ):
         return False
     if (grp_m == "Non fusionnés" and is_grp) or (grp_m == "Découverts" and not is_disc):
         return False
@@ -81,9 +90,13 @@ def _matches_contact_filters(
         return False
     doms = TreeviewTableHelper.extract_contact_domains(item.get("identifiers", []))
     dom_f: str = str(filters.get("dom_filter") or "")
-    if (dom_f == "__NONE__" and doms) or (dom_f and dom_f != "__NONE__" and dom_f not in doms):
+    if (dom_f == "__NONE__" and doms) or (
+        dom_f and dom_f != "__NONE__" and dom_f not in doms
+    ):
         return False
-    phones_s, emails_s = TreeviewTableHelper.split_contact_identifiers(item.get("identifiers", []))
+    phones_s, emails_s = TreeviewTableHelper.split_contact_identifiers(
+        item.get("identifiers", [])
+    )
     return matches_fn(
         str(filters.get("query") or ""),
         str(item.get("display_name") or ""),

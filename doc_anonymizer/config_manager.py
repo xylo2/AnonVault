@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 """Module config_manager.py."""
+
 import configparser
 import os
 import re
@@ -49,25 +50,37 @@ class PipelineConfig:
             "output_contacts/selected_extraction_contacts.txt",
         )
         self.indexed_contacts_file: str = self._resolve_path(
-            "files", "output_file", "output_contacts/.intermediates/indexed_contacts.txt"
+            "files",
+            "output_file",
+            "output_contacts/.intermediates/indexed_contacts.txt",
         )
         self.anonymized_contacts_file: str = self._resolve_path(
-            "files", "anonymized_output_file", "output_contacts/.intermediates/anonymized_contacts.txt"
+            "files",
+            "anonymized_output_file",
+            "output_contacts/.intermediates/anonymized_contacts.txt",
         )
         self.deduplicated_contacts_file: str = self._resolve_path(
-            "files", "deduplicated_output_file", "output_contacts/.intermediates/deduplicated_contacts.txt"
+            "files",
+            "deduplicated_output_file",
+            "output_contacts/.intermediates/deduplicated_contacts.txt",
         )
         self.surnames_contacts_file: str = self._resolve_path(
-            "paths", "surnames_contacts_file", "output_contacts/.intermediates/contact_surnames.txt"
+            "paths",
+            "surnames_contacts_file",
+            "output_contacts/.intermediates/contact_surnames.txt",
         )
         self.manual_contacts_file: str = self._resolve_path(
             "paths", "manual_contacts_file", "output_contacts/manual_contacts.txt"
         )
         self.discovered_contacts_file: str = self._resolve_path(
-            "paths", "discovered_contacts_file", "output_contacts/discovered_email_contacts.txt"
+            "paths",
+            "discovered_contacts_file",
+            "output_contacts/discovered_email_contacts.txt",
         )
         self.discovered_chats_file: str = self._resolve_path(
-            "paths", "discovered_chats_file", "output_contacts/discovered_chat_contacts.txt"
+            "paths",
+            "discovered_chats_file",
+            "output_contacts/discovered_chat_contacts.txt",
         )
         self.all_sms_numbers_file: str = self._resolve_path(
             "paths", "all_sms_numbers_file", "audits/all_sms_numbers.txt"
@@ -128,9 +141,7 @@ class PipelineConfig:
         )
         self.min_audit_occurrences: int = max(
             1,
-            self._parser.getint(
-                "anonymization", "min_audit_occurrences", fallback=1
-            ),
+            self._parser.getint("anonymization", "min_audit_occurrences", fallback=1),
         )
         self.mask_ssn: bool = self._parser.getboolean(
             "anonymization", "mask_ssn", fallback=True
@@ -214,6 +225,7 @@ class PipelineConfig:
         self.excluded_words: Set[str] = set()
         self.domain_aliases: Dict[str, str] = {}
         self.load_external_lists()
+
     def load_external_lists(self) -> None:
         """Fonction load_external_lists."""
         self.known_first_names = self._load_word_set(self.first_names_file)
@@ -231,7 +243,9 @@ class PipelineConfig:
 
     def _load_or_create_salt(self) -> str:
         """Fonction _load_or_create_salt."""
-        ini_salt: str = self._parser.get("anonymization", "secret_salt", fallback="").strip()
+        ini_salt: str = self._parser.get(
+            "anonymization", "secret_salt", fallback=""
+        ).strip()
         if ini_salt and ini_salt != "REMPLACER_PAR_UNE_CHAINE_ALEATOIRE_UNIQUE":
             return ini_salt
         salt_file: str = os.path.join(self.base_dir, ".secret_salt")
@@ -290,9 +304,17 @@ class PipelineConfig:
             m_fr = re.fullmatch(r"(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})", raw_d)
             m_iso = re.fullmatch(r"(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})", raw_d)
             if m_fr:
-                dd, mm, yyyy = m_fr.group(1).zfill(2), m_fr.group(2).zfill(2), m_fr.group(3)
+                dd, mm, yyyy = (
+                    m_fr.group(1).zfill(2),
+                    m_fr.group(2).zfill(2),
+                    m_fr.group(3),
+                )
             elif m_iso:
-                yyyy, mm, dd = m_iso.group(1), m_iso.group(2).zfill(2), m_iso.group(3).zfill(2)
+                yyyy, mm, dd = (
+                    m_iso.group(1),
+                    m_iso.group(2).zfill(2),
+                    m_iso.group(3).zfill(2),
+                )
             else:
                 continue
             d_pat: str = str(int(dd)) if int(dd) >= 10 else f"0?{int(dd)}"

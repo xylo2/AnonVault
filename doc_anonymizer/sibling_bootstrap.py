@@ -31,9 +31,7 @@ def resolve_sibling_paths(repo_name: str) -> List[str]:
     return [os.path.realpath(p) for p in candidates if os.path.isdir(p)]
 
 
-def ensure_sibling_path(
-    repo_name: str, purge_cached_module: bool = False
-) -> List[str]:
+def ensure_sibling_path(repo_name: str, purge_cached_module: bool = False) -> List[str]:
     """Ajoute en tête de sys.path les dossiers src/racine d'un dépôt frère."""
     added: List[str] = []
     for cand in reversed(resolve_sibling_paths(repo_name)):

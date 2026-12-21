@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module gui_duplicate_table_mixin.py."""
+
 import os
 import sys
 import threading
@@ -43,6 +44,7 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
         except ValueError:
             pass
         return full_path
+
     @staticmethod
     def _extract_discriminator_folders(paths: List[str], common_root: str) -> List[str]:
         """Extrait les sous-dossiers discriminants pour le filtrage rapide."""
@@ -99,8 +101,10 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
         if hasattr(self, "_set_background_task"):
             self._set_background_task("dups_load", "Analyse des doublons (SHA-256)...")  # type: ignore[attr-defined]
         self._start_duplicate_bg_loader(ini_path)
+
     def _start_duplicate_bg_loader(self, ini_path: str) -> None:
         """Démarre le thread secondaire de calcul SHA-256 des doublons."""
+
         def _bg() -> None:
             """Calcule les empreintes SHA-256 hors du thread principal."""
             try:
@@ -152,6 +156,7 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
                 self.duplicate_filter_tree.selection_remove(  # type: ignore[attr-defined]
                     self.duplicate_filter_tree.selection()  # type: ignore[attr-defined]
                 )
+
     def _toggle_selected_duplicate_filter(self, _event: object = None) -> None:
         """Bascule en lot toutes les lignes de doublons sélectionnées au clavier."""
         sel = self.duplicate_filter_tree.selection()  # type: ignore[attr-defined]

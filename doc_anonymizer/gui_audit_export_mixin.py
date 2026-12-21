@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module gui_audit_export_mixin.py."""
+
 import json
 import os
 import sys
@@ -43,13 +44,12 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             self._ensure_page_built("export")  # type: ignore[attr-defined]
         choice: str = self.prompt_choice_var.get()  # type: ignore[attr-defined]
         templates = self.controller.AI_PROMPT_TEMPLATES
-        idx: int = next(
-            (i for i, (lbl, _) in enumerate(templates) if lbl == choice), 0
-        )
+        idx: int = next((i for i, (lbl, _) in enumerate(templates) if lbl == choice), 0)
         if 0 <= idx < len(templates):
             _, body = templates[idx]
             self.txt_prompt_preview.delete("1.0", "end")  # type: ignore[attr-defined]
             self.txt_prompt_preview.insert("1.0", body)  # type: ignore[attr-defined]
+
     def _copy_selected_prompt(self) -> None:
         """Copie la requête IA affichée dans le presse-papiers."""
         if hasattr(self, "_ensure_page_built"):
@@ -68,9 +68,13 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             return
         nb_pdfs, nb_zones, out_dir = self.controller.redact_workspace_pdfs(ini_path)
         if nb_pdfs == 0:
-            messagebox.showinfo("Aucun PDF", "Aucun fichier PDF trouvé dans ce dossier.")
+            messagebox.showinfo(
+                "Aucun PDF", "Aucun fichier PDF trouvé dans ce dossier."
+            )
             return
-        self.status_var.set(f"{nb_pdfs} PDF caviardé(s) ({nb_zones} zone(s) masquée(s)).")
+        self.status_var.set(
+            f"{nb_pdfs} PDF caviardé(s) ({nb_zones} zone(s) masquée(s))."
+        )
         messagebox.showinfo(
             "Caviardage PDF terminé",
             f"{nb_pdfs} PDF caviardé(s) ({nb_zones} zone(s) masquée(s)) :\n{out_dir}",
@@ -80,13 +84,17 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
     def _load_audit_counts_map(self, ini_path: str) -> Dict[str, int]:
         """Charge les compteurs d'occurrences depuis .anonymization_state.json."""
         paths = self.controller.resolve_workspace_paths(ini_path)
-        state_file: str = os.path.join(paths["results_dir"], ".anonymization_state.json")
+        state_file: str = os.path.join(
+            paths["results_dir"], ".anonymization_state.json"
+        )
         if not os.path.isfile(state_file):
             return {}
         try:
             with open(state_file, "r", encoding="utf-8") as f_st:
                 payload = json.load(f_st)
-            raw_counts = payload.get("compteur_paires", {}) if isinstance(payload, dict) else {}
+            raw_counts = (
+                payload.get("compteur_paires", {}) if isinstance(payload, dict) else {}
+            )
             if isinstance(raw_counts, dict):
                 normalized_map: Dict[str, int] = {}
                 for k, v in raw_counts.items():
@@ -97,6 +105,7 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
         except (OSError, ValueError, json.JSONDecodeError):
             pass
         return {}
+
     def _refresh_audit_list(self, keep_index: int = 0) -> None:
         """Actualise le tableau des noms propres résiduels avec occurrences."""
         if hasattr(self, "_ensure_page_built"):
@@ -110,7 +119,9 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             return
         paths = self.controller.resolve_workspace_paths(ini_path)
         has_trans: bool = bool(
-            AuditReviewService._iter_transcription_files(paths.get("transcriptions_dir", ""))
+            AuditReviewService._iter_transcription_files(
+                paths.get("transcriptions_dir", "")
+            )
         )
         candidates = self.controller.load_audit_candidates(ini_path)
         counts_map: Dict[str, int] = self._load_audit_counts_map(ini_path)
@@ -157,6 +168,7 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
                 cand_txt, alias_txt = vals
                 pairs.append((str(cand_txt).strip(), str(alias_txt).strip(), row_idx))
         return pairs
+
     def _get_selected_audit_pair(self) -> Optional[Tuple[str, str, int]]:
         """Retourne la première paire sélectionnée dans le tableau d'audit."""
         pairs = self._get_selected_audit_pairs()
@@ -175,15 +187,22 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
         """Ouvre l'aperçu Avant / Après pour la ligne d'audit active."""
         pair = self._get_selected_audit_pair()
         if pair is None:
-            messagebox.showinfo("Sélection requise", "Cliquez d'abord sur une ligne du tableau.")
+            messagebox.showinfo(
+                "Sélection requise", "Cliquez d'abord sur une ligne du tableau."
+            )
             return
         cand_txt, default_alias, _ = pair
         alias_txt: str = self.audit_alias_edit_var.get().strip() or default_alias  # type: ignore[attr-defined]
         ini_path: str = self.current_ini_var.get()
         paths = self.controller.resolve_workspace_paths(ini_path)
-        occs = AuditReviewService.load_audit_occurrences(paths, cand_txt, alias=alias_txt)
+        occs = AuditReviewService.load_audit_occurrences(
+            paths, cand_txt, alias=alias_txt
+        )
         BeforeAfterPreviewDialog(
-            self, cand_txt, alias_txt, occs,  # type: ignore[arg-type]
+            self,
+            cand_txt,
+            alias_txt,
+            occs,  # type: ignore[arg-type]
             on_approve=self._approve_selected_audit,
             on_exclude=self._exclude_selected_audit,
         )
@@ -194,10 +213,14 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
         if not pairs:
             return
         ini_path: str = self.current_ini_var.get()
-        custom_alias: str = self.audit_alias_edit_var.get().strip() if len(pairs) == 1 else ""  # type: ignore[attr-defined]
+        custom_alias: str = (
+            self.audit_alias_edit_var.get().strip() if len(pairs) == 1 else ""
+        )  # type: ignore[attr-defined]
         first_idx: int = min(idx for _, _, idx in pairs)
         for cand_txt, default_alias, _ in pairs:
-            self.controller.approve_audit_mask(ini_path, cand_txt, custom_alias or default_alias)
+            self.controller.approve_audit_mask(
+                ini_path, cand_txt, custom_alias or default_alias
+            )
         self._refresh_audit_list(keep_index=first_idx)
         self.status_var.set(f"{len(pairs)} règle(s) de masquage ajoutée(s).")
 
@@ -212,6 +235,7 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             self.controller.exclude_audit_false_positive(ini_path, cand_txt)
         self._refresh_audit_list(keep_index=first_idx)
         self.status_var.set(f"{len(pairs)} faux positif(s) ignoré(s).")
+
     def _apply_audit_and_go_export(self) -> None:
         """Relance l'anonymisation avec les règles validées puis ouvre l'export."""
         self._start_job("anonymize_only", go_export_after=True)  # type: ignore[attr-defined]
@@ -233,7 +257,8 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
             return
         self.status_var.set(f"Pack Avocat prêt : {count} pièce(s) numérotée(s).")
         messagebox.showinfo(
-            "Pack Avocat Nominatif prêt", f"{count} pièce(s) numérotée(s) !\n{out_folder}"
+            "Pack Avocat Nominatif prêt",
+            f"{count} pièce(s) numérotée(s) !\n{out_folder}",
         )
         self._open_path_in_os(out_folder)  # type: ignore[attr-defined]
 
@@ -247,11 +272,17 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
         selected_set: Optional[Set[str]] = None
         if self.lawyer_filter_mode_var.get() == "ai_list":  # type: ignore[attr-defined]
             raw_list: str = self.txt_ai_pieces_list.get("1.0", "end-1c").strip()  # type: ignore[attr-defined]
-            selected_set = self.controller.resolve_ai_selected_extracted_files(ini_path, raw_list)
+            selected_set = self.controller.resolve_ai_selected_extracted_files(
+                ini_path, raw_list
+            )
             if not selected_set:
-                messagebox.showwarning("Aucune pièce reconnue", "Aucun chemin valide trouvé.")
+                messagebox.showwarning(
+                    "Aucune pièce reconnue", "Aucun chemin valide trouvé."
+                )
                 return
-        out_dir: str = os.path.join(os.path.dirname(os.path.abspath(ini_path)), "pack_avocat")
+        out_dir: str = os.path.join(
+            os.path.dirname(os.path.abspath(ini_path)), "pack_avocat"
+        )
         is_sync: bool = (
             getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
         ) and not getattr(self, "_force_async_bg", False)
@@ -259,11 +290,16 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
         def _work() -> Tuple[int, str]:
             """Construit le recueil Word, le bordereau CSV et copie les médias."""
             from doc_anonymizer.dossier_exporter import LawyerDossierExporter
+
             exporter = LawyerDossierExporter(
-                results_dir=paths["results_dir"], export_dir=out_dir,
-                transcriptions_dir=paths["transcriptions_dir"], sources_dir=paths["sources_dir"],
-                mapping_file=paths["mapping_file"], selected_extracted_files=selected_set,
-                date_filter=cfg.date_filter, clean_metadata=cfg.clean_metadata_before_export,
+                results_dir=paths["results_dir"],
+                export_dir=out_dir,
+                transcriptions_dir=paths["transcriptions_dir"],
+                sources_dir=paths["sources_dir"],
+                mapping_file=paths["mapping_file"],
+                selected_extracted_files=selected_set,
+                date_filter=cfg.date_filter,
+                clean_metadata=cfg.clean_metadata_before_export,
             )
             return exporter.export_lawyer_pack()
 

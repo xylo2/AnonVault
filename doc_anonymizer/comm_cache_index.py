@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 """Module comm_cache_index.py."""
+
 import hashlib
 import json
 import os

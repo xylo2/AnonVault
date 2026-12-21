@@ -7,7 +7,10 @@ import os
 import re
 import shutil
 from typing import Any, Dict, List, Set, Tuple
-from doc_anonymizer.contact_csv_importer import ContactCatalogImporter, normalize_phone_identifier
+from doc_anonymizer.contact_csv_importer import (
+    ContactCatalogImporter,
+    normalize_phone_identifier,
+)
 from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
 from doc_anonymizer.duplicate_files_manager import DuplicateFilesManager
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
@@ -47,7 +50,11 @@ class SmsFilterManager:
     @staticmethod
     def is_sms_backup_xml(xml_path: str) -> bool:
         """Vérifie si un fichier .xml est un export SMS/MMS (SMS Backup & Restore)."""
-        if not xml_path or not os.path.isfile(xml_path) or not xml_path.lower().endswith(".xml"):
+        if (
+            not xml_path
+            or not os.path.isfile(xml_path)
+            or not xml_path.lower().endswith(".xml")
+        ):
             return False
         try:
             with open(xml_path, "r", encoding="utf-8", errors="ignore") as f_in:
@@ -55,11 +62,14 @@ class SmsFilterManager:
             return any(tag in head for tag in ("<smses", "<sms ", "<mms "))
         except OSError:
             return False
+
     def known_phone_names_map(self) -> Dict[str, str]:
         """Associe chaque numéro connu à son libellé dans le carnet."""
         known: Dict[str, str] = {}
         for item in self.importer.load_filter_items():
-            label: str = str(item.get("display_name") or item.get("alias") or "").strip()
+            label: str = str(
+                item.get("display_name") or item.get("alias") or ""
+            ).strip()
             for ident in item.get("identifiers", []):
                 norm: str = self._canonical_phone(str(ident))
                 if norm and "@" not in norm and label:
@@ -97,7 +107,9 @@ class SmsFilterManager:
         """Déplace ou copie un fichier XML SMS vers sms_exports/."""
         dest_dir: str = os.path.join(self.paths["sources_dir"], "sms_exports")
         os.makedirs(dest_dir, exist_ok=True)
-        if os.path.abspath(os.path.dirname(source_xml_path)) == os.path.abspath(dest_dir):
+        if os.path.abspath(os.path.dirname(source_xml_path)) == os.path.abspath(
+            dest_dir
+        ):
             return source_xml_path
         dest_path: str = ContactCatalogImporter._unique_dest_path(
             dest_dir, os.path.basename(source_xml_path)
@@ -116,8 +128,11 @@ class SmsFilterManager:
 
     def _get_cache_file_path(self) -> str:
         """Retourne le chemin vers le cache disque SMS."""
-        ws_root: str = self.paths.get("workspace_root") or os.path.dirname(self.paths["contacts_dir"])
+        ws_root: str = self.paths.get("workspace_root") or os.path.dirname(
+            self.paths["contacts_dir"]
+        )
         return os.path.join(ws_root, "audits", ".sms_numbers_cache.json")
+
     def _scan_xml_files_cached(self, xml_files: List[str]) -> Dict[str, Dict[str, Any]]:
         """Inspecte les exports SMS via DocumentExtractor.inspect_sms_xml avec cache disque."""
         sig: List[List[Any]] = []
@@ -133,7 +148,11 @@ class SmsFilterManager:
             try:
                 with open(cache_path, "r", encoding="utf-8") as f_c:
                     cached = json.load(f_c)
-                if isinstance(cached, dict) and cached.get("signature") == sig and isinstance(cached.get("stats"), dict):
+                if (
+                    isinstance(cached, dict)
+                    and cached.get("signature") == sig
+                    and isinstance(cached.get("stats"), dict)
+                ):
                     return dict(cached["stats"])
             except (OSError, json.JSONDecodeError):
                 pass
@@ -149,7 +168,9 @@ class SmsFilterManager:
                 norm_num: str = self._canonical_phone(raw_num)
                 if not norm_num:
                     continue
-                entry = stats.setdefault(norm_num, {"phone": norm_num, "name": "", "count": 0})
+                entry = stats.setdefault(
+                    norm_num, {"phone": norm_num, "name": "", "count": 0}
+                )
                 entry["count"] = int(entry["count"]) + int(info.get("count", 0))
                 if not entry["name"] and info.get("name"):
                     entry["name"] = str(info["name"])
@@ -167,14 +188,18 @@ class SmsFilterManager:
 
     def load_number_filter_items(self) -> List[Dict[str, Any]]:
         """Charge les numéros SMS détectés et leur état de sélection."""
-        wl_file: str = os.path.join(self.paths["contacts_dir"], "whitelist_contacts.json")
+        wl_file: str = os.path.join(
+            self.paths["contacts_dir"], "whitelist_contacts.json"
+        )
         existing_wl: Set[str] = set()
         if os.path.isfile(wl_file):
             try:
                 with open(wl_file, "r", encoding="utf-8") as f_wl:
                     data = json.load(f_wl)
                 if isinstance(data, list):
-                    existing_wl = {self._canonical_phone(str(x)) for x in data if str(x).strip()}
+                    existing_wl = {
+                        self._canonical_phone(str(x)) for x in data if str(x).strip()
+                    }
             except (OSError, json.JSONDecodeError):
                 pass
         known_names: Dict[str, str] = self.known_phone_names_map()
@@ -183,23 +208,41 @@ class SmsFilterManager:
         items: List[Dict[str, Any]] = []
         for norm_num, info in sorted(stats.items(), key=self._stat_sort_key):
             short_flag: bool = self.is_short_number(norm_num)
-            is_kept: bool = (norm_num in existing_wl) if existing_wl else (norm_num in known_names and not short_flag)
-            resolved_name: str = known_names.get(norm_num) or str(info.get("name") or "")
-            default_lbl: str = "[Numéro court / Automate]" if short_flag else "Correspondant SMS non enregistré"
-            disp_name: str = f"[Numéro court] {resolved_name}" if (short_flag and resolved_name) else (resolved_name or default_lbl)
-            items.append({
-                "phone": norm_num,
-                "display_name": disp_name,
-                "count": int(info.get("count", 0)),
-                "is_short": short_flag,
-                "selected": is_kept,
-            })
+            is_kept: bool = (
+                (norm_num in existing_wl)
+                if existing_wl
+                else (norm_num in known_names and not short_flag)
+            )
+            resolved_name: str = known_names.get(norm_num) or str(
+                info.get("name") or ""
+            )
+            default_lbl: str = (
+                "[Numéro court / Automate]"
+                if short_flag
+                else "Correspondant SMS non enregistré"
+            )
+            disp_name: str = (
+                f"[Numéro court] {resolved_name}"
+                if (short_flag and resolved_name)
+                else (resolved_name or default_lbl)
+            )
+            items.append(
+                {
+                    "phone": norm_num,
+                    "display_name": disp_name,
+                    "count": int(info.get("count", 0)),
+                    "is_short": short_flag,
+                    "selected": is_kept,
+                }
+            )
         return items
 
     def save_number_filter_selection(self, items: List[Dict[str, Any]]) -> int:
         """Enregistre la sélection des numéros SMS dans whitelist_contacts.json."""
         os.makedirs(self.paths["contacts_dir"], exist_ok=True)
-        wl_file: str = os.path.join(self.paths["contacts_dir"], "whitelist_contacts.json")
+        wl_file: str = os.path.join(
+            self.paths["contacts_dir"], "whitelist_contacts.json"
+        )
         current_entries: List[str] = []
         if os.path.isfile(wl_file):
             try:
@@ -209,9 +252,19 @@ class SmsFilterManager:
                     current_entries = [str(x).strip() for x in data if str(x).strip()]
             except (OSError, json.JSONDecodeError):
                 current_entries = []
-        managed_phones: Set[str] = {self._canonical_phone(str(it.get("phone") or "")) for it in items}
-        kept_phones: List[str] = [self._canonical_phone(str(it.get("phone") or "")) for it in items if it.get("selected") and str(it.get("phone") or "").strip()]
-        preserved: List[str] = [val for val in current_entries if self._canonical_phone(val) not in managed_phones]
+        managed_phones: Set[str] = {
+            self._canonical_phone(str(it.get("phone") or "")) for it in items
+        }
+        kept_phones: List[str] = [
+            self._canonical_phone(str(it.get("phone") or ""))
+            for it in items
+            if it.get("selected") and str(it.get("phone") or "").strip()
+        ]
+        preserved: List[str] = [
+            val
+            for val in current_entries
+            if self._canonical_phone(val) not in managed_phones
+        ]
         merged: List[str] = list(dict.fromkeys(preserved + kept_phones))
         with open(wl_file, "w", encoding="utf-8") as f_out:
             json.dump(merged, f_out, ensure_ascii=False, indent=2)

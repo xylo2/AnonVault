@@ -113,14 +113,20 @@ class ChatFilterManager:
 
     def _load_whitelist_titles(self) -> Optional[Set[str]]:
         """Charge les titres autorisés depuis whitelist_chats.json s'il existe."""
-        wl_chat_file: str = os.path.join(self.paths["contacts_dir"], "whitelist_chats.json")
+        wl_chat_file: str = os.path.join(
+            self.paths["contacts_dir"], "whitelist_chats.json"
+        )
         if not os.path.isfile(wl_chat_file):
             return None
         try:
             with open(wl_chat_file, "r", encoding="utf-8") as f_wc:
                 data = json.load(f_wc)
             if isinstance(data, list):
-                return {DocumentTextUtils.normalize_word(str(x)) for x in data if str(x).strip()}
+                return {
+                    DocumentTextUtils.normalize_word(str(x))
+                    for x in data
+                    if str(x).strip()
+                }
         except (OSError, json.JSONDecodeError):
             pass
         return None
@@ -147,7 +153,11 @@ class ChatFilterManager:
                         norm_t: str = DocumentTextUtils.normalize_word(
                             str(entry.get("conversation") or entry.get("title") or "")
                         )
-                        is_kept: bool = (norm_t in existing_titles) if existing_titles is not None else True
+                        is_kept: bool = (
+                            (norm_t in existing_titles)
+                            if existing_titles is not None
+                            else True
+                        )
                         restored.append({**entry, "selected": is_kept})
                     return restored
             except (OSError, json.JSONDecodeError):
@@ -158,25 +168,33 @@ class ChatFilterManager:
             meta = self._inspect_chat_metadata(fp)
             norm_k: str = os.path.normpath(fp)
             norm_t = DocumentTextUtils.normalize_word(str(meta["title"]))
-            is_kept = (norm_t in existing_titles) if existing_titles is not None else True
-            items.append({
-                "file_path": norm_k,
-                "path": norm_k,
-                "platform": meta["platform"],
-                "title": meta["title"],
-                "conversation": meta["title"],
-                "participants": list(meta["participants"]),
-                "participants_display": ", ".join(meta["participants"]) if meta["participants"] else "Interlocuteurs non nommés",
-                "count": int(meta["count"]),
-                "messages_count": int(meta["count"]),
-                "selected": is_kept,
-            })
+            is_kept = (
+                (norm_t in existing_titles) if existing_titles is not None else True
+            )
+            items.append(
+                {
+                    "file_path": norm_k,
+                    "path": norm_k,
+                    "platform": meta["platform"],
+                    "title": meta["title"],
+                    "conversation": meta["title"],
+                    "participants": list(meta["participants"]),
+                    "participants_display": ", ".join(meta["participants"])
+                    if meta["participants"]
+                    else "Interlocuteurs non nommés",
+                    "count": int(meta["count"]),
+                    "messages_count": int(meta["count"]),
+                    "selected": is_kept,
+                }
+            )
         items.sort(key=lambda it: (-int(it["count"]), str(it["conversation"]).lower()))
         try:
             os.makedirs(self.audits_dir, exist_ok=True)
             DocumentTextUtils.atomic_write_text(
                 self.cache_file,
-                json.dumps({"signature": sig, "metas": items}, ensure_ascii=False, indent=2),
+                json.dumps(
+                    {"signature": sig, "metas": items}, ensure_ascii=False, indent=2
+                ),
             )
         except OSError:
             pass
@@ -192,14 +210,20 @@ class ChatFilterManager:
         seen: Set[str] = set()
         for it in items:
             if it.get("selected"):
-                title: str = str(it.get("conversation") or it.get("title") or "").strip()
+                title: str = str(
+                    it.get("conversation") or it.get("title") or ""
+                ).strip()
                 norm_t: str = DocumentTextUtils.normalize_word(title)
                 if title and norm_t and norm_t not in seen:
                     seen.add(norm_t)
                     selected_titles.append(title)
         os.makedirs(self.paths["contacts_dir"], exist_ok=True)
-        wl_chat_file: str = os.path.join(self.paths["contacts_dir"], "whitelist_chats.json")
-        DocumentTextUtils.atomic_write_text(wl_chat_file, json.dumps(selected_titles, ensure_ascii=False, indent=2))
+        wl_chat_file: str = os.path.join(
+            self.paths["contacts_dir"], "whitelist_chats.json"
+        )
+        DocumentTextUtils.atomic_write_text(
+            wl_chat_file, json.dumps(selected_titles, ensure_ascii=False, indent=2)
+        )
         return len(selected_titles)
 
     def save_conversation_selection(self, items: List[Dict[str, Any]]) -> int:

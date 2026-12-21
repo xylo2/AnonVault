@@ -51,9 +51,13 @@ def _auto_insert_missing_docstrings(filepath: str) -> bool:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             if not ast.get_docstring(node) and node.body:
                 first_stmt = node.body[0]
-                indent: str = " " * getattr(first_stmt, "col_offset", node.col_offset + 4)
+                indent: str = " " * getattr(
+                    first_stmt, "col_offset", node.col_offset + 4
+                )
                 kind: str = "Classe" if isinstance(node, ast.ClassDef) else "Fonction"
-                inserts.append((first_stmt.lineno - 1, f'{indent}"""{kind} {node.name}."""'))
+                inserts.append(
+                    (first_stmt.lineno - 1, f'{indent}"""{kind} {node.name}."""')
+                )
 
     if not inserts:
         return False
@@ -62,6 +66,8 @@ def _auto_insert_missing_docstrings(filepath: str) -> bool:
     with open(filepath, "w", encoding="utf-8", newline="\n") as f_out:
         f_out.write("\n".join(lines) + "\n")
     return True
+
+
 def check_file(filepath: str, check_docstrings: bool = True) -> List[str]:
     """Audite un fichier Python (licence SPDX GPL v3, backticks, docstrings)."""
     errors: List[str] = []
@@ -82,7 +88,9 @@ def check_file(filepath: str, check_docstrings: bool = True) -> List[str]:
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             if not ast.get_docstring(node):
-                errors.append(f"{rel}:{node.lineno}: docstring manquante sur {node.name}")
+                errors.append(
+                    f"{rel}:{node.lineno}: docstring manquante sur {node.name}"
+                )
     return errors
 
 
@@ -111,7 +119,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         for err in all_errors:
             print(f"[ERREUR REGLE] {err}", flush=True)
         return 1
-    print("[OK] Toutes les règles de code sont respectées sur l'ensemble du projet.", flush=True)
+    print(
+        "[OK] Toutes les règles de code sont respectées sur l'ensemble du projet.",
+        flush=True,
+    )
     return 0
 
 

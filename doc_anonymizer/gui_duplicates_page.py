@@ -31,15 +31,21 @@ class GuiDuplicatesPageMixin:
         )
         self.dup_filter_summary_var = tk.StringVar(value="0 doublon(s).")
         tk.Label(
-            top, textvariable=self.dup_filter_summary_var,
-            bg=UI_COLORS["card"], fg="#1d4ed8", font=("Segoe UI", 8, "bold"),
+            top,
+            textvariable=self.dup_filter_summary_var,
+            bg=UI_COLORS["card"],
+            fg="#1d4ed8",
+            font=("Segoe UI", 8, "bold"),
         ).pack(anchor="w", pady=(0, 6))
 
         bar_folder = tk.Frame(top, bg=UI_COLORS["card"])
         bar_folder.pack(fill="x", pady=(0, 6))
         tk.Label(
-            bar_folder, text="Dossier :", bg=UI_COLORS["card"],
-            fg=UI_COLORS["text"], font=("Segoe UI", 8, "bold"),
+            bar_folder,
+            text="Dossier :",
+            bg=UI_COLORS["card"],
+            fg=UI_COLORS["text"],
+            font=("Segoe UI", 8, "bold"),
         ).pack(side="left", padx=(0, 6))
         self.dup_priority_folder_var = tk.StringVar(value="Aucun sous-dossier")
         self.combo_dup_folder = make_modern_dropdown(
@@ -47,42 +53,54 @@ class GuiDuplicatesPageMixin:
         )
         self.combo_dup_folder.pack(side="left", padx=(0, 6))
         make_styled_button(
-            bar_folder, text="Garder en priorité",
+            bar_folder,
+            text="Garder en priorité",
             command=self._prioritize_duplicate_folder,  # type: ignore[attr-defined]
             variant="primary",
         ).pack(side="left", padx=(0, 6))
         make_styled_button(
-            bar_folder, text="Ignorer ce dossier",
+            bar_folder,
+            text="Ignorer ce dossier",
             command=self._ignore_duplicate_folder,  # type: ignore[attr-defined]
             variant="danger_soft",
         ).pack(side="left")
         bar_sel = tk.Frame(top, bg=UI_COLORS["card"])
         bar_sel.pack(fill="x")
         make_styled_button(
-            bar_sel, text="1 copie / groupe",
+            bar_sel,
+            text="1 copie / groupe",
             command=self._reset_default_duplicates_selection,  # type: ignore[attr-defined]
             variant="secondary",
         ).pack(side="left")
         make_styled_button(
-            bar_sel, text="✕ Ignorer sélection",
+            bar_sel,
+            text="✕ Ignorer sélection",
             command=lambda: self._set_selected_duplicates_state(False),  # type: ignore[attr-defined]
             variant="danger_soft",
         ).pack(side="right")
         make_styled_button(
-            bar_sel, text="✓ Garder sélection",
+            bar_sel,
+            text="✓ Garder sélection",
             command=lambda: self._set_selected_duplicates_state(True),  # type: ignore[attr-defined]
             variant="secondary",
         ).pack(side="right", padx=(0, 6))
         table_card = tk.Frame(
-            parent, bg=UI_COLORS["card"],
+            parent,
+            bg=UI_COLORS["card"],
             highlightbackground=UI_COLORS["border"],
-            highlightthickness=1, padx=4, pady=4,
+            highlightthickness=1,
+            padx=4,
+            pady=4,
         )
         table_card.pack(fill="both", expand=True, pady=(0, 8))
         cols = ("keep", "group", "filename", "size", "path")
         self.duplicate_filter_tree = ttk.Treeview(
-            table_card, columns=cols, show="headings",
-            selectmode="extended", style="Modern.Treeview", height=8,
+            table_card,
+            columns=cols,
+            show="headings",
+            selectmode="extended",
+            style="Modern.Treeview",
+            height=8,
         )
         headers = (
             ("keep", "STATUT", 95),
@@ -96,7 +114,8 @@ class GuiDuplicatesPageMixin:
             anc = "center" if col_id in ("keep", "group", "size") else "w"
             self.duplicate_filter_tree.column(col_id, width=w, anchor=anc)
         sb = ttk.Scrollbar(
-            table_card, orient="vertical",
+            table_card,
+            orient="vertical",
             command=self.duplicate_filter_tree.yview,
         )
         self.duplicate_filter_tree.configure(yscrollcommand=sb.set)
@@ -109,32 +128,48 @@ class GuiDuplicatesPageMixin:
         TreeviewTableHelper.bind_row_context_menu(
             self.duplicate_filter_tree,
             lambda sel: [
-                (f"✓ Garder ({len(sel)})", lambda: self._set_selected_duplicates_state(True)),  # type: ignore[attr-defined]
-                (f"✕ Ignorer ({len(sel)})", lambda: self._set_selected_duplicates_state(False)),  # type: ignore[attr-defined]
+                (
+                    f"✓ Garder ({len(sel)})",
+                    lambda: self._set_selected_duplicates_state(True),
+                ),  # type: ignore[attr-defined]
+                (
+                    f"✕ Ignorer ({len(sel)})",
+                    lambda: self._set_selected_duplicates_state(False),
+                ),  # type: ignore[attr-defined]
                 None,
-                ("Conserver 1 copie par groupe", self._reset_default_duplicates_selection),  # type: ignore[attr-defined]
+                (
+                    "Conserver 1 copie par groupe",
+                    self._reset_default_duplicates_selection,
+                ),  # type: ignore[attr-defined]
             ],
         )
         self.duplicate_filter_tree.bind(
-            "<space>", self._toggle_selected_duplicate_filter  # type: ignore[attr-defined]
+            "<space>",
+            self._toggle_selected_duplicate_filter,  # type: ignore[attr-defined]
         )
         self.duplicate_filter_tree.bind(
-            "<Control-a>", self._select_all_duplicates  # type: ignore[attr-defined]
+            "<Control-a>",
+            self._select_all_duplicates,  # type: ignore[attr-defined]
         )
         self.duplicate_filter_tree.bind(
-            "<Control-A>", self._select_all_duplicates  # type: ignore[attr-defined]
+            "<Control-A>",
+            self._select_all_duplicates,  # type: ignore[attr-defined]
         )
         self._bind_duplicate_hover_tooltip()  # type: ignore[attr-defined]
 
         nav_row = tk.Frame(parent, bg=UI_COLORS["bg"])
         nav_row.pack(fill="x", pady=(2, 0))
         make_styled_button(
-            nav_row, text="<- Retour (Déposer mes pièces)",
-            command=lambda: self._show_page("documents"), variant="secondary",  # type: ignore[attr-defined]
+            nav_row,
+            text="<- Retour (Déposer mes pièces)",
+            command=lambda: self._show_page("documents"),
+            variant="secondary",  # type: ignore[attr-defined]
         ).pack(side="left")
         make_styled_button(
-            nav_row, text="Continuer vers Carnets & Contacts ->",
-            command=self._save_duplicates_and_continue, variant="primary",  # type: ignore[attr-defined]
+            nav_row,
+            text="Continuer vers Carnets & Contacts ->",
+            command=self._save_duplicates_and_continue,
+            variant="primary",  # type: ignore[attr-defined]
         ).pack(side="right")
 
     def _go_back_from_setup(self) -> None:

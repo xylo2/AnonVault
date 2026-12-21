@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Cycle de vie de la fenêtre principale, raccourcis clavier, zoom et timers."""
+
 import os
 import subprocess
 import time
@@ -62,10 +63,14 @@ class GuiWindowLifecycleMixin:
         self.bind_all("<Escape>", self._clear_active_search)  # type: ignore[attr-defined]
         self.bind_all("<Alt-Left>", lambda _e: self._step_page(-1))  # type: ignore[attr-defined]
         self.bind_all("<Alt-Right>", lambda _e: self._step_page(1))  # type: ignore[attr-defined]
+
     def _bind_gate_return_keys(self) -> None:
         """Permet de valider l'écran d'accueil avec la touche Entrée."""
         for attr_name in (
-            "entry_gate_new", "ent_gate_new", "ent_gate_new_name", "combo_gate_ws",
+            "entry_gate_new",
+            "ent_gate_new",
+            "ent_gate_new_name",
+            "combo_gate_ws",
         ):
             widget = getattr(self, attr_name, None)
             if widget is not None:
@@ -106,7 +111,13 @@ class GuiWindowLifecycleMixin:
 
     def _on_window_focus_in(self, event: Any = None) -> None:
         """Rafraîchit les listes lorsque la fenêtre reprend le focus."""
-        if event is not None and event.widget is not self or self._closing or self.is_running or not self.current_ini_var.get():
+        if (
+            event is not None
+            and event.widget is not self
+            or self._closing
+            or self.is_running
+            or not self.current_ini_var.get()
+        ):
             return
         now: float = time.monotonic()
         if (now - self._last_focus_refresh_ts) < 1.5:  # type: ignore[attr-defined]
@@ -125,7 +136,11 @@ class GuiWindowLifecycleMixin:
 
     def _focus_contact_search(self, _event: object = None) -> str:
         """Place le curseur dans la barre de recherche de l'écran actif."""
-        targets = {"setup": "ent_contact_search", "sms": "ent_sms_search", "chats": "ent_chat_search"}
+        targets = {
+            "setup": "ent_contact_search",
+            "sms": "ent_sms_search",
+            "chats": "ent_chat_search",
+        }
         attr: str = targets.get(self.active_page_key, "")
         if attr and hasattr(self, attr):
             getattr(self, attr).focus_set()
@@ -151,9 +166,13 @@ class GuiWindowLifecycleMixin:
 
     def _adjust_font_scale(self, delta: float) -> None:
         """Augmente ou réduit la taille globale des polices."""
-        new_scale: float = set_ui_font_scale(_gw.UI_FONT_SCALE + delta, prefs_path=self._ui_prefs_file)
+        new_scale: float = set_ui_font_scale(
+            _gw.UI_FONT_SCALE + delta, prefs_path=self._ui_prefs_file
+        )
         self._sync_sidebar_width_for_scale(new_scale)
-        self.status_var.set(f"Taille du texte ajustée à {int(round(new_scale * 100))} %.")
+        self.status_var.set(
+            f"Taille du texte ajustée à {int(round(new_scale * 100))} %."
+        )
 
     def _reset_font_scale(self) -> None:
         """Réinitialise la taille globale des polices à 100 %."""
@@ -181,9 +200,15 @@ class GuiWindowLifecycleMixin:
         """Ouvre la boîte de dialogue des paramètres du dossier actif."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path or not os.path.isfile(ini_path):
-            messagebox.showwarning("Dossier requis", "Ouvrez ou créez d'abord un dossier.")
+            messagebox.showwarning(
+                "Dossier requis", "Ouvrez ou créez d'abord un dossier."
+            )
             return
-        WorkspaceSettingsDialog(self, ini_path=ini_path, on_saved=lambda: self._on_workspace_settings_saved(ini_path))  # type: ignore[arg-type]
+        WorkspaceSettingsDialog(
+            self,
+            ini_path=ini_path,
+            on_saved=lambda: self._on_workspace_settings_saved(ini_path),
+        )  # type: ignore[arg-type]
 
     def _show_calendar_export_popup(self) -> None:
         """Affiche l'aide d'export sur l'onglet Agenda."""
@@ -229,7 +254,9 @@ class GuiWindowLifecycleMixin:
         if self._closing:
             return
         if self.is_running and self.current_proc and self.current_proc.poll() is None:
-            if not messagebox.askyesno("Traitement en cours", "Interrompre et fermer ?"):
+            if not messagebox.askyesno(
+                "Traitement en cours", "Interrompre et fermer ?"
+            ):
                 return
         self._closing = True
         if self.current_proc is not None and self.current_proc.poll() is None:

@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Orchestration parallèle de l'extraction multi-formats via DocumentExtractor."""
+
 import os
 import threading
 from typing import Dict, List, Optional, Set, Tuple
@@ -24,8 +25,17 @@ class DocumentExtractionRunner:
     """Exécute l'extraction multi-formats, SMS, chats et audio/vidéo."""
 
     MEDIA_EXTS: Set[str] = {
-        ".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aup3",
-        ".mp4", ".avi", ".mov", ".mkv", ".webm",
+        ".mp3",
+        ".wav",
+        ".ogg",
+        ".m4a",
+        ".flac",
+        ".aup3",
+        ".mp4",
+        ".avi",
+        ".mov",
+        ".mkv",
+        ".webm",
     }
     CATEGORY_ALIASES: Dict[str, str] = ExtractedDocumentWriter.CATEGORY_ALIASES
 
@@ -65,6 +75,7 @@ class DocumentExtractionRunner:
         self.duplicate_source_files: List[str] = []
         self.warnings: List[str] = []
         self._state_lock: threading.Lock = threading.Lock()
+
     @property
     def cfg(self) -> PipelineConfig:
         """Alias de compatibilité vers la configuration active."""
@@ -131,11 +142,10 @@ class DocumentExtractionRunner:
         self.warnings.extend(warns)
         return valid
 
-    def collect_files(
-        self, already_extracted: Optional[Set[str]] = None
-    ) -> List[str]:
+    def collect_files(self, already_extracted: Optional[Set[str]] = None) -> List[str]:
         """Alias vers collect_source_files."""
         return self.collect_source_files(already_extracted=already_extracted)
+
     def _build_suggested_filename(self, doc: ExtractedDocument) -> str:
         """Délègue la construction du nom .txt à ExtractedDocumentWriter."""
         return self.doc_writer.build_suggested_filename(doc)
@@ -167,9 +177,14 @@ class DocumentExtractionRunner:
         return []
 
     def process_single_file(
-        self, file_path: str, target_phones: Dict[str, str], allowed_emails: Set[str],
-        already_extracted: Set[str], sms_processed: Set[str],
-        discovered_phones: Set[str], discovered_emails: Set[str],
+        self,
+        file_path: str,
+        target_phones: Dict[str, str],
+        allowed_emails: Set[str],
+        already_extracted: Set[str],
+        sms_processed: Set[str],
+        discovered_phones: Set[str],
+        discovered_emails: Set[str],
     ) -> List[str]:
         """Extrait un fichier source et retourne la liste des .txt écrits."""
         if self.stop_event.is_set():
@@ -183,7 +198,10 @@ class DocumentExtractionRunner:
             has_wl: bool = self.filter_loader.has_active_whitelist()
             if has_wl and (
                 (ext == ".xml" and not target_phones)
-                or (ext in {".eml", ".mbox", ".msg", ".pst", ".ost"} and not allowed_emails)
+                or (
+                    ext in {".eml", ".mbox", ".msg", ".pst", ".ost"}
+                    and not allowed_emails
+                )
             ):
                 with self._state_lock:
                     already_extracted.add(norm_src)
@@ -202,7 +220,7 @@ class DocumentExtractionRunner:
                 discovered_emails.update(res.discovered_emails)
                 self.warnings.extend(res.warnings)
             for doc in res.documents:
-                if (out_p := self._write_extracted_doc(doc)):
+                if out_p := self._write_extracted_doc(doc):
                     written.append(out_p)
         with self._state_lock:
             already_extracted.add(norm_src)

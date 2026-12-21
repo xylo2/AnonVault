@@ -7,7 +7,11 @@ import tkinter as tk
 from typing import Any, Callable, Dict, List, Tuple
 from doc_anonymizer import gui_widgets as _gw
 from doc_anonymizer.gui_widgets import (
-    HAS_CTK, UI_COLORS, ctk, register_scalable_font, scaled_size,
+    HAS_CTK,
+    UI_COLORS,
+    ctk,
+    register_scalable_font,
+    scaled_size,
 )
 
 
@@ -48,6 +52,7 @@ class GuiSidebarMixin:
                 continue
             active.append((key, raw_num, label))
         return active
+
     def _build_sidebar_steps(
         self,
         parent: tk.Frame,
@@ -55,9 +60,7 @@ class GuiSidebarMixin:
         has_workspace: bool = False,
     ) -> None:
         """Construit ou met à jour les boutons d'étapes dans la barre latérale."""
-        use_ctk: bool = bool(
-            HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE
-        )
+        use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         for child in parent.winfo_children():
             child.destroy()
         self.nav_buttons = {}
@@ -67,32 +70,49 @@ class GuiSidebarMixin:
             is_active: bool = (key == self.active_page_key) and enabled
             bg_c: str = UI_COLORS["primary"] if is_active else UI_COLORS["sidebar"]
             fg_c: str = (
-                "#ffffff"
-                if is_active
-                else ("#cbd5e1" if enabled else "#64748b")
+                "#ffffff" if is_active else ("#cbd5e1" if enabled else "#64748b")
             )
             btn_text: str = f" {step_num}. {label}"
             if use_ctk and ctk is not None:
                 btn = ctk.CTkButton(
-                    parent, text=btn_text, anchor="w", height=25,
-                    corner_radius=7, fg_color=bg_c,
+                    parent,
+                    text=btn_text,
+                    anchor="w",
+                    height=25,
+                    corner_radius=7,
+                    fg_color=bg_c,
                     hover_color=(
                         UI_COLORS["primary_hover"]
                         if is_active
                         else UI_COLORS["sidebar_hover"]
                     ),
                     text_color=fg_c,
-                    font=("Segoe UI", scaled_size(9), "bold" if is_active else "normal"),
+                    font=(
+                        "Segoe UI",
+                        scaled_size(9),
+                        "bold" if is_active else "normal",
+                    ),
                     state="normal" if enabled else "disabled",
                     command=lambda k=key: on_select_page(k),
                 )
             else:
                 btn = tk.Button(
-                    parent, text=btn_text, anchor="w", relief="flat", bd=0,
-                    padx=8, pady=3, bg=bg_c, fg=fg_c,
+                    parent,
+                    text=btn_text,
+                    anchor="w",
+                    relief="flat",
+                    bd=0,
+                    padx=8,
+                    pady=3,
+                    bg=bg_c,
+                    fg=fg_c,
                     activebackground=UI_COLORS["sidebar_hover"],
                     activeforeground="#ffffff",
-                    font=("Segoe UI", scaled_size(9), "bold" if is_active else "normal"),
+                    font=(
+                        "Segoe UI",
+                        scaled_size(9),
+                        "bold" if is_active else "normal",
+                    ),
                     state="normal" if enabled else "disabled",
                     cursor="hand2" if enabled else "arrow",
                     command=lambda k=key: on_select_page(k),

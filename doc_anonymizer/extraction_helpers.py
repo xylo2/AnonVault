@@ -48,6 +48,7 @@ class ExtractionFilterLoader:
             self.config.discovered_chats_file,
             self.config.manual_contacts_file,
         ]
+
     def load_allowed_chat_names(self) -> Optional[Set[str]]:
         """Retourne les noms autorisés depuis whitelist_contacts.json, ou None si absent."""
         contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
@@ -102,6 +103,7 @@ class ExtractionFilterLoader:
             return True
         norm_title: str = DocumentTextUtils.normalize_word(str(meta.get("title") or ""))
         return norm_title in allowed_titles
+
     def load_all_filter_contacts(self) -> Tuple[Dict[str, str], Set[str]]:
         """Charge tous les numéros et e-mails retenus pour le filtrage."""
         target_phones: Dict[str, str] = {}
@@ -120,7 +122,9 @@ class ExtractionFilterLoader:
                         continue
                     if "@" in right and "@" not in left:
                         left, right = right, left
-                    elif self.normalize_any_phone(right) and not self.normalize_any_phone(left):
+                    elif self.normalize_any_phone(
+                        right
+                    ) and not self.normalize_any_phone(left):
                         left, right = right, left
                     if "@" in left:
                         norm_m: str = DocumentTextUtils.normalize_identifier(left)
@@ -140,12 +144,16 @@ class ExtractionFilterLoader:
                     for entry in raw_wl:
                         val: str = str(entry or "").strip()
                         if "@" in val:
-                            allowed_emails.add(DocumentTextUtils.normalize_identifier(val))
-                        elif (np := self.normalize_any_phone(val)):
+                            allowed_emails.add(
+                                DocumentTextUtils.normalize_identifier(val)
+                            )
+                        elif np := self.normalize_any_phone(val):
                             target_phones.setdefault(np, "Contact_SMS")
             except (OSError, json.JSONDecodeError):
                 pass
         return target_phones, allowed_emails
+
+
 class ExtractionReportWriter:
     """Consolide et écrit les rapports finaux (numéros SMS, e-mails, anomalies)."""
 
@@ -200,23 +208,38 @@ class ExtractionReportWriter:
                 clean_emails.add(ne)
 
         if self.config.all_sms_numbers_file:
-            self._merge_existing_lines(self.config.all_sms_numbers_file, clean_phones, clean_emails)
-            os.makedirs(os.path.dirname(os.path.abspath(self.config.all_sms_numbers_file)), exist_ok=True)
+            self._merge_existing_lines(
+                self.config.all_sms_numbers_file, clean_phones, clean_emails
+            )
+            os.makedirs(
+                os.path.dirname(os.path.abspath(self.config.all_sms_numbers_file)),
+                exist_ok=True,
+            )
             DocumentTextUtils.atomic_write_text(
                 self.config.all_sms_numbers_file,
-                "# NUMÉROS DÉTECTÉS\n" + "".join(f"{p}\n" for p in sorted(clean_phones)),
+                "# NUMÉROS DÉTECTÉS\n"
+                + "".join(f"{p}\n" for p in sorted(clean_phones)),
             )
 
         if self.config.all_emails_file:
-            self._merge_existing_lines(self.config.all_emails_file, clean_phones, clean_emails)
-            os.makedirs(os.path.dirname(os.path.abspath(self.config.all_emails_file)), exist_ok=True)
+            self._merge_existing_lines(
+                self.config.all_emails_file, clean_phones, clean_emails
+            )
+            os.makedirs(
+                os.path.dirname(os.path.abspath(self.config.all_emails_file)),
+                exist_ok=True,
+            )
             DocumentTextUtils.atomic_write_text(
                 self.config.all_emails_file,
-                "# E-MAILS DÉTECTÉS\n" + "".join(f"{e}\n" for e in sorted(clean_emails)),
+                "# E-MAILS DÉTECTÉS\n"
+                + "".join(f"{e}\n" for e in sorted(clean_emails)),
             )
 
         if self.config.extraction_report_file:
-            os.makedirs(os.path.dirname(os.path.abspath(self.config.extraction_report_file)), exist_ok=True)
+            os.makedirs(
+                os.path.dirname(os.path.abspath(self.config.extraction_report_file)),
+                exist_ok=True,
+            )
             body: str = "\n".join(warnings) if warnings else "Aucune anomalie détectée."
             DocumentTextUtils.atomic_write_text(
                 self.config.extraction_report_file,

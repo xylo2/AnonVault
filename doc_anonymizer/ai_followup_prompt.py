@@ -42,6 +42,7 @@ class AiFollowupPromptBuilder:
             if len(extracted) >= max_items:
                 break
         return extracted
+
     @classmethod
     def build_followup_prompt(
         cls,
@@ -72,12 +73,14 @@ class AiFollowupPromptBuilder:
         if clean_notes:
             lines.append("3) Précisions factuelles complémentaires :")
             lines.append(f"   {clean_notes}\n")
-        lines.extend([
-            "Consignes impératives pour ta réponse :",
-            "- Intègre ces nouveaux éléments à ta synthèse et à la frise chronologique.",
-            "- Conserve strictement tous les alias anonymisés existants (sans tenter de deviner les vrais noms).",
-            "- Cite systématiquement les références exactes des fichiers sources (# SOURCE TRANSCRIPTION : ...).",
-        ])
+        lines.extend(
+            [
+                "Consignes impératives pour ta réponse :",
+                "- Intègre ces nouveaux éléments à ta synthèse et à la frise chronologique.",
+                "- Conserve strictement tous les alias anonymisés existants (sans tenter de deviner les vrais noms).",
+                "- Cite systématiquement les références exactes des fichiers sources (# SOURCE TRANSCRIPTION : ...).",
+            ]
+        )
         return "\n".join(lines).strip() + "\n"
 
     @classmethod

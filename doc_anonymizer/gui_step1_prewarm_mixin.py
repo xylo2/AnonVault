@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Pré-scan silencieux en arrière-plan et transition depuis l'Étape 1."""
+
 import os
 import threading
 import tkinter as tk
@@ -49,8 +50,8 @@ class GuiStep1PrewarmMixin:
             self._update_step1_bg_label(
                 "Étape 1 : classement des carnets, SMS et messageries...", token
             )
-            moved_c, moved_s, dups = (
-                self.controller.ws_manager.scan_workspace_step1(ini_path)
+            moved_c, moved_s, dups = self.controller.ws_manager.scan_workspace_step1(
+                ini_path
             )
         except Exception:
             dups = []
@@ -61,12 +62,16 @@ class GuiStep1PrewarmMixin:
         self._prewarm_cache_result = (ini_path, post_sig, moved_c, moved_s, dups)
         self._update_step1_bg_label("", token)
         self._dispatch_step1_scan_ui(ini_path, dups)
+
     def _dispatch_step1_scan_ui(self, ini_path: str, dups: List[Any]) -> None:
         """Planifie la mise à jour de l'interface après le scan de l'Étape 1."""
 
         def _finish_ui() -> None:
             """Rafraîchit les compteurs, l'en-tête et l'écran actif."""
-            if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
+            if (
+                getattr(self, "_closing", False)
+                or ini_path != self.current_ini_var.get()
+            ):
                 return
             self.duplicate_filter_items = list(dups)
             if hasattr(self, "_sync_header_and_sidebar"):

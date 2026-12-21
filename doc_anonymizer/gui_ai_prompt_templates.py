@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Modèles de requêtes juridiques et médicales prêtes à copier."""
+
 from typing import List, Tuple
 
 AI_PROMPT_TEMPLATES: List[Tuple[str, str]] = [

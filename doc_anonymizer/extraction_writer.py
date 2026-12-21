@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Collecte des sources valides et écriture structurée des pièces extraites."""
+
 import os
 from typing import Dict, List, Optional, Set, Tuple
 from doc_anonymizer.config_manager import PipelineConfig
@@ -15,12 +16,18 @@ class ExtractedDocumentWriter:
     """Formate les noms, filtre les doublons et écrit les pièces extraites."""
 
     CATEGORY_ALIASES: Dict[str, str] = {
-        "agenda": "Agendas", "agendas": "Agendas",
-        "email": "Emails", "emails": "Emails",
-        "chat": "Chats", "chats": "Chats",
-        "image": "Images", "images": "Images",
-        "video": "Videos", "videos": "Videos",
-        "document": "Documents", "documents": "Documents",
+        "agenda": "Agendas",
+        "agendas": "Agendas",
+        "email": "Emails",
+        "emails": "Emails",
+        "chat": "Chats",
+        "chats": "Chats",
+        "image": "Images",
+        "images": "Images",
+        "video": "Videos",
+        "videos": "Videos",
+        "document": "Documents",
+        "documents": "Documents",
     }
 
     def __init__(self, config: PipelineConfig) -> None:
@@ -48,7 +55,8 @@ class ExtractedDocumentWriter:
         if os.path.isdir(self.config.sources_dir):
             for root_p, dirs, files in os.walk(self.config.sources_dir):
                 dirs[:] = [
-                    d for d in sorted(dirs)
+                    d
+                    for d in sorted(dirs)
                     if d not in self.config.ignored_dirs and not d.startswith(".")
                 ]
                 for fn in sorted(files):
@@ -67,6 +75,7 @@ class ExtractedDocumentWriter:
                 seen_paths.add(nk)
                 candidates.append(fp)
         return self._filter_candidates(candidates, done, ignored_dups)
+
     def _filter_candidates(
         self,
         candidates: List[str],
@@ -121,8 +130,12 @@ class ExtractedDocumentWriter:
         period: str = doc.period or "Date_Inconnue"
         if not self.config.date_filter.matches_period(period):
             return ""
-        src_ext: str = os.path.splitext(getattr(doc, "source_path", "") or "")[-1].lower()
-        raw_cat: str = "Agendas" if src_ext == ".ics" else (doc.category or "Documents").strip()
+        src_ext: str = os.path.splitext(getattr(doc, "source_path", "") or "")[
+            -1
+        ].lower()
+        raw_cat: str = (
+            "Agendas" if src_ext == ".ics" else (doc.category or "Documents").strip()
+        )
         cat: str = self.CATEGORY_ALIASES.get(raw_cat.lower(), raw_cat)
         out_dir: str = os.path.join(self.config.transcriptions_dir, period, cat)
         os.makedirs(out_dir, exist_ok=True)

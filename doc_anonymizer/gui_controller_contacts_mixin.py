@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Méthodes contacts, SMS et messageries pour AnonymizerGuiController."""
+
 import json
 import os
 from typing import TYPE_CHECKING, Any, Dict, List
@@ -62,6 +63,7 @@ class GuiControllerContactsMixin:
     ) -> int:
         """Enregistre le tri des contacts."""
         return self._contact_importer(ini_path).save_filter_selection(items)
+
     def rename_contact_item(
         self, ini_path: str, item: Dict[str, Any], new_name: str
     ) -> str:
@@ -126,6 +128,7 @@ class GuiControllerContactsMixin:
             except (OSError, json.JSONDecodeError):
                 pass
         return clean_new
+
     def export_clean_contacts_roster(
         self,
         ini_path: str,
@@ -139,8 +142,12 @@ class GuiControllerContactsMixin:
         from doc_anonymizer.clean_contacts_exporter import CleanContactsRosterExporter
 
         return CleanContactsRosterExporter.export_to_file(
-            ini_path, items, output_path, format_label,
-            scope=scope, source_filter=source_filter,
+            ini_path,
+            items,
+            output_path,
+            format_label,
+            scope=scope,
+            source_filter=source_filter,
         )
 
     def merge_contact_items(

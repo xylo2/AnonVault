@@ -56,13 +56,9 @@ class WorkspaceResetService:
                 removed += 1
         audit_rep: str = paths.get("audit_report_file", "")
         audits_dir: str = (
-            os.path.dirname(audit_rep)
-            if audit_rep
-            else os.path.join(ws_root, "audits")
+            os.path.dirname(audit_rep) if audit_rep else os.path.join(ws_root, "audits")
         )
-        removed += cls._clear_directory_contents(
-            audits_dir, cls.PRESERVED_AUDIT_FILES
-        )
+        removed += cls._clear_directory_contents(audits_dir, cls.PRESERVED_AUDIT_FILES)
         os.makedirs(audits_dir, exist_ok=True)
         empty_copy: str = paths.get("audit_copy_file", "")
         if empty_copy:

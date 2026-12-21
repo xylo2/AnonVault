@@ -42,6 +42,7 @@ class SmsConversationPreviewDialog(tk.Toplevel):
         self._build_footer()
         self.bind("<Escape>", lambda _e: self.destroy())
         self.bind("<Return>", lambda _e: self._handle_keep())
+
     def _build_header(self, phone: str, display_name: str, total_cnt: int) -> None:
         """Construit le bandeau supérieur avec retour à la ligne dynamique."""
         top = tk.Frame(self, bg=UI_COLORS["sidebar"], padx=18, pady=12)
@@ -60,11 +61,11 @@ class SmsConversationPreviewDialog(tk.Toplevel):
         register_scalable_font(self.lbl_header_title, "Segoe UI", 10, "bold")
         top.bind(
             "<Configure>",
-            lambda e: self.lbl_header_title.configure(
-                wraplength=max(320, e.width - 36)
-            )
-            if getattr(e, "width", 0) > 80
-            else None,
+            lambda e: (
+                self.lbl_header_title.configure(wraplength=max(320, e.width - 36))
+                if getattr(e, "width", 0) > 80
+                else None
+            ),
         )
         lbl_sub = tk.Label(
             top,
@@ -138,7 +139,10 @@ class SmsConversationPreviewDialog(tk.Toplevel):
         ).pack(side="right")
         if self._on_exclude is not None:
             make_styled_button(
-                footer, text="✕ Exclure", command=self._handle_exclude, variant="danger_soft"
+                footer,
+                text="✕ Exclure",
+                command=self._handle_exclude,
+                variant="danger_soft",
             ).pack(side="left", padx=(0, 8))
         if self._on_keep is not None:
             make_styled_button(

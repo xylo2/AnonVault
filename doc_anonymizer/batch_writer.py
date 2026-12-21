@@ -3,6 +3,7 @@
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module batch_writer.py."""
+
 import os
 from typing import List
 from doc_anonymizer.audit_state_manager import AuditAndStateManager
@@ -45,8 +46,12 @@ class AnonymizedBatchWriter:
         """Écrit sur disque le lot courant, met à jour la cartographie des sources et l'audit."""
         if not self.current_chunk:
             return
-        folder_num: int = ((self.audit.file_idx - 1) // self.config.files_per_folder) + 1
-        batch_folder: str = os.path.join(self.config.results_dir, f"batch_{folder_num:02d}")
+        folder_num: int = (
+            (self.audit.file_idx - 1) // self.config.files_per_folder
+        ) + 1
+        batch_folder: str = os.path.join(
+            self.config.results_dir, f"batch_{folder_num:02d}"
+        )
         os.makedirs(batch_folder, exist_ok=True)
         out_file: str = os.path.join(
             batch_folder, f"{self.config.file_prefix}part_{self.audit.file_idx:03d}.txt"

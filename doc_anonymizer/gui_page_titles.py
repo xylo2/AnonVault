@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Titres et sous-titres des étapes de navigation de l'interface."""
+
 from typing import Dict, Tuple
 
 PAGE_TITLES: Dict[str, Tuple[str, str]] = {

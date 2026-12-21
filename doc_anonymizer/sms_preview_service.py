@@ -73,6 +73,7 @@ class SmsPreviewService:
                 body = "[Pièce jointe / MMS sans texte]"
             collected.append((ts_ms, direction, body))
         return collected
+
     @classmethod
     def load_preview_messages(
         cls, xml_files: List[str], phone: str, sample_size: int = 5

@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Actualisation des compteurs et du tableau des sources (Étape 1)."""
+
 import os
 import tkinter as tk
 from typing import Any
@@ -42,15 +43,22 @@ class GuiWorkspaceCountersMixin:
         linked_files, missing_links = self.controller.expand_linked_files(ini_path)
         self._render_links_tree(ini_path)
         contacts_count: int = (
-            len([
-                fn for fn in os.listdir(c_dir)
-                if not fn.startswith(".") and fn.lower().endswith((".csv", ".vcf"))
-            ])
+            len(
+                [
+                    fn
+                    for fn in os.listdir(c_dir)
+                    if not fn.startswith(".") and fn.lower().endswith((".csv", ".vcf"))
+                ]
+            )
             if os.path.isdir(c_dir)
             else 0
         )
         total_count: int = (
-            raw_docs_count + sms_count + chats_count + contacts_count + len(linked_files)
+            raw_docs_count
+            + sms_count
+            + chats_count
+            + contacts_count
+            + len(linked_files)
         )
         missing_note: str = (
             f" • {len(missing_links)} support(s) débranché(s)" if missing_links else ""
@@ -62,6 +70,7 @@ class GuiWorkspaceCountersMixin:
                 f"carnet(s), {sms_count} SMS, {chats_count} chat(s){missing_note})."
             )
         self._update_zip_warning_banner(ini_path)
+
     def _render_links_tree(self, ini_path: str) -> None:
         """Remplit le Treeview des références externes de l'Étape 1."""
         if not hasattr(self, "links_tree"):
@@ -77,7 +86,9 @@ class GuiWorkspaceCountersMixin:
             lbl_s: str = "✓ Actif" if exists else "✕ Déconnecté"
             base_n: str = os.path.basename(full_p.rstrip("\\/")) or full_p
             tree.insert(
-                "", "end", iid=str(idx),
+                "",
+                "end",
+                iid=str(idx),
                 values=(lbl_s, str(it.get("storage") or "Local"), base_n, full_p),
                 tags=("ok" if exists else "missing",),
             )

@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Tableau filtrable, paginé et triable des conversations (Étape 4)."""
+
 import os
 import re
 import sys
@@ -56,8 +57,10 @@ class GuiChatTableMixin(GuiChatActionsMixin):
         if hasattr(self, "_set_background_task"):
             self._set_background_task("chats_load", "Analyse des messageries...")  # type: ignore[attr-defined]
         self._start_chat_bg_loader(ini_path)
+
     def _start_chat_bg_loader(self, ini_path: str) -> None:
         """Démarre le thread secondaire d'inspection des exports chats."""
+
         def _bg() -> None:
             """Inspecte les exports chats hors du thread principal."""
             try:
@@ -125,13 +128,18 @@ class GuiChatTableMixin(GuiChatActionsMixin):
         self.chat_sort_col = col_id
         self.chat_page_index = 0
         self._render_chat_filter_tree(reset_scroll=True)
+
     @staticmethod
     def _format_chat_participants(item: Dict[str, Any]) -> str:
         """Formate proprement la liste des participants d'une conversation."""
         if item.get("participants_display"):
             return str(item["participants_display"])
         parts = item.get("participants", [])
-        return ", ".join(str(p) for p in parts) if isinstance(parts, list) else str(parts or "")
+        return (
+            ", ".join(str(p) for p in parts)
+            if isinstance(parts, list)
+            else str(parts or "")
+        )
 
     def _chat_sort_key(self, item: Dict[str, Any]) -> Tuple[Any, ...]:
         """Calcule la clé de tri d'une ligne de conversation."""
@@ -160,37 +168,91 @@ class GuiChatTableMixin(GuiChatActionsMixin):
         tree.tag_configure("kept", background="#ecfdf5", foreground="#065f46")
         tree.tag_configure("ignored", background="#fef2f2", foreground="#991b1b")
         cols_lbl = {
-            "keep": "STATUT", "platform": "MESSAGERIE", "conversation": "CONVERSATION",
-            "participants": "PARTICIPANTS", "count": "MESSAGES",
+            "keep": "STATUT",
+            "platform": "MESSAGERIE",
+            "conversation": "CONVERSATION",
+            "participants": "PARTICIPANTS",
+            "count": "MESSAGES",
         }
         cur_c: str = getattr(self, "chat_sort_col", "count")
         cur_r: bool = getattr(self, "chat_sort_reverse", True)
         for col_id, base_lbl in cols_lbl.items():
             arrow: str = (" ▼" if cur_r else " ▲") if cur_c == col_id else ""
-            tree.heading(col_id, text=f"{base_lbl}{arrow}", command=lambda c=col_id: self._sort_chats_by_column(c))
-        query: str = self.chat_filter_search_var.get().strip().lower() if hasattr(self, "chat_filter_search_var") else ""  # type: ignore[attr-defined]
-        view_mode: str = self.chat_filter_view_var.get() if hasattr(self, "chat_filter_view_var") else "Tous"  # type: ignore[attr-defined]
+            tree.heading(
+                col_id,
+                text=f"{base_lbl}{arrow}",
+                command=lambda c=col_id: self._sort_chats_by_column(c),
+            )
+        query: str = (
+            self.chat_filter_search_var.get().strip().lower()
+            if hasattr(self, "chat_filter_search_var")
+            else ""
+        )  # type: ignore[attr-defined]
+        view_mode: str = (
+            self.chat_filter_view_var.get()
+            if hasattr(self, "chat_filter_view_var")
+            else "Tous"
+        )  # type: ignore[attr-defined]
         min_msgs: int = self._get_chat_min_messages()
         items_list: List[Dict[str, Any]] = getattr(self, "chat_filter_items", [])
         kept_total: int = sum(1 for it in items_list if it.get("selected"))
         ignored_total: int = len(items_list) - kept_total
-        indexed = sorted(enumerate(items_list), key=lambda pair: self._chat_sort_key(next(reversed(pair))), reverse=cur_r)
+        indexed = sorted(
+            enumerate(items_list),
+            key=lambda pair: self._chat_sort_key(next(reversed(pair))),
+            reverse=cur_r,
+        )
         filtered: List[Tuple[int, Dict[str, Any]]] = []
         for orig_idx, item in indexed:
             is_kept: bool = bool(item.get("selected"))
-            if (view_mode == "Gardées" and not is_kept) or (view_mode == "Mises de côté" and is_kept) or int(item.get("count", 0)) < min_msgs:
+            if (
+                (view_mode == "Gardées" and not is_kept)
+                or (view_mode == "Mises de côté" and is_kept)
+                or int(item.get("count", 0)) < min_msgs
+            ):
                 continue
-            if self._matches_search_query(query, str(item.get("platform") or ""), str(item.get("conversation") or ""), self._format_chat_participants(item)):  # type: ignore[attr-defined]
+            if self._matches_search_query(
+                query,
+                str(item.get("platform") or ""),
+                str(item.get("conversation") or ""),
+                self._format_chat_participants(item),
+            ):  # type: ignore[attr-defined]
                 filtered.append((orig_idx, item))
-        for orig_idx, item in self._paginate_and_update_controls(filtered, "chat_page_index", "chat_page_info_var", "btn_chat_prev_page", "btn_chat_next_page"):  # type: ignore[attr-defined]
+        for orig_idx, item in self._paginate_and_update_controls(
+            filtered,
+            "chat_page_index",
+            "chat_page_info_var",
+            "btn_chat_prev_page",
+            "btn_chat_next_page",
+        ):  # type: ignore[attr-defined]
             is_kept = bool(item.get("selected"))
-            tree.insert("", "end", iid=str(orig_idx), values=("✓ Garder" if is_kept else "✕ Ignorer", str(item.get("platform") or ""), str(item.get("conversation") or ""), self._format_chat_participants(item), f"{item.get('count', 0)} msg"), tags=("kept" if is_kept else "ignored",))
+            tree.insert(
+                "",
+                "end",
+                iid=str(orig_idx),
+                values=(
+                    "✓ Garder" if is_kept else "✕ Ignorer",
+                    str(item.get("platform") or ""),
+                    str(item.get("conversation") or ""),
+                    self._format_chat_participants(item),
+                    f"{item.get('count', 0)} msg",
+                ),
+                tags=("kept" if is_kept else "ignored",),
+            )
         if reset_scroll:
             self._scroll_tree_to_top(tree)  # type: ignore[attr-defined]
         if hasattr(self, "chat_filter_summary_var"):
-            self.chat_filter_summary_var.set(f"{kept_total} conversation(s) gardée(s) (vert) • {ignored_total} ignorée(s) (rouge) — Total : {len(items_list)}.")  # type: ignore[attr-defined]
+            self.chat_filter_summary_var.set(
+                f"{kept_total} conversation(s) gardée(s) (vert) • {ignored_total} ignorée(s) (rouge) — Total : {len(items_list)}."
+            )  # type: ignore[attr-defined]
         if hasattr(self, "tabs_chat_view"):
-            self.tabs_chat_view.set_option_labels({"Tous": f"Tous ({len(items_list)})", "Gardées": f"Gardées ({kept_total})", "Mises de côté": f"Mises de côté ({ignored_total})"})  # type: ignore[attr-defined]
+            self.tabs_chat_view.set_option_labels(
+                {
+                    "Tous": f"Tous ({len(items_list)})",
+                    "Gardées": f"Gardées ({kept_total})",
+                    "Mises de côté": f"Mises de côté ({ignored_total})",
+                }
+            )  # type: ignore[attr-defined]
 
     def _toggle_chat_row_by_id(self, row_id: str) -> None:
         """Inverse l'état sélectionné d'une ligne de conversation."""
@@ -200,7 +262,9 @@ class GuiChatTableMixin(GuiChatActionsMixin):
             items_list[idx]["selected"] = not bool(items_list[idx].get("selected"))
             self._render_chat_filter_tree()
             self.chat_filter_tree.selection_remove(self.chat_filter_tree.selection())  # type: ignore[attr-defined]
-            self._schedule_debounced_save("_chat_save_after_id", self._persist_chat_filter_now)  # type: ignore[attr-defined]
+            self._schedule_debounced_save(
+                "_chat_save_after_id", self._persist_chat_filter_now
+            )  # type: ignore[attr-defined]
 
     def _toggle_selected_chat_filter(self, _event: object = None) -> None:
         """Inverse en lot toutes les conversations sélectionnées au clavier."""
@@ -215,21 +279,36 @@ class GuiChatTableMixin(GuiChatActionsMixin):
         if changed:
             self._render_chat_filter_tree()
             self.chat_filter_tree.selection_remove(self.chat_filter_tree.selection())  # type: ignore[attr-defined]
-            self._schedule_debounced_save("_chat_save_after_id", self._persist_chat_filter_now)  # type: ignore[attr-defined]
+            self._schedule_debounced_save(
+                "_chat_save_after_id", self._persist_chat_filter_now
+            )  # type: ignore[attr-defined]
 
     def _set_all_chats_selected(self, selected: bool, exclusive: bool = False) -> None:
         """Coche ou décoche les conversations sélectionnées (ou toutes celles visibles)."""
         items_list: List[Dict[str, Any]] = getattr(self, "chat_filter_items", [])
-        sel = self.chat_filter_tree.selection() if hasattr(self, "chat_filter_tree") else ()  # type: ignore[attr-defined]
+        sel = (
+            self.chat_filter_tree.selection()
+            if hasattr(self, "chat_filter_tree")
+            else ()
+        )  # type: ignore[attr-defined]
         if sel and not exclusive:
             for iid in sel:
                 if str(iid).isdigit() and 0 <= int(iid) < len(items_list):
                     items_list[int(iid)]["selected"] = selected
         else:
-            query: str = self.chat_filter_search_var.get().strip().lower() if hasattr(self, "chat_filter_search_var") else ""  # type: ignore[attr-defined]
+            query: str = (
+                self.chat_filter_search_var.get().strip().lower()
+                if hasattr(self, "chat_filter_search_var")
+                else ""
+            )  # type: ignore[attr-defined]
             min_msgs: int = self._get_chat_min_messages()
             for item in items_list:
-                if int(item.get("count", 0)) >= min_msgs and self._matches_search_query(query, str(item.get("platform") or ""), str(item.get("conversation") or ""), self._format_chat_participants(item)):  # type: ignore[attr-defined]
+                if int(item.get("count", 0)) >= min_msgs and self._matches_search_query(
+                    query,
+                    str(item.get("platform") or ""),
+                    str(item.get("conversation") or ""),
+                    self._format_chat_participants(item),
+                ):  # type: ignore[attr-defined]
                     item["selected"] = selected
                 elif exclusive and selected:
                     item["selected"] = False

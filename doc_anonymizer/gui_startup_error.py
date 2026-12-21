@@ -21,9 +21,7 @@ def _resolve_icon_path(root_dir: str) -> str:
     return os.path.join(root_dir, "assets", "anonvault_icon.ico")
 
 
-def show_startup_error_dialog(
-    exc: BaseException, details: str, root_dir: str
-) -> None:
+def show_startup_error_dialog(exc: BaseException, details: str, root_dir: str) -> None:
     """Affiche la fenêtre d'erreur critique de démarrage via DesktopAppKit."""
     _kit_show_error_dialog(
         exc,

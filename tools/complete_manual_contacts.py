@@ -36,7 +36,9 @@ class ManualContactsAutoCompleter:
             return True
         if "-" in norm:
             parts: List[str] = [p for p in norm.split("-") if p]
-            return bool(parts) and all(p in self.config.known_first_names for p in parts)
+            return bool(parts) and all(
+                p in self.config.known_first_names for p in parts
+            )
         return False
 
     @staticmethod
@@ -58,6 +60,7 @@ class ManualContactsAutoCompleter:
             if sub_initials:
                 return "-".join(sub_initials)
         return f"{clean[:1].upper()}."
+
     def generate_alias(self, raw_target: str, used_aliases: Set[str]) -> str:
         """Génère un alias anonymisé à partir de la cible brute."""
         target: str = raw_target.strip()
@@ -106,7 +109,9 @@ class ManualContactsAutoCompleter:
             if stripped and not stripped.startswith("#") and "=" in stripped:
                 left_ex, right_ex = stripped.split("=", 1)
                 if left_ex.strip() and right_ex.strip():
-                    _, resolved_alias, _ = DocumentTextUtils.resolve_contact_pair(left_ex, right_ex)
+                    _, resolved_alias, _ = DocumentTextUtils.resolve_contact_pair(
+                        left_ex, right_ex
+                    )
                     if resolved_alias:
                         used_aliases.add(resolved_alias)
 
@@ -121,33 +126,54 @@ class ManualContactsAutoCompleter:
             total_rules += 1
             left_raw, right_raw = line.split("=", 1)
             left_c, right_c = left_raw.strip(), right_raw.strip()
-            target_to_fill: str = left_c if (left_c and not right_c) else (right_c if (right_c and not left_c) else "")
+            target_to_fill: str = (
+                left_c
+                if (left_c and not right_c)
+                else (right_c if (right_c and not left_c) else "")
+            )
             if target_to_fill:
                 new_alias: str = self.generate_alias(target_to_fill, used_aliases)
                 used_aliases.add(new_alias)
                 updated_lines.append(f"{target_to_fill} = {new_alias}\n")
                 completed_count += 1
                 tag: str = "[PRÉVISUALISATION]" if self.dry_run else "[COMPLÉTÉ]"
-                print(f"{tag} '{target_to_fill}' --> '{target_to_fill} = {new_alias}'", flush=True)
+                print(
+                    f"{tag} '{target_to_fill}' --> '{target_to_fill} = {new_alias}'",
+                    flush=True,
+                )
             else:
                 updated_lines.append(line)
 
         if completed_count > 0 and not self.dry_run:
             SharedCoreUtils.atomic_write_text(manual_path, "".join(updated_lines))
-            print(f"\n[OK] {completed_count} règle(s) enregistrée(s) dans '{manual_path}'.", flush=True)
+            print(
+                f"\n[OK] {completed_count} règle(s) enregistrée(s) dans '{manual_path}'.",
+                flush=True,
+            )
         elif completed_count > 0:
-            print(f"\n[SIMULATION] {completed_count} règle(s) seraient complétées.", flush=True)
+            print(
+                f"\n[SIMULATION] {completed_count} règle(s) seraient complétées.",
+                flush=True,
+            )
         return completed_count, total_rules
 
 
 def main() -> None:
     """Point d'entrée en ligne de commande."""
-    parser = argparse.ArgumentParser(description="Complète les lignes vides dans manual_contacts.txt.")
-    parser.add_argument("-c", "--config", default="config.ini", help="Chemin vers config.ini.")
-    parser.add_argument("--dry-run", action="store_true", help="Prévisualise sans écrire.")
+    parser = argparse.ArgumentParser(
+        description="Complète les lignes vides dans manual_contacts.txt."
+    )
+    parser.add_argument(
+        "-c", "--config", default="config.ini", help="Chemin vers config.ini."
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Prévisualise sans écrire."
+    )
     args = parser.parse_args()
     cfg_path: str = SharedCoreUtils.resolve_config_path(args.config, ROOT_DIR)
-    ManualContactsAutoCompleter(PipelineConfig(cfg_path), dry_run=args.dry_run).process()
+    ManualContactsAutoCompleter(
+        PipelineConfig(cfg_path), dry_run=args.dry_run
+    ).process()
 
 
 if __name__ == "__main__":

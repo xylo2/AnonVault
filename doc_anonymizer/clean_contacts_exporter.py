@@ -11,6 +11,7 @@ def _import_clean_exporter_classes() -> Tuple[Any, Any]:
     ensure_sibling_path("ContactsNormalizer")
     from contact_normalizer.clean_exporter import CleanContactsExporter
     from contact_normalizer.config_manager import ContactsConfig
+
     return ContactsConfig, CleanContactsExporter
 
 
@@ -44,8 +45,12 @@ class CleanContactsRosterExporter:
     SOURCE_OPTIONS: List[Tuple[str, str]] = [
         ("Tous les contacts retenus (carnets initiaux + découverts)", SOURCE_ALL),
         ("Carnets initiaux uniquement (.csv / .vcf)", SOURCE_CATALOG_ONLY),
-        ("Contacts découverts uniquement (e-mails, chats, audit)", SOURCE_DISCOVERED_ONLY),
+        (
+            "Contacts découverts uniquement (e-mails, chats, audit)",
+            SOURCE_DISCOVERED_ONLY,
+        ),
     ]
+
     @classmethod
     def allowed_decisions_for_scope(cls, scope: str) -> Set[str]:
         """Retourne l'ensemble des statuts autorisés pour un périmètre donné."""
@@ -66,10 +71,15 @@ class CleanContactsRosterExporter:
         allowed: Set[str] = cls.allowed_decisions_for_scope(scope)
         filtered: List[Dict[str, Any]] = []
         for it in items:
-            dec: str = str(it.get("decision") or ("keep" if it.get("selected", True) else "ignore"))
+            dec: str = str(
+                it.get("decision") or ("keep" if it.get("selected", True) else "ignore")
+            )
             if dec not in allowed or not str(it.get("display_name") or "").strip():
                 continue
-            is_disc: bool = bool(it.get("is_discovered")) or str(it.get("source_origin") or "Carnet") != "Carnet"
+            is_disc: bool = (
+                bool(it.get("is_discovered"))
+                or str(it.get("source_origin") or "Carnet") != "Carnet"
+            )
             if source_filter == cls.SOURCE_CATALOG_ONLY and is_disc:
                 continue
             if source_filter == cls.SOURCE_DISCOVERED_ONLY and not is_disc:
@@ -85,7 +95,9 @@ class CleanContactsRosterExporter:
         source_filter: str = SOURCE_ALL,
     ) -> int:
         """Compte le nombre de fiches non vides correspondant aux critères choisis."""
-        return len(cls.filter_items_for_export(items, scope=scope, source_filter=source_filter))
+        return len(
+            cls.filter_items_for_export(items, scope=scope, source_filter=source_filter)
+        )
 
     @classmethod
     def export_to_file(
@@ -110,6 +122,10 @@ class CleanContactsRosterExporter:
         fmt_code: str = (
             "vcard"
             if format_label == cls.FORMAT_VCARD
-            else ("outlook_csv" if format_label == cls.FORMAT_OUTLOOK_CSV else "google_csv")
+            else (
+                "outlook_csv"
+                if format_label == cls.FORMAT_OUTLOOK_CSV
+                else "google_csv"
+            )
         )
         return exporter.export_records(records, output_path, fmt=fmt_code)

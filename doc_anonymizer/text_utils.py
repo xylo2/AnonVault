@@ -15,34 +15,128 @@ class DocumentTextUtils:
     """Primitives de normalisation, périodes AAAA-MM et nettoyage de textes extraits."""
 
     MOJIBAKE_MAP: Dict[str, str] = {
-        "Ã©": "é", "Ã¨": "è", "Ãª": "ê", "Ã«": "ë",
-        "Ã ": "à", "Ã¢": "â", "Ã¤": "ä",
-        "Ã®": "î", "Ã¯": "ï",
-        "Ã´": "ô", "Ã¶": "ö",
-        "Ã¹": "ù", "Ã»": "û", "Ã¼": "ü",
-        "Ã§": "ç", "Ã‰": "É", "Ãˆ": "È", "ÃŠ": "Ê",
-        "Ã€": "À", "Ã‡": "Ç", "â€™": "'", "â€œ": '"',
-        "â€\x9d": '"', "â€“": "-", "â€”": "-", "Â ": " ",
-        "Å“": "œ", "Å’": "Œ",
+        "Ã©": "é",
+        "Ã¨": "è",
+        "Ãª": "ê",
+        "Ã«": "ë",
+        "Ã ": "à",
+        "Ã¢": "â",
+        "Ã¤": "ä",
+        "Ã®": "î",
+        "Ã¯": "ï",
+        "Ã´": "ô",
+        "Ã¶": "ö",
+        "Ã¹": "ù",
+        "Ã»": "û",
+        "Ã¼": "ü",
+        "Ã§": "ç",
+        "Ã‰": "É",
+        "Ãˆ": "È",
+        "ÃŠ": "Ê",
+        "Ã€": "À",
+        "Ã‡": "Ç",
+        "â€™": "'",
+        "â€œ": '"',
+        "â€\x9d": '"',
+        "â€“": "-",
+        "â€”": "-",
+        "Â ": " ",
+        "Å“": "œ",
+        "Å’": "Œ",
     }
 
     ORG_GENERIC_WORDS: Set[str] = {
-        "association", "societe", "entreprise", "cabinet", "groupe",
-        "agence", "institut", "fondation", "syndicat", "federation",
-        "comite", "conseil", "centre", "service", "direction", "departement",
-        "region", "mairie", "prefecture", "tribunal", "cour", "ministere",
-        "universite", "ecole", "college", "lycee", "creche", "hopital",
-        "clinique", "laboratoire", "pharmacie", "banque", "assurance",
-        "mutuelle", "caisse", "urssaf", "acoss", "cpam", "caf", "carsat",
-        "france", "paris", "lyon", "marseille", "sarl", "sas",
-        "sa", "eurl", "sci", "selarl", "scp", "scm", "gie", "gip",
-        "accueil", "contact", "secretariat", "administration", "support",
-        "client", "clients", "presse", "communication", "marketing",
-        "commercial", "recrutement", "rh", "drh", "cse", "comptabilite",
-        "facturation", "commande", "livraison", "atelier", "boutique",
-        "magasin", "restaurant", "brasserie", "boulangerie", "menuiserie",
-        "isolation", "toiture", "batiment", "immobilier", "tourisme",
-        "cuisine", "recettes", "blog", "bio", "marketplace", "amazon",
+        "association",
+        "societe",
+        "entreprise",
+        "cabinet",
+        "groupe",
+        "agence",
+        "institut",
+        "fondation",
+        "syndicat",
+        "federation",
+        "comite",
+        "conseil",
+        "centre",
+        "service",
+        "direction",
+        "departement",
+        "region",
+        "mairie",
+        "prefecture",
+        "tribunal",
+        "cour",
+        "ministere",
+        "universite",
+        "ecole",
+        "college",
+        "lycee",
+        "creche",
+        "hopital",
+        "clinique",
+        "laboratoire",
+        "pharmacie",
+        "banque",
+        "assurance",
+        "mutuelle",
+        "caisse",
+        "urssaf",
+        "acoss",
+        "cpam",
+        "caf",
+        "carsat",
+        "france",
+        "paris",
+        "lyon",
+        "marseille",
+        "sarl",
+        "sas",
+        "sa",
+        "eurl",
+        "sci",
+        "selarl",
+        "scp",
+        "scm",
+        "gie",
+        "gip",
+        "accueil",
+        "contact",
+        "secretariat",
+        "administration",
+        "support",
+        "client",
+        "clients",
+        "presse",
+        "communication",
+        "marketing",
+        "commercial",
+        "recrutement",
+        "rh",
+        "drh",
+        "cse",
+        "comptabilite",
+        "facturation",
+        "commande",
+        "livraison",
+        "atelier",
+        "boutique",
+        "magasin",
+        "restaurant",
+        "brasserie",
+        "boulangerie",
+        "menuiserie",
+        "isolation",
+        "toiture",
+        "batiment",
+        "immobilier",
+        "tourisme",
+        "cuisine",
+        "recettes",
+        "blog",
+        "bio",
+        "marketplace",
+        "amazon",
     }
 
     REGEX_EMAIL = re.compile(
@@ -56,18 +150,35 @@ class DocumentTextUtils:
         r")(?!(?:\s*\d))"
     )
     FRENCH_MONTHS: Dict[str, str] = {
-        "janvier": "01", "janv": "01", "jan": "01",
-        "fevrier": "02", "fevr": "02", "feb": "02",
-        "mars": "03", "mar": "03",
-        "avril": "04", "avr": "04", "apr": "04",
-        "mai": "05", "may": "05",
-        "juin": "06", "jun": "06",
-        "juillet": "07", "juil": "07", "jul": "07",
-        "aout": "08", "aug": "08",
-        "septembre": "09", "sept": "09", "sep": "09",
-        "octobre": "10", "oct": "10",
-        "novembre": "11", "nov": "11",
-        "decembre": "12", "dec": "12",
+        "janvier": "01",
+        "janv": "01",
+        "jan": "01",
+        "fevrier": "02",
+        "fevr": "02",
+        "feb": "02",
+        "mars": "03",
+        "mar": "03",
+        "avril": "04",
+        "avr": "04",
+        "apr": "04",
+        "mai": "05",
+        "may": "05",
+        "juin": "06",
+        "jun": "06",
+        "juillet": "07",
+        "juil": "07",
+        "jul": "07",
+        "aout": "08",
+        "aug": "08",
+        "septembre": "09",
+        "sept": "09",
+        "sep": "09",
+        "octobre": "10",
+        "oct": "10",
+        "novembre": "11",
+        "nov": "11",
+        "decembre": "12",
+        "dec": "12",
     }
 
     @classmethod
@@ -86,8 +197,12 @@ class DocumentTextUtils:
         """Nettoie les caractères de contrôle, espaces insécables et sauts de ligne."""
         if not text:
             return ""
-        cleaned: str = cls.repair_mojibake(text).replace("\r\n", "\n").replace("\r", "\n")
-        cleaned = cleaned.replace("\u00a0", " ").replace("\u202f", " ").replace("\ufeff", "")
+        cleaned: str = (
+            cls.repair_mojibake(text).replace("\r\n", "\n").replace("\r", "\n")
+        )
+        cleaned = (
+            cleaned.replace("\u00a0", " ").replace("\u202f", " ").replace("\ufeff", "")
+        )
         cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", cleaned)
         cleaned = re.sub(r"[ \t]+\n", "\n", cleaned)
         return re.sub(r"\n{4,}", "\n\n\n", cleaned).strip()
@@ -110,26 +225,46 @@ class DocumentTextUtils:
         day_p: str = r"(?:0?[1-9]|1\d|2\d|3[01])"
         day2_p: str = r"(?:0[1-9]|1\d|2\d|3[01])"
         patterns = (
-            (rf"(?<!\d)(20[0-3]\d|19\d{{2}})[/\-_.](0[1-9]|1[0-2])[/\-_.]{day2_p}(?!\d)", 1, 2),
-            (rf"(?<!\d){day_p}[/.\-](0?[1-9]|1[0-2])[/.\-](20[0-3]\d|19\d{{2}})(?!\d)", 2, 1),
-            (rf"(?:^|[_\-.\s/\\:])(20[0-3]\d)(0[1-9]|1[0-2]){day2_p}(?=$|[_\-.\sT/\\])", 1, 2),
+            (
+                rf"(?<!\d)(20[0-3]\d|19\d{{2}})[/\-_.](0[1-9]|1[0-2])[/\-_.]{day2_p}(?!\d)",
+                1,
+                2,
+            ),
+            (
+                rf"(?<!\d){day_p}[/.\-](0?[1-9]|1[0-2])[/.\-](20[0-3]\d|19\d{{2}})(?!\d)",
+                2,
+                1,
+            ),
+            (
+                rf"(?:^|[_\-.\s/\\:])(20[0-3]\d)(0[1-9]|1[0-2]){day2_p}(?=$|[_\-.\sT/\\])",
+                1,
+                2,
+            ),
             (r"(?<!\d)(20[0-3]\d|19\d{2})[/\-_.](0[1-9]|1[0-2])(?!\d)", 1, 2),
         )
         for rx, y_idx, m_idx in patterns:
             m = re.search(rx, sample)
             if m:
                 return f"{m.group(y_idx)}-{int(m.group(m_idx)):02d}"
-        m_month = re.search(r"\b(" + "|".join(cls.FRENCH_MONTHS.keys()) + r")\s+(20[0-3]\d|19\d{2})\b", cls.normalize_word(sample))
+        m_month = re.search(
+            r"\b(" + "|".join(cls.FRENCH_MONTHS.keys()) + r")\s+(20[0-3]\d|19\d{2})\b",
+            cls.normalize_word(sample),
+        )
         if m_month and cls.FRENCH_MONTHS.get(m_month.group(1)):
             return f"{m_month.group(2)}-{cls.FRENCH_MONTHS[m_month.group(1)]}"
         return None
+
     @staticmethod
     def normalize_identifier(identifier: str) -> str:
         """Normalise un e-mail (sans suffixe +alias) ou un identifiant brut."""
         if not identifier:
             return ""
         cleaned: str = identifier.strip().lower()
-        return SharedCoreUtils.normalize_email_alias(cleaned, lowercase=True) if "@" in cleaned else cleaned
+        return (
+            SharedCoreUtils.normalize_email_alias(cleaned, lowercase=True)
+            if "@" in cleaned
+            else cleaned
+        )
 
     @staticmethod
     def _normalize_fr_phone(raw_phone: str) -> str:
@@ -139,13 +274,23 @@ class DocumentTextUtils:
     @classmethod
     def normalize_any_phone(cls, raw_phone: str) -> str:
         """Normalise un numéro français ou international (+CCXXXXXXXX)."""
-        compact: str = re.sub(r"[\s\u00a0\u202f.\-()/,]+", "", (raw_phone or "").lstrip("* ").strip())
+        compact: str = re.sub(
+            r"[\s\u00a0\u202f.\-()/,]+", "", (raw_phone or "").lstrip("* ").strip()
+        )
         fr: str = cls._normalize_fr_phone(compact)
         if fr:
             return fr
         if compact.startswith("00") and len(compact) > 6 and compact[2:].isdigit():
             compact = "+" + compact[2:]
-        return compact if (compact.startswith("+") and 8 <= len(compact) <= 16 and compact[1:].isdigit()) else ""
+        return (
+            compact
+            if (
+                compact.startswith("+")
+                and 8 <= len(compact) <= 16
+                and compact[1:].isdigit()
+            )
+            else ""
+        )
 
     @staticmethod
     def sanitize_filename_component(name: str, max_len: int = 80) -> str:
@@ -175,7 +320,9 @@ class DocumentTextUtils:
         return "Date_Inconnue"
 
     @classmethod
-    def resolve_file_period(cls, content: str, filename: str = "", file_path: str = "") -> str:
+    def resolve_file_period(
+        cls, content: str, filename: str = "", file_path: str = ""
+    ) -> str:
         """Détermine la période AAAA-MM depuis le nom, le chemin, le contenu ou le mtime."""
         for cand in (filename, file_path, content):
             period: Optional[str] = cls.detect_period_in_text(cand)
@@ -192,7 +339,9 @@ class DocumentTextUtils:
     def safe_parse_xml_fromstring(xml_content: str) -> ET.Element:
         """Parse une chaîne XML en rejetant les déclarations DOCTYPE/ENTITY (XXE)."""
         if re.search(r"(?i)<!\s*(?:DOCTYPE|ENTITY)\b", xml_content or ""):
-            raise ValueError("Déclaration DOCTYPE/ENTITY interdite dans le flux XML (XXE).")
+            raise ValueError(
+                "Déclaration DOCTYPE/ENTITY interdite dans le flux XML (XXE)."
+            )
         return ET.fromstring(xml_content)
 
     @classmethod
@@ -204,7 +353,9 @@ class DocumentTextUtils:
         prepared = re.sub(r"(?<!^)(?=\+[1-9]\d{7,}|00[1-9]\d{7,})", "~", prepared)
         result: List[str] = []
         for tok in (t.strip() for t in prepared.split("~") if t.strip()):
-            val: str = cls.normalize_any_phone(tok) or (cls.normalize_identifier(tok) if "@" in tok else tok)
+            val: str = cls.normalize_any_phone(tok) or (
+                cls.normalize_identifier(tok) if "@" in tok else tok
+            )
             if val and val not in result:
                 result.append(val)
         return result
@@ -213,23 +364,46 @@ class DocumentTextUtils:
     def is_contact_identifier(cls, value: str) -> bool:
         """Indique si la valeur est un e-mail ou un numéro de téléphone."""
         s: str = (value or "").strip()
-        return bool(s) and (("@" in s and bool(cls.REGEX_EMAIL.search(s))) or bool(cls.normalize_any_phone(s)))
+        return bool(s) and (
+            ("@" in s and bool(cls.REGEX_EMAIL.search(s)))
+            or bool(cls.normalize_any_phone(s))
+        )
 
     @classmethod
     def resolve_contact_pair(cls, left: str, right: str) -> Tuple[str, str, str]:
         """Ordonne une règle en (cible, alias, identifiant_normalisé)."""
         l_c, r_c = left.strip(), right.strip()
-        target, alias = (r_c, l_c) if (cls.is_contact_identifier(r_c) and not cls.is_contact_identifier(l_c)) else (l_c, r_c)
-        norm_id: str = cls.normalize_identifier(target) if "@" in target else (cls.normalize_any_phone(target) or cls.normalize_word(target))
+        target, alias = (
+            (r_c, l_c)
+            if (cls.is_contact_identifier(r_c) and not cls.is_contact_identifier(l_c))
+            else (l_c, r_c)
+        )
+        norm_id: str = (
+            cls.normalize_identifier(target)
+            if "@" in target
+            else (cls.normalize_any_phone(target) or cls.normalize_word(target))
+        )
         return target, alias, norm_id
 
     @classmethod
-    def mask_identifiers_in_filename(cls, filename: str, contact_map: Dict[str, str]) -> str:
+    def mask_identifiers_in_filename(
+        cls, filename: str, contact_map: Dict[str, str]
+    ) -> str:
         """Remplace e-mails et téléphones présents dans un nom de fichier."""
         if not filename:
             return filename
-        res: str = cls.REGEX_EMAIL.sub(lambda m: contact_map.get(cls.normalize_identifier(m.group(0)), "EMAIL_MASQUE"), filename)
-        return cls.REGEX_PHONE.sub(lambda m: contact_map.get(cls.normalize_any_phone(m.group(0)), "TEL_MASQUE"), res)
+        res: str = cls.REGEX_EMAIL.sub(
+            lambda m: contact_map.get(
+                cls.normalize_identifier(m.group(0)), "EMAIL_MASQUE"
+            ),
+            filename,
+        )
+        return cls.REGEX_PHONE.sub(
+            lambda m: contact_map.get(
+                cls.normalize_any_phone(m.group(0)), "TEL_MASQUE"
+            ),
+            res,
+        )
 
     @classmethod
     def html_to_plain_text(cls, html_content: str) -> str:
@@ -274,7 +448,9 @@ class DocumentTextUtils:
             v_m = re.match(r"^<v\s+([^>]+)>(.*?)(?:</v>)?$", ln)
             prefix: str = f"[{cur_ts}] " if cur_ts else ""
             if v_m:
-                lines.append(f"{prefix}{v_m.group(1).strip()} : {re.sub(r'<[^>]+>', '', v_m.group(2)).strip()}")
+                lines.append(
+                    f"{prefix}{v_m.group(1).strip()} : {re.sub(r'<[^>]+>', '', v_m.group(2)).strip()}"
+                )
             elif clean_msg := re.sub(r"<[^>]+>", "", ln).strip():
                 lines.append(f"{prefix}{clean_msg}")
         return "\n".join(lines)
@@ -291,7 +467,9 @@ class DocumentTextUtils:
                 for raw_ln in f_in:
                     ln: str = raw_ln.strip()
                     if ln and not ln.startswith("#") and "=" in ln:
-                        k_raw, v_alias, norm_id = cls.resolve_contact_pair(*ln.split("=", 1))
+                        k_raw, v_alias, norm_id = cls.resolve_contact_pair(
+                            *ln.split("=", 1)
+                        )
                         if k_raw and v_alias:
                             aliases.add(v_alias)
                             if norm_id:

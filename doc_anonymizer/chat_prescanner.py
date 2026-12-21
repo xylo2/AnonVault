@@ -67,6 +67,7 @@ class ChatContactPrescanner:
         except OSError:
             pass
         return loaded
+
     @classmethod
     def _collect_json_identities(
         cls, node: Any, names_out: Set[str], emails_out: Set[str]
@@ -102,7 +103,9 @@ class ChatContactPrescanner:
         if ext == ".json":
             try:
                 with open(file_path, "r", encoding="utf-8", errors="ignore") as f_js:
-                    self._collect_json_identities(json.load(f_js), chat_names, discovered_emails)
+                    self._collect_json_identities(
+                        json.load(f_js), chat_names, discovered_emails
+                    )
             except (OSError, ValueError):
                 pass
         meta = DocumentExtractor.inspect_chat_file(file_path)
@@ -117,7 +120,9 @@ class ChatContactPrescanner:
         except Exception:
             return
         for raw_m in res.discovered_emails:
-            norm_m: str = DocumentTextUtils.normalize_identifier(next(iter(raw_m.split("|", 1)), ""))
+            norm_m: str = DocumentTextUtils.normalize_identifier(
+                next(iter(raw_m.split("|", 1)), "")
+            )
             if norm_m and "@" in norm_m:
                 discovered_emails.add(norm_m)
         for doc in res.documents:
@@ -125,7 +130,9 @@ class ChatContactPrescanner:
                 if s_clean := m_sender.group(1).strip():
                     chat_names.add(s_clean)
             for m_mail in DocumentTextUtils.REGEX_EMAIL.finditer(doc.content):
-                discovered_emails.add(DocumentTextUtils.normalize_identifier(m_mail.group(0)))
+                discovered_emails.add(
+                    DocumentTextUtils.normalize_identifier(m_mail.group(0))
+                )
 
     def _persist_rules(
         self, target_file: str, entries: Dict[str, Tuple[str, str]]
@@ -144,7 +151,9 @@ class ChatContactPrescanner:
         discovered_emails: Set[str] = set()
         for root_p, _, files in os.walk(self.sources_dir):
             for fname in sorted(files):
-                self._scan_file(os.path.join(root_p, fname), chat_names, discovered_emails)
+                self._scan_file(
+                    os.path.join(root_p, fname), chat_names, discovered_emails
+                )
         known = self._load_existing_rules(self.contacts_file)
         added_c = added_e = 0
         if chat_names and self.discovered_chats_file:
@@ -171,7 +180,12 @@ class ChatContactPrescanner:
             ex_e = self._load_existing_rules(self.discovered_emails_file)
             idx_e: int = len(ex_e) + 1
             for norm_m in sorted(discovered_emails):
-                if norm_m and "@" in norm_m and norm_m not in known and norm_m not in ex_e:
+                if (
+                    norm_m
+                    and "@" in norm_m
+                    and norm_m not in known
+                    and norm_m not in ex_e
+                ):
                     ex_e[norm_m] = (norm_m, f"Contact_Mail_{idx_e:03d}")
                     idx_e += 1
                     added_e += 1

@@ -42,6 +42,7 @@ class ContactLiveDiscoveryLoader:
                 seen.add(nk)
                 found.append(fp)
         return found
+
     @classmethod
     def inject_from_sms_and_chats(
         cls,
@@ -115,6 +116,7 @@ class ContactLiveDiscoveryLoader:
                 "source_origin": "Chat découvert",
                 "is_discovered": True,
             }
+
     @staticmethod
     def inject_rule_files(
         sources_spec: List[Tuple[str, str]],
@@ -139,7 +141,9 @@ class ContactLiveDiscoveryLoader:
                         left, right = [x.lstrip("* ").strip() for x in ln.split("=", 1)]
                         if not left or not right or right.startswith("["):
                             continue
-                        is_coord: bool = ("@" in left) or any(ch.isdigit() for ch in left)
+                        is_coord: bool = ("@" in left) or any(
+                            ch.isdigit() for ch in left
+                        )
                         norm_id: str = (
                             normalize_phone_identifier(left).lower()
                             if is_coord
@@ -153,9 +157,9 @@ class ContactLiveDiscoveryLoader:
                             target_entry = by_alias[als_low]
                             if is_coord and left not in target_entry["identifiers"]:
                                 target_entry["identifiers"].append(left)
-                            elif not is_coord and target_entry["display_name"].startswith(
-                                "Contact_"
-                            ):
+                            elif not is_coord and target_entry[
+                                "display_name"
+                            ].startswith("Contact_"):
                                 target_entry["display_name"] = left
                             continue
                         disp: str = right if is_coord else left
@@ -170,6 +174,7 @@ class ContactLiveDiscoveryLoader:
                         by_alias[als_low] = new_entry
             except OSError:
                 pass
+
     @staticmethod
     def load_catalog_and_txt(
         paths: Dict[str, str],
@@ -221,7 +226,9 @@ class ContactLiveDiscoveryLoader:
                     if ln and not ln.startswith("#") and "=" in ln:
                         left, right = [x.lstrip("* ").strip() for x in ln.split("=", 1)]
                         if left and right:
-                            is_coord: bool = ("@" in left) or any(ch.isdigit() for ch in left)
+                            is_coord: bool = ("@" in left) or any(
+                                ch.isdigit() for ch in left
+                            )
                             disp: str = right if is_coord else left
                             entry = grouped.setdefault(
                                 disp,
@@ -296,9 +303,9 @@ class ContactLiveDiscoveryLoader:
                 if isinstance(m_data, dict):
                     for k, v in m_data.items():
                         if isinstance(v, dict) and v.get("alias"):
-                            alias_lookup[normalize_phone_identifier(str(k)).lower()] = str(
-                                v["alias"]
-                            ).strip()
+                            alias_lookup[normalize_phone_identifier(str(k)).lower()] = (
+                                str(v["alias"]).strip()
+                            )
             except (OSError, json.JSONDecodeError):
                 pass
         lines: List[str] = [
@@ -307,5 +314,7 @@ class ContactLiveDiscoveryLoader:
             if (cid := normalize_phone_identifier(ident.strip()))
             and ("@" in cid or any(ch.isdigit() for ch in cid))
         ]
-        with open(paths["selected_extraction_contacts_file"], "w", encoding="utf-8") as f_sel:
+        with open(
+            paths["selected_extraction_contacts_file"], "w", encoding="utf-8"
+        ) as f_sel:
             f_sel.writelines(lines)

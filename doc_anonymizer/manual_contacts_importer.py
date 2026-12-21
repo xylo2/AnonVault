@@ -3,6 +3,7 @@
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module manual_contacts_importer.py."""
+
 import os
 import re
 from typing import Dict, List, Set, Tuple

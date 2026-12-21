@@ -28,8 +28,12 @@ class ContactGroupingService:
             with open(self.overrides_file, "r", encoding="utf-8") as f_in:
                 raw = json.load(f_in)
             if isinstance(raw, dict):
-                merges = raw.get("merges") if isinstance(raw.get("merges"), dict) else {}
-                splits = raw.get("splits") if isinstance(raw.get("splits"), dict) else {}
+                merges = (
+                    raw.get("merges") if isinstance(raw.get("merges"), dict) else {}
+                )
+                splits = (
+                    raw.get("splits") if isinstance(raw.get("splits"), dict) else {}
+                )
                 return {"merges": dict(merges), "splits": dict(splits)}
         except (OSError, json.JSONDecodeError):
             pass
@@ -57,6 +61,7 @@ class ContactGroupingService:
             return DocumentTextUtils.normalize_identifier(clean)
         phone_norm: str = DocumentTextUtils.normalize_any_phone(clean)
         return phone_norm if phone_norm else DocumentTextUtils.normalize_word(clean)
+
     @staticmethod
     def _build_split_label_and_alias(
         base_name: str, base_alias: str, ident: str, index: int
@@ -79,7 +84,9 @@ class ContactGroupingService:
         self, item: Dict[str, Any], all_items: List[Dict[str, Any]]
     ) -> int:
         """Éclate un contact multi-coordonnées en fiches individuelles distinctes."""
-        idents: List[str] = [str(x).strip() for x in item.get("identifiers", []) if str(x).strip()]
+        idents: List[str] = [
+            str(x).strip() for x in item.get("identifiers", []) if str(x).strip()
+        ]
         if len(idents) < 2:
             return 0
         overrides = self.load_overrides()
@@ -88,7 +95,9 @@ class ContactGroupingService:
         disp_low: str = str(item.get("display_name") or "").strip().lower()
         merges.pop(disp_low, None)
 
-        base_name: str = re.sub(r"\s*\([^)]*\)\s*$", "", str(item.get("display_name") or "")).strip()
+        base_name: str = re.sub(
+            r"\s*\([^)]*\)\s*$", "", str(item.get("display_name") or "")
+        ).strip()
         base_alias: str = str(item.get("alias") or base_name).strip()
         for idx, ident in enumerate(idents, start=1):
             nk: str = self._norm_key(ident)
@@ -105,6 +114,7 @@ class ContactGroupingService:
         self.save_overrides(overrides)
         self._sync_contacts_txt_rules(all_items, overrides)
         return len(idents)
+
     @staticmethod
     def is_grouped_contact(item: Dict[str, Any]) -> bool:
         """Indique si une fiche regroupe plusieurs coordonnées ou provient d'une fusion."""
@@ -114,12 +124,18 @@ class ContactGroupingService:
         return len(idents) >= 2
 
     def merge_contact_items(
-        self, selected_items: List[Dict[str, Any]], target_name: str, all_items: List[Dict[str, Any]]
+        self,
+        selected_items: List[Dict[str, Any]],
+        target_name: str,
+        all_items: List[Dict[str, Any]],
     ) -> str:
         """Fusionne plusieurs fiches contacts sous un même nom et alias unifié."""
         if len(selected_items) < 2:
             return ""
-        clean_name: str = target_name.strip() or str(next(iter(selected_items)).get("display_name") or "").strip()
+        clean_name: str = (
+            target_name.strip()
+            or str(next(iter(selected_items)).get("display_name") or "").strip()
+        )
         if not clean_name:
             return ""
         from doc_anonymizer.contact_csv_importer import build_person_initial_alias
@@ -158,7 +174,9 @@ class ContactGroupingService:
         self._sync_contacts_txt_rules(all_items, overrides)
         return clean_name
 
-    def apply_overrides_to_items(self, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def apply_overrides_to_items(
+        self, items: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
         """Applique les défusions puis les fusions sur la liste brute des contacts."""
         overrides = self.load_overrides()
         splits: Dict[str, Any] = overrides.get("splits", {})
@@ -170,20 +188,26 @@ class ContactGroupingService:
                 nk: str = self._norm_key(ident)
                 if nk in splits:
                     sp = splits[nk]
-                    working.append({
-                        **it,
-                        "display_name": str(sp.get("display_name") or it["display_name"]),
-                        "alias": str(sp.get("alias") or it["alias"]),
-                        "identifiers": [str(sp.get("identifier") or ident)],
-                        "is_merged": False,
-                    })
+                    working.append(
+                        {
+                            **it,
+                            "display_name": str(
+                                sp.get("display_name") or it["display_name"]
+                            ),
+                            "alias": str(sp.get("alias") or it["alias"]),
+                            "identifiers": [str(sp.get("identifier") or ident)],
+                            "is_merged": False,
+                        }
+                    )
                 else:
                     rem_idents.append(ident)
             if rem_idents or not it.get("identifiers"):
                 working.append({**it, "identifiers": rem_idents})
 
         if not merges:
-            return sorted(working, key=lambda x: str(x.get("display_name") or "").lower())
+            return sorted(
+                working, key=lambda x: str(x.get("display_name") or "").lower()
+            )
 
         id_to_merge: Dict[str, str] = {}
         for m_key, m_info in merges.items():
@@ -195,32 +219,41 @@ class ContactGroupingService:
         merged_buckets: Dict[str, Dict[str, Any]] = {}
         final_list: List[Dict[str, Any]] = []
         for it in working:
-            matched_m: str = id_to_merge.get(self._norm_key(str(it.get("display_name") or "")), "")
+            matched_m: str = id_to_merge.get(
+                self._norm_key(str(it.get("display_name") or "")), ""
+            )
             if not matched_m:
                 for ident in it.get("identifiers", []):
-                    if (cand_m := id_to_merge.get(self._norm_key(ident), "")):
+                    if cand_m := id_to_merge.get(self._norm_key(ident), ""):
                         matched_m = cand_m
                         break
             if not matched_m:
                 final_list.append(it)
                 continue
             m_info = merges[matched_m]
-            bucket = merged_buckets.setdefault(matched_m, {
-                "display_name": str(m_info.get("display_name") or it["display_name"]),
-                "alias": str(m_info.get("alias") or it["alias"]),
-                "identifiers": [],
-                "count": 0,
-                "decision": it.get("decision", "undecided"),
-                "selected": bool(it.get("selected", True)),
-                "is_merged": True,
-            })
+            bucket = merged_buckets.setdefault(
+                matched_m,
+                {
+                    "display_name": str(
+                        m_info.get("display_name") or it["display_name"]
+                    ),
+                    "alias": str(m_info.get("alias") or it["alias"]),
+                    "identifiers": [],
+                    "count": 0,
+                    "decision": it.get("decision", "undecided"),
+                    "selected": bool(it.get("selected", True)),
+                    "is_merged": True,
+                },
+            )
             bucket["count"] = int(bucket["count"]) + int(it.get("count", 0))
             for ident in it.get("identifiers", []):
                 if ident not in bucket["identifiers"]:
                     bucket["identifiers"].append(ident)
 
         final_list.extend(merged_buckets.values())
-        return sorted(final_list, key=lambda x: str(x.get("display_name") or "").lower())
+        return sorted(
+            final_list, key=lambda x: str(x.get("display_name") or "").lower()
+        )
 
     def _sync_contacts_txt_rules(
         self, items: List[Dict[str, Any]], overrides: Dict[str, Any]
@@ -258,5 +291,8 @@ class ContactGroupingService:
         os.makedirs(os.path.dirname(contacts_txt), exist_ok=True)
         DocumentTextUtils.atomic_write_text(
             contacts_txt,
-            "".join(f"{k} = {v}\n" for k, v in sorted(rules.items(), key=lambda x: next(iter(x)).lower())),
+            "".join(
+                f"{k} = {v}\n"
+                for k, v in sorted(rules.items(), key=lambda x: next(iter(x)).lower())
+            ),
         )

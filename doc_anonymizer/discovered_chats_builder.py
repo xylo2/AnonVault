@@ -58,6 +58,7 @@ class DiscoveredChatContactsBuilder:
                 if norm:
                     known.add(norm)
         return known
+
     def _format_candidate_pair(self, raw_name: str) -> Tuple[str, str]:
         """Valide un nom extrait d'un chat et génère (Nom Complet, Alias)."""
         cleaned: str = re.sub(r"\([^)]*\)|<[^>]*>", " ", raw_name)
@@ -65,9 +66,17 @@ class DiscoveredChatContactsBuilder:
         if len(cleaned) < 4 or "@" in cleaned or any(c.isdigit() for c in cleaned):
             return "", ""
         lower_val: str = cleaned.lower()
-        if lower_val.startswith(("email_", "tel_", "pseudo_", "personnage_")) or lower_val in {
-            "inconnu", "moi", "vous", "systeme", "système",
-            "conversation signal", "discussion whatsapp", "_chat",
+        if lower_val.startswith(
+            ("email_", "tel_", "pseudo_", "personnage_")
+        ) or lower_val in {
+            "inconnu",
+            "moi",
+            "vous",
+            "systeme",
+            "système",
+            "conversation signal",
+            "discussion whatsapp",
+            "_chat",
         }:
             return "", ""
         tokens: List[str] = [t for t in cleaned.split(" ") if t]
@@ -120,7 +129,12 @@ class DiscoveredChatContactsBuilder:
                     if fn.startswith(".") or not fn.lower().endswith(".txt"):
                         continue
                     try:
-                        with open(os.path.join(root_p, fn), "r", encoding="utf-8", errors="ignore") as f_in:
+                        with open(
+                            os.path.join(root_p, fn),
+                            "r",
+                            encoding="utf-8",
+                            errors="ignore",
+                        ) as f_in:
                             content: str = f_in.read()
                     except OSError:
                         continue
@@ -137,7 +151,9 @@ class DiscoveredChatContactsBuilder:
 
     def build_or_update(self) -> Tuple[int, int]:
         """Met à jour output_contacts/discovered_chat_contacts.txt sans doublon."""
-        existing: Dict[str, str] = self._load_existing_rules(self.config.discovered_chats_file)
+        existing: Dict[str, str] = self._load_existing_rules(
+            self.config.discovered_chats_file
+        )
         known_norm: Set[str] = self._collect_known_targets_norm()
         added: int = 0
         for target, alias in sorted(self._scan_chat_sources().items()):
@@ -151,5 +167,7 @@ class DiscoveredChatContactsBuilder:
                 "# CONTACTS DÉCOUVERTS AUTOMATIQUEMENT DANS LES CHATS\n\n",
                 *(f"{k} = {existing[k]}\n" for k in sorted(existing, key=str.lower)),
             ]
-            DocumentTextUtils.atomic_write_text(self.config.discovered_chats_file, "".join(lines))
+            DocumentTextUtils.atomic_write_text(
+                self.config.discovered_chats_file, "".join(lines)
+            )
         return added, len(existing)

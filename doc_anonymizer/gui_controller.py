@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Façade métier légère (imports paresseux pour démarrage instantané)."""
+
 import os
 import sys
 from typing import TYPE_CHECKING, Any, Dict, List, Tuple
@@ -50,6 +51,7 @@ class AnonymizerGuiController(
     def resolve_workspace_paths(self, ini_path: str) -> Dict[str, str]:
         """Résout les chemins du dossier actif."""
         return self.ws_manager.resolve_workspace_paths(ini_path)
+
     def reset_workspace_processing(self, ini_path: str) -> int:
         """Purge transcriptions, lots et caches sans perdre les réglages."""
         from doc_anonymizer.workspace_reset_service import WorkspaceResetService
@@ -92,6 +94,7 @@ class AnonymizerGuiController(
 
         ws_root: str = self.resolve_workspace_paths(ini_path)["workspace_root"]
         return LinkedSourcesManager.classify_storage_location(target_path, ws_root)
+
     def register_or_copy_sources(
         self, ini_path: str, paths_list: List[str], copy_external: bool = False
     ) -> Tuple[int, int]:
@@ -130,7 +133,9 @@ class AnonymizerGuiController(
         """Initialise manual_contacts.txt si absent."""
         from tools.sync_contacts import ContactsSynchronizer
 
-        manual_path: str = self.resolve_workspace_paths(ini_path)["manual_contacts_file"]
+        manual_path: str = self.resolve_workspace_paths(ini_path)[
+            "manual_contacts_file"
+        ]
         ContactsSynchronizer.ensure_manual_contacts_file(manual_path)
         return manual_path
 

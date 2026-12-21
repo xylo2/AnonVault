@@ -3,6 +3,7 @@
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module source_mapping_manager.py."""
+
 import json
 import os
 import re
@@ -55,22 +56,25 @@ class SourceMappingManager:
         if os.path.isdir(src_dir):
             for root_p, dirs, files in os.walk(src_dir):
                 dirs[:] = [
-                    d for d in sorted(dirs)
+                    d
+                    for d in sorted(dirs)
                     if d not in self.config.ignored_dirs and not d.startswith(".")
                 ]
                 for fname in sorted(files):
                     if fname.startswith("."):
                         continue
-                    self._register_indexed_file(os.path.normpath(os.path.join(root_p, fname)))
+                    self._register_indexed_file(
+                        os.path.normpath(os.path.join(root_p, fname))
+                    )
 
         ws_root: str = os.path.dirname(os.path.abspath(self.config.config_path))
-        linked_files, _ = LinkedSourcesManager(ws_root).expand_linked_files(self.config.ignored_dirs)
+        linked_files, _ = LinkedSourcesManager(ws_root).expand_linked_files(
+            self.config.ignored_dirs
+        )
         for full_p in linked_files:
             self._register_indexed_file(full_p)
 
-    def _resolve_original_source(
-        self, extracted_path: str, raw_text: str
-    ) -> str:
+    def _resolve_original_source(self, extracted_path: str, raw_text: str) -> str:
         """Déduit le chemin du fichier source initial depuis l'en-tête ou le nom du fichier extrait."""
         match = self.HEADER_SOURCE_RE.search(raw_text[:1500])
         if match:
@@ -82,7 +86,9 @@ class SourceMappingManager:
             if stem_header in self._source_index_by_stem:
                 return self._source_index_by_stem[stem_header]
 
-        ext_stem: str = next(iter(os.path.splitext(os.path.basename(extracted_path).lower())), "")
+        ext_stem: str = next(
+            iter(os.path.splitext(os.path.basename(extracted_path).lower())), ""
+        )
         return self._source_index_by_stem.get(ext_stem, "")
 
     def load(self) -> None:
@@ -92,13 +98,17 @@ class SourceMappingManager:
         try:
             with open(self.mapping_file, "r", encoding="utf-8") as f_in:
                 payload: Any = json.load(f_in)
-            raw_files: Any = payload.get("files", payload) if isinstance(payload, dict) else {}
+            raw_files: Any = (
+                payload.get("files", payload) if isinstance(payload, dict) else {}
+            )
             if isinstance(raw_files, dict):
                 for k, v in raw_files.items():
                     if isinstance(v, dict):
                         self.entries[str(k)] = {
                             "extracted_file": str(v.get("extracted_file") or ""),
-                            "original_source_file": str(v.get("original_source_file") or ""),
+                            "original_source_file": str(
+                                v.get("original_source_file") or ""
+                            ),
                             "batch_file": str(v.get("batch_file") or ""),
                         }
         except Exception:
@@ -114,13 +124,15 @@ class SourceMappingManager:
         """Enregistre ou met à jour la correspondance d'un fichier anonymisé."""
         norm_ext: str = os.path.normpath(extracted_path)
         existing: Dict[str, str] = self.entries.get(anonymized_path, {})
-        orig_src: str = existing.get("original_source_file") or self._resolve_original_source(
-            norm_ext, raw_text
-        )
+        orig_src: str = existing.get(
+            "original_source_file"
+        ) or self._resolve_original_source(norm_ext, raw_text)
         self.entries[anonymized_path] = {
             "extracted_file": norm_ext,
             "original_source_file": orig_src,
-            "batch_file": os.path.normpath(batch_file) if batch_file else existing.get("batch_file", ""),
+            "batch_file": os.path.normpath(batch_file)
+            if batch_file
+            else existing.get("batch_file", ""),
         }
 
     def update_batch_for_keys(self, keys: list[str], batch_file: str) -> None:
@@ -137,7 +149,9 @@ class SourceMappingManager:
             os.makedirs(parent_dir, exist_ok=True)
         payload: Dict[str, Any] = {
             "total_entries": len(self.entries),
-            "files": dict(sorted(self.entries.items(), key=lambda item: next(iter(item)).lower())),
+            "files": dict(
+                sorted(self.entries.items(), key=lambda item: next(iter(item)).lower())
+            ),
         }
         DocumentTextUtils.atomic_write_text(
             self.mapping_file,

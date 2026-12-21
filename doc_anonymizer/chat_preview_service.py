@@ -48,7 +48,9 @@ class ChatPreviewService:
             elif messages:
                 messages[-1]["body"] = f"{messages[-1]['body']}\n{ln}".strip()
             else:
-                messages.append({"date": "Date non précisée", "sender": "Message", "body": ln})
+                messages.append(
+                    {"date": "Date non précisée", "sender": "Message", "body": ln}
+                )
         return messages
 
     @classmethod

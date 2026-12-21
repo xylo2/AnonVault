@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Suivi de progression, logs et compteurs de protection (Étape 6)."""
+
 import json
 import os
 import re
@@ -52,6 +53,7 @@ class GuiRunnerProgressMixin:
             self.log_text.pack(fill="both", expand=True, pady=(0, 8))  # type: ignore[attr-defined]
         else:
             self.log_text.pack_forget()  # type: ignore[attr-defined]
+
     def _apply_live_stats_line(self, stripped: str) -> bool:
         """Met à jour en direct les 5 tuiles depuis [STATS_LIVE]."""
         if not stripped.startswith(self.STATS_LIVE_PREFIX):
@@ -90,14 +92,18 @@ class GuiRunnerProgressMixin:
             self._startup_pct = cur_pct
             if hasattr(self, "progress"):
                 self.progress.configure(
-                    mode="determinate", maximum=100.0, value=float(cur_pct)  # type: ignore[attr-defined]
+                    mode="determinate",
+                    maximum=100.0,
+                    value=float(cur_pct),  # type: ignore[attr-defined]
                 )
             if hasattr(self, "run_progress_label_var"):
                 self.run_progress_label_var.set(  # type: ignore[attr-defined]
                     f"Initialisation et inventaire des pièces : {cur_pct} %"
                 )
             if hasattr(self, "after"):
-                self._startup_prog_after_id = self.after(180, self._tick_startup_progress)  # type: ignore[attr-defined]
+                self._startup_prog_after_id = self.after(
+                    180, self._tick_startup_progress
+                )  # type: ignore[attr-defined]
         else:
             self._startup_prog_after_id = None
 
@@ -107,6 +113,7 @@ class GuiRunnerProgressMixin:
             return
         on_run_page: bool = getattr(self, "active_page_key", "") == "run"
         self._set_background_task("pipeline_run", "" if on_run_page else summary)  # type: ignore[attr-defined]
+
     def _update_phase_progress_ui(
         self, phase_label: str, cur_i: int, tot_i: int, item_name: str
     ) -> None:
@@ -142,16 +149,26 @@ class GuiRunnerProgressMixin:
         m_ext = self.PROGRESS_LINE_RE.match(stripped)
         if m_ext:
             self._update_phase_progress_ui(
-                "Extraction", int(m_ext.group(1)), int(m_ext.group(2)), m_ext.group(3).strip()
+                "Extraction",
+                int(m_ext.group(1)),
+                int(m_ext.group(2)),
+                m_ext.group(3).strip(),
             )
             return
         m_anon = self.ANON_PROGRESS_RE.match(stripped)
         if m_anon:
             self._update_phase_progress_ui(
-                "Anonymisation", int(m_anon.group(1)), int(m_anon.group(2)), m_anon.group(3).strip()
+                "Anonymisation",
+                int(m_anon.group(1)),
+                int(m_anon.group(2)),
+                m_anon.group(3).strip(),
             )
             return
-        if stripped and getattr(self, "is_running", False) and "SECONDE PASSE" in stripped:
+        if (
+            stripped
+            and getattr(self, "is_running", False)
+            and "SECONDE PASSE" in stripped
+        ):
             self._log_sanitizer = None
             if hasattr(self, "run_progress_label_var"):
                 self.run_progress_label_var.set(  # type: ignore[attr-defined]
@@ -167,7 +184,9 @@ class GuiRunnerProgressMixin:
             return
         running: bool = bool(getattr(self, "is_running", False))
         stats = self.controller.load_dashboard_stats(ini_path)
-        docs_val: int = int(stats.get("documents_traites", stats.get("documents_extraits", 0)))
+        docs_val: int = int(
+            stats.get("documents_traites", stats.get("documents_extraits", 0))
+        )
         pairs = (
             ("docs", None),
             ("names", "noms_masques"),
@@ -178,12 +197,16 @@ class GuiRunnerProgressMixin:
         if hasattr(self, "stat_vars"):
             for k_ui, k_st in pairs:
                 if k_ui in self.stat_vars:  # type: ignore[attr-defined]
-                    val_str: str = str(docs_val if k_st is None else int(stats.get(k_st, 0)))
+                    val_str: str = str(
+                        docs_val if k_st is None else int(stats.get(k_st, 0))
+                    )
                     self.stat_vars[k_ui].set(val_str)  # type: ignore[attr-defined]
         zips = self.controller.detect_zip_files(ini_path)
         if zips and hasattr(self, "dash_zip_var") and hasattr(self, "lbl_dash_zip"):
             names_z: str = ", ".join(os.path.basename(z) for z in zips[:3])
-            self.dash_zip_var.set(f"ATTENTION : {len(zips)} archive(s) .zip ({names_z}).")  # type: ignore[attr-defined]
+            self.dash_zip_var.set(
+                f"ATTENTION : {len(zips)} archive(s) .zip ({names_z})."
+            )  # type: ignore[attr-defined]
             self.lbl_dash_zip.pack(anchor="w", fill="x", pady=(0, 6))  # type: ignore[attr-defined]
         elif hasattr(self, "lbl_dash_zip"):
             self.lbl_dash_zip.pack_forget()  # type: ignore[attr-defined]

@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Tri automatique, empreinte et détection des doublons/ZIP à l'étape 1."""
+
 import hashlib
 import json
 import os
@@ -54,7 +55,9 @@ class WorkspaceStep1Scanner:
                     try:
                         st = os.stat(fp)
                         digest.update(
-                            f"{tag}|{fp}|{st.st_size}|{st.st_mtime_ns}\n".encode("utf-8")
+                            f"{tag}|{fp}|{st.st_size}|{st.st_mtime_ns}\n".encode(
+                                "utf-8"
+                            )
                         )
                     except OSError:
                         continue
@@ -62,7 +65,9 @@ class WorkspaceStep1Scanner:
             ("L", os.path.join(paths["workspace_root"], "linked_sources.json")),
             (
                 "I",
-                os.path.join(paths["workspace_root"], "audits", "ignored_duplicates.json"),
+                os.path.join(
+                    paths["workspace_root"], "audits", "ignored_duplicates.json"
+                ),
             ),
         ):
             if os.path.isfile(meta_f):
@@ -79,12 +84,11 @@ class WorkspaceStep1Scanner:
         for fp in sorted(linked_files):
             try:
                 st = os.stat(fp)
-                digest.update(
-                    f"R|{fp}|{st.st_size}|{st.st_mtime_ns}\n".encode("utf-8")
-                )
+                digest.update(f"R|{fp}|{st.st_size}|{st.st_mtime_ns}\n".encode("utf-8"))
             except OSError:
                 continue
         return digest.hexdigest()
+
     @classmethod
     def scan_workspace_step1(
         cls,

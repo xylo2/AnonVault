@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Module anonymization_runner.py."""
+
 from concurrent.futures import ThreadPoolExecutor
 import os
 import time
@@ -46,6 +47,7 @@ class DocumentAnonymizationRunner:
             config, self.audit, self.source_mapper
         )
         self.processed_in_session: int = 0
+
     @property
     def current_chunk(self) -> List[str]:
         """Fonction current_chunk."""
@@ -65,11 +67,16 @@ class DocumentAnonymizationRunner:
         date_filter = getattr(self.config, "date_filter", None)
         if date_filter is None or not date_filter.is_active:
             return True
-        parent_period: str = os.path.basename(os.path.dirname(os.path.dirname(norm_path)))
+        parent_period: str = os.path.basename(
+            os.path.dirname(os.path.dirname(norm_path))
+        )
         detected: str = (
             parent_period
             if len(parent_period) == 7 and parent_period[4] == "-"
-            else (DocumentTextUtils.detect_period_in_text(os.path.basename(norm_path)) or "")
+            else (
+                DocumentTextUtils.detect_period_in_text(os.path.basename(norm_path))
+                or ""
+            )
         )
         return date_filter.matches_period(detected)
 
@@ -108,12 +115,15 @@ class DocumentAnonymizationRunner:
             with open(norm_path, "r", encoding="utf-8", errors="ignore") as f_in:
                 raw_text: str = f_in.read()
         except OSError as exc:
-            print(f"[AVERTISSEMENT] Lecture impossible '{norm_path}' : {exc}", flush=True)
+            print(
+                f"[AVERTISSEMENT] Lecture impossible '{norm_path}' : {exc}", flush=True
+            )
             return None
         file_stats: Dict[str, int] = {}
         anon_text: str = self.anonymize_text(raw_text, stats_collector=file_stats)
         anon_header_path: str = self.anonymize_text(norm_path)
         return norm_path, raw_text, anon_text, anon_header_path, file_stats
+
     def _commit_anonymized_result(
         self, item: Tuple[str, str, str, str, Dict[str, int]]
     ) -> None:
@@ -128,9 +138,16 @@ class DocumentAnonymizationRunner:
             self.audit.scan_residual_names(anon_text, norm_path)
         ds = self.audit.stats
         ds["documents_traites"] = int(ds.get("documents_traites", 0)) + 1
-        for k in ("noms_masques", "coordonnees_masquees", "identifiants_masques", "lieux_dates_masques"):
+        for k in (
+            "noms_masques",
+            "coordonnees_masquees",
+            "identifiants_masques",
+            "lieux_dates_masques",
+        ):
             ds[k] = int(ds.get(k, 0)) + file_stats.get(k, 0)
-        header: str = f"\n{'#' * 72}\n# SOURCE TRANSCRIPTION : {anon_header_path}\n{'#' * 72}\n"
+        header: str = (
+            f"\n{'#' * 72}\n# SOURCE TRANSCRIPTION : {anon_header_path}\n{'#' * 72}\n"
+        )
         self.batch_writer.add_block(f"{header}{anon_text}\n", anon_header_path)
         self.audit.already_processed.add(norm_path)
         self.processed_in_session += 1
@@ -224,7 +241,8 @@ class DocumentAnonymizationRunner:
                     lines: List[str] = f_in.readlines()
                 content: str = "".join(lines)
                 new_lines: List[str] = [
-                    ln if ln.startswith(("# SOURCE TRANSCRIPTION :", "########"))
+                    ln
+                    if ln.startswith(("# SOURCE TRANSCRIPTION :", "########"))
                     else self.anonymize_text(ln)
                     for ln in lines
                 ]
@@ -233,4 +251,7 @@ class DocumentAnonymizationRunner:
                     DocumentTextUtils.atomic_write_text(full_p, new_content)
                     updated_files += 1
         self.vault.save()
-        print(f"[MANUAL-ONLY] {updated_files} lot(s) mis à jour en {time.time() - t0:.1f}s.", flush=True)
+        print(
+            f"[MANUAL-ONLY] {updated_files} lot(s) mis à jour en {time.time() - t0:.1f}s.",
+            flush=True,
+        )

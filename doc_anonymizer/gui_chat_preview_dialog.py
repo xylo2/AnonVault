@@ -61,9 +61,11 @@ class ChatConversationPreviewDialog(tk.Toplevel):
         register_scalable_font(self.lbl_header_title, "Segoe UI", 10, "bold")
         top.bind(
             "<Configure>",
-            lambda e: self.lbl_header_title.configure(wraplength=max(320, e.width - 36))
-            if getattr(e, "width", 0) > 80
-            else None,
+            lambda e: (
+                self.lbl_header_title.configure(wraplength=max(320, e.width - 36))
+                if getattr(e, "width", 0) > 80
+                else None
+            ),
         )
         lbl_sub = tk.Label(
             top,
@@ -74,6 +76,7 @@ class ChatConversationPreviewDialog(tk.Toplevel):
         )
         lbl_sub.pack(anchor="w", pady=(2, 0))
         register_scalable_font(lbl_sub, "Segoe UI", 8, "normal")
+
     def _build_body(self, preview_data: Dict[str, object]) -> None:
         """Remplit la zone de lecture avec barre de défilement verticale."""
         body = tk.Frame(self, bg=UI_COLORS["bg"], padx=14, pady=12)
@@ -100,13 +103,17 @@ class ChatConversationPreviewDialog(tk.Toplevel):
             "section", foreground="#1d4ed8", font=("Segoe UI", scaled_size(9), "bold")
         )
         self.txt_preview.tag_configure(
-            "meta_sender", foreground="#047857", font=("Segoe UI", scaled_size(8), "bold")
+            "meta_sender",
+            foreground="#047857",
+            font=("Segoe UI", scaled_size(8), "bold"),
         )
 
         first_msgs: List[Dict[str, str]] = list(preview_data.get("first") or [])  # type: ignore[arg-type]
         last_msgs: List[Dict[str, str]] = list(preview_data.get("last") or [])  # type: ignore[arg-type]
         if not first_msgs:
-            self.txt_preview.insert("1.0", "Aucun message texte trouvé dans cette conversation.")
+            self.txt_preview.insert(
+                "1.0", "Aucun message texte trouvé dans cette conversation."
+            )
         else:
             self._insert_section("=== PREMIERS MESSAGES ÉCHANGÉS ===", first_msgs)
             if last_msgs:
@@ -131,7 +138,10 @@ class ChatConversationPreviewDialog(tk.Toplevel):
         ).pack(side="right")
         if self._on_exclude is not None:
             make_styled_button(
-                footer, text="✕ Ignorer", command=self._handle_exclude, variant="danger_soft"
+                footer,
+                text="✕ Ignorer",
+                command=self._handle_exclude,
+                variant="danger_soft",
             ).pack(side="left", padx=(0, 8))
         if self._on_keep is not None:
             make_styled_button(

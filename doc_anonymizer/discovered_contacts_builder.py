@@ -3,6 +3,7 @@
 # Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module discovered_contacts_builder.py."""
+
 import os
 import re
 from typing import Dict, List, Optional, Set, Tuple
@@ -70,20 +71,14 @@ class DiscoveredEmailContactsBuilder:
                     for sep in ("=", ";", ","):
                         if sep in line:
                             left_p, right_p = line.split(sep, 1)
-                            target, alias, _ = (
-                                DocumentTextUtils.resolve_contact_pair(
-                                    left_p, right_p
-                                )
+                            target, alias, _ = DocumentTextUtils.resolve_contact_pair(
+                                left_p, right_p
                             )
                             if target and alias:
                                 covered.add(
-                                    DocumentTextUtils.normalize_identifier(
-                                        target
-                                    )
+                                    DocumentTextUtils.normalize_identifier(target)
                                 )
-                                covered.add(
-                                    DocumentTextUtils.normalize_word(target)
-                                )
+                                covered.add(DocumentTextUtils.normalize_word(target))
                             break
         return covered
 
@@ -101,11 +96,7 @@ class DiscoveredEmailContactsBuilder:
         with open(disc_path, "r", encoding="utf-8") as f:
             for raw_line in f:
                 line: str = raw_line.strip()
-                if (
-                    not line
-                    or line.startswith("#")
-                    or line.count("=") != 1
-                ):
+                if not line or line.startswith("#") or line.count("=") != 1:
                     continue
                 left_p, right_p = line.split("=", 1)
                 target, alias, _ = DocumentTextUtils.resolve_contact_pair(
@@ -117,6 +108,7 @@ class DiscoveredEmailContactsBuilder:
                     continue
                 existing[target] = alias
         return existing
+
     def _validate_display_name(self, raw_disp: str) -> Optional[str]:
         """
         Vérifie si un nom d'affichage MIME contient un prénom connu et un nom valide.
@@ -153,9 +145,7 @@ class DiscoveredEmailContactsBuilder:
         if "@" not in email:
             return None
         local_part, _ = email.split("@", 1)
-        tokens: List[str] = [
-            t for t in re.split(r"[\.\-_]+", local_part.strip()) if t
-        ]
+        tokens: List[str] = [t for t in re.split(r"[\.\-_]+", local_part.strip()) if t]
         if len(tokens) != 2:
             return None
         first_tok, second_tok = tokens
@@ -202,6 +192,7 @@ class DiscoveredEmailContactsBuilder:
             DocumentTextUtils.normalize_word(target_key),
             target_key.lower(),
         )
+
     def build_or_update(self) -> Tuple[int, int]:
         """
         Lit tous_emails_trouves.txt, complète contacts_emails_decouverts.txt
@@ -216,12 +207,8 @@ class DiscoveredEmailContactsBuilder:
         covered_targets: Set[str] = self._collect_existing_targets()
         discovered_rules: Dict[str, str] = self._load_existing_discovered()
         existing_norm_keys: Set[str] = {
-            DocumentTextUtils.normalize_identifier(k)
-            for k in discovered_rules.keys()
-        } | {
-            DocumentTextUtils.normalize_word(k)
-            for k in discovered_rules.keys()
-        }
+            DocumentTextUtils.normalize_identifier(k) for k in discovered_rules.keys()
+        } | {DocumentTextUtils.normalize_word(k) for k in discovered_rules.keys()}
 
         email_to_display: Dict[str, str] = {}
         with open(emails_path, "r", encoding="utf-8") as f_mail:
@@ -256,10 +243,15 @@ class DiscoveredEmailContactsBuilder:
             else:
                 alias = discovered_rules.get(email, "")
 
-            inferred_name: Optional[str] = header_name or self._infer_full_name_from_email(email)
+            inferred_name: Optional[str] = (
+                header_name or self._infer_full_name_from_email(email)
+            )
             if inferred_name and alias:
                 norm_name: str = DocumentTextUtils.normalize_word(inferred_name)
-                if norm_name not in covered_targets and norm_name not in existing_norm_keys:
+                if (
+                    norm_name not in covered_targets
+                    and norm_name not in existing_norm_keys
+                ):
                     discovered_rules[inferred_name] = alias
                     existing_norm_keys.add(norm_name)
                     added_count += 1
