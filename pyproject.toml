@@ -13,6 +13,7 @@ license = "GPL-3.0-or-later"
 [project.optional-dependencies]
 dev = [
     "coverage>=7.0",
+    "ruff>=0.4.0",
 ]
 
 [tool.setuptools.packages.find]

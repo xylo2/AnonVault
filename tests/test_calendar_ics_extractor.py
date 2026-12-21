@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
+"""Tests de bout en bout pour l'extraction et l'anonymisation des agendas .ics."""
 
 import os
 import shutil
@@ -17,13 +17,17 @@ from doc_anonymizer.pipeline_runner import DocAnonymizerPipelineRunner
 
 
 class TestCalendarIcsEndToEnd(unittest.TestCase):
-    """Vérifie l'extraction et l'anonymisation de bout en bout d'un agenda .ics."""
+    """Vérifie l'extraction et l'anonymisation d'un agenda .ics."""
 
     def setUp(self) -> None:
         self.tmp_dir: str = tempfile.mkdtemp(prefix="test_ics_e2e_")
-        with open(os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("camille\nmarc\n")
-        with open(os.path.join(self.tmp_dir, "villes.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "villes.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("lyon\n")
         self.ini_path: str = os.path.join(self.tmp_dir, "config.ini")
         with open(self.ini_path, "w", encoding="utf-8") as f_ini:
@@ -44,9 +48,8 @@ class TestCalendarIcsEndToEnd(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
-
     def test_ics_calendar_extraction_and_anonymization(self) -> None:
-        """Vérifie qu'un export agenda .ics est classé dans Agendas/ et anonymisé."""
+        """Vérifie qu'un export .ics est classé dans Agendas/ et anonymisé."""
         src_dir: str = os.path.join(self.tmp_dir, "input_documents")
         os.makedirs(src_dir, exist_ok=True)
         ics_path: str = os.path.join(src_dir, "agenda_medical.ics")
