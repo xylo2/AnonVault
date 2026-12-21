@@ -7,11 +7,17 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
-from doc_anonymizer.config_manager import PipelineConfig
-from tools.complete_manual_contacts import ManualContactsAutoCompleter
-from tools import fix_docs_and_svg_urls as fix_urls
-from tools.generate_app_icon import AppIconGenerator
-from tools import run_tests_clip
+
+ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR in sys.path:
+    sys.path.remove(ROOT_DIR)
+sys.path.insert(0, ROOT_DIR)
+
+from doc_anonymizer.config_manager import PipelineConfig  # noqa: E402
+from tools.complete_manual_contacts import ManualContactsAutoCompleter  # noqa: E402
+from tools import fix_docs_and_svg_urls as fix_urls  # noqa: E402
+from tools.generate_app_icon import AppIconGenerator  # noqa: E402
+from tools import run_tests_clip  # noqa: E402
 
 
 class TestToolsAndIconCli(unittest.TestCase):
@@ -50,7 +56,6 @@ class TestToolsAndIconCli(unittest.TestCase):
             self.assertIn("06 00 00 00 01 = Contact_Tel_002", content)
             self.assertIn("Valmont Camille = Camille V.", content)
             self.assertIn("Jean-Luc De La Tour = Jean-Luc T.", content)
-
     def test_icon_generator_url_fixer_and_tests_runner_cli(self) -> None:
         """Vérifie le détourage d'icône, la réparation SVG/MD et run_tests_clip."""
         with tempfile.TemporaryDirectory() as tmp_d:
@@ -65,7 +70,9 @@ class TestToolsAndIconCli(unittest.TestCase):
 
             self.assertEqual(fix_urls.main(), 0)
 
-            with patch.object(sys, "argv", ["run_tests_clip.py", "--no-clipboard"]), patch(
+            with patch.object(
+                sys, "argv", ["run_tests_clip.py", "--no-clipboard"]
+            ), patch(
                 "tools.run_tests_clip.run_cli", return_value=0
             ) as mock_cli:
                 rc: int = run_tests_clip.main()

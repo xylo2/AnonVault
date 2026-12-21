@@ -9,6 +9,7 @@ from concurrent.futures import (
     wait,
 )
 import json
+import multiprocessing
 import os
 import threading
 import time
@@ -133,6 +134,7 @@ def run_mp_anonymization_pool(
     processed_count: int = 0
     pool = ProcessPoolExecutor(
         max_workers=cpu_workers,
+        mp_context=multiprocessing.get_context("spawn"),
         initializer=init_anon_worker,
         initargs=(config.config_path, anonymizer.manual_only),
     )
@@ -217,10 +219,14 @@ def extract_sources_parallel(
                 if anonymizer is not None:
                     emit_live_stats(anonymizer, extracted_override=total_gen)
                 else:
-                    print(
-                        f"[STATS_LIVE] {json.dumps({'docs': total_gen, 'names': 0, 'coords': 0, 'ids': 0, 'locs': 0})}",
-                        flush=True,
-                    )
+                    stats_empty: Dict[str, int] = {
+                        "docs": total_gen,
+                        "names": 0,
+                        "coords": 0,
+                        "ids": 0,
+                        "locs": 0,
+                    }
+                    print(f"[STATS_LIVE] {json.dumps(stats_empty)}", flush=True)
         executor.shutdown(wait=True)
     except KeyboardInterrupt:
         stop_event.set()

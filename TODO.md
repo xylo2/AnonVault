@@ -1,4 +1,4 @@
-﻿# Suivi des tâches — AnonVault
+# Suivi des tâches — AnonVault
 
 > **Consigne IA obligatoire :**
 > 1. **Ordre de criticité** : traiter les tâches par ordre
@@ -19,16 +19,11 @@
 
 ### Lot 3 — Architecture : Rapatriement & suppression des rustines
 * **Commandes d'export (par dépôt cible) :**
-  - Sous-lot A (`ContactsNormalizer`) : `export ContactsNormalizer -m code` + `export AnonVault -m code -s doc_anonymizer/contact_grouping_service.py doc_anonymizer/contact_catalog_parser.py doc_anonymizer/discovered_contacts_builder.py`
   - Sous-lot B (`TextAnonymizer`) : `export TextAnonymizer -m code` + `export AnonVault -m code -s doc_anonymizer/pdf_visual_redactor.py doc_anonymizer/log_sanitizer.py doc_anonymizer/ai_followup_prompt.py doc_anonymizer/sensitive_masker.py`
   - Sous-lot C (`TestsRunner`) : `export TestsRunner -m code` + `export AnonVault -m code -s tools/check_code_rules.py tools/fix_docs_and_svg_urls.py tools/run_tests_clip.py doc_anonymizer/extraction_runner.py doc_anonymizer/gui_widgets.py`
-- [ ] Rapatrier les briques métier vers les projets frères et
-  supprimer les adaptateurs de compatibilité (`sensitive_masker.py`,
+- [ ] Rapatrier les briques métier restantes et supprimer les
+  adaptateurs de compatibilité (`sensitive_masker.py`,
   `extraction_runner.py`, `gui_widgets.py`) :
-  - `ContactsNormalizer` : fusion/défusion JSON
-    (`contact_grouping_service.py`), parseur catalogue
-    (`contact_catalog_parser.py`) et inférence e-mail
-    (`discovered_contacts_builder.py`).
   - `TextAnonymizer` : caviardage visuel PDF
     (`pdf_visual_redactor.py`), assainissement de journaux
     (`log_sanitizer.py`) et assistant de relance IA
@@ -47,10 +42,9 @@
   modules > 250 lignes (`dossier_exporter.py`,
   `contact_csv_importer.py`, `contact_discovery_loader.py`,
   `deanon_catalog_loader.py`, `config_manager.py`,
-  `gui_dialogs.py`, `linked_sources_manager.py`, `text_utils.py`,
+  `gui_dialogs.py`, `text_utils.py`,
   `workspace_manager.py`, `common/core_utils.py`,
   `pipeline_runner.py`).
-
 ### Lot 5 — Étape 2 : Filtres cumulatifs & Domaines
 * **Commande d'export :**
   `export AnonVault -m code -s doc_anonymizer/gui_pages_filters.py doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_contact_table_helpers.py doc_anonymizer/gui_contact_actions_mixin.py doc_anonymizer/gui_dropdown.py`
@@ -105,4 +99,3 @@
   Actions) des projets frères (`DesktopAppKit`,
   `DocumentExtractor`, `ContactsNormalizer`, `TextAnonymizer`,
   `AudioTranscriber`, `TestsRunner`).
-

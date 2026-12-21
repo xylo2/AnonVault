@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 """Amorçage centralisé des chemins des dépôts frères locaux dans sys.path."""
 
+import importlib.util
 import os
 import sys
 from typing import Dict, List, Tuple
@@ -28,7 +29,16 @@ def resolve_sibling_paths(repo_name: str) -> List[str]:
         os.path.join(repo_dir, "src"),
         repo_dir,
     )
-    return [os.path.realpath(p) for p in candidates if os.path.isdir(p)]
+    found: List[str] = [os.path.realpath(p) for p in candidates if os.path.isdir(p)]
+    if found:
+        return found
+    pkg_name: str = SIBLING_PACKAGES.get(repo_name, "")
+    if pkg_name:
+        spec = importlib.util.find_spec(pkg_name)
+        if spec and spec.submodule_search_locations:
+            pkg_dir: str = os.path.realpath(list(spec.submodule_search_locations)[0])
+            return [pkg_dir, os.path.dirname(pkg_dir)]
+    return []
 
 
 def ensure_sibling_path(repo_name: str, purge_cached_module: bool = False) -> List[str]:
