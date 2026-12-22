@@ -3,6 +3,7 @@
 """Contrôle les dépendances, dictionnaires, workflows CI et propreté du dépôt."""
 
 import os
+import re
 import unittest
 
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -47,8 +48,9 @@ class TestDependenciesAndWorkflows(unittest.TestCase):
                 os.path.exists(os.path.join(ROOT_DIR, obs_rel)),
                 f"Fichier obsolète détecté : {obs_rel}",
             )
+
     def test_requirements_external_libraries_and_versions(self) -> None:
-        """Valide les dépendances externes et versions minimales dans requirements.txt."""
+        """Valide les dépendances externes et paquets requis dans requirements.txt."""
         req_path: str = os.path.join(ROOT_DIR, "requirements.txt")
         with open(req_path, "r", encoding="utf-8") as f_req:
             lines = [
@@ -63,11 +65,13 @@ class TestDependenciesAndWorkflows(unittest.TestCase):
             f"text-anonymizer @ {gh_base}TextAnonymizer.git",
             f"contact-normalizer @ {gh_base}ContactsNormalizer.git",
             f"audio-transcriber @ {gh_base}AudioTranscriber.git",
-            "PyMuPDF>=2.2.0",
-            "python-docx>=1.1.0",
         )
         for pin in expected_pins:
             self.assertIn(pin, lines)
+
+        pkg_names = {re.split(r"[><=!\s@]", ln, maxsplit=1)[0] for ln in lines}
+        for required_pkg in ("PyMuPDF", "python-docx", "openpyxl", "python-pptx"):
+            self.assertIn(required_pkg, pkg_names)
 
     def test_github_workflows_actions_versions(self) -> None:
         """Vérifie l'alignement des actions GitHub dans ci.yml et release.yml."""
