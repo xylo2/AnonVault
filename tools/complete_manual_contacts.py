@@ -80,12 +80,18 @@ class ManualContactsAutoCompleter:
                 first_tok, last_tok = s_cand, f_cand
             else:
                 first_tok, last_tok = f_cand, s_cand
-            return f"{self._format_first_name(first_tok)} {self._extract_initial(last_tok)}".strip()
+            return (
+                f"{self._format_first_name(first_tok)}"
+                f" {self._extract_initial(last_tok)}"
+            ).strip()  # fmt: skip
 
         if len(tokens) > 2:
             first_tok, last_tok = next(iter(tokens)), tokens[-1]
             if self._is_first_name(first_tok):
-                return f"{self._format_first_name(first_tok)} {self._extract_initial(last_tok)}"
+                return (
+                    f"{self._format_first_name(first_tok)}"
+                    f" {self._extract_initial(last_tok)}"
+                )  # fmt: skip
             return " ".join(f"{tok[:1].upper()}." for tok in tokens if tok)
 
         single: str = next(iter(tokens), target)
@@ -147,7 +153,10 @@ class ManualContactsAutoCompleter:
         if completed_count > 0 and not self.dry_run:
             SharedCoreUtils.atomic_write_text(manual_path, "".join(updated_lines))
             print(
-                f"\n[OK] {completed_count} règle(s) enregistrée(s) dans '{manual_path}'.",
+                (
+                    f"\n[OK] {completed_count} règle(s) enregistrée(s) dans"
+                    f" '{manual_path}'."
+                ),  # fmt: skip
                 flush=True,
             )
         elif completed_count > 0:

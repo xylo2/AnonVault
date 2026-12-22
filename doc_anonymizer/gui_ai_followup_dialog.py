@@ -60,7 +60,10 @@ class AiFollowupPromptDialog(tk.Toplevel):
         card_in = make_card(
             body,
             title="1. Précisions ou contexte complémentaire à transmettre (optionnel)",
-            subtitle="Tout nom ou téléphone saisi ici est automatiquement anonymisé avant insertion.",
+            subtitle=(
+                "Tout nom ou téléphone saisi ici est automatiquement anonymisé avant"
+                " insertion."
+            ),  # fmt: skip
             accent_color="#2563eb",
         )
         self.txt_notes = tk.Text(

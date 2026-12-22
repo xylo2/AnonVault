@@ -106,7 +106,9 @@ class AuditAndStateManager:
             pass
 
     def save(self) -> None:
-        """Sauvegarde l'état courant et les statistiques sur le disque de façon atomique."""
+        """
+        Sauvegarde l'état courant et les statistiques sur le disque de façon atomique.
+        """
         os.makedirs(self.config.results_dir, exist_ok=True)
         exported_counts: Dict[str, int] = {
             self.canonical_labels.get(nid, nid): cnt
@@ -152,7 +154,9 @@ class AuditAndStateManager:
 
     @staticmethod
     def _audit_sort_key(entry: Tuple[str, str, int]) -> Tuple[int, str]:
-        """Trie les entrées d'audit par fréquence décroissante puis ordre alphabétique."""
+        """
+        Trie les entrées d'audit par fréquence décroissante puis ordre alphabétique.
+        """
         _, display_name, count = entry
         return (-count, display_name.lower())
 
@@ -184,7 +188,9 @@ class AuditAndStateManager:
         return detailed, copy_line
 
     def write_report(self) -> int:
-        """Génère residual_names_audit.txt et residual_names_copy.txt de façon atomique."""
+        """
+        Génère residual_names_audit.txt et residual_names_copy.txt de façon atomique.
+        """
         manual_name: str = os.path.basename(self.config.manual_contacts_file)
         copy_name: str = os.path.basename(self.config.audit_copy_file)
         results: List[Tuple[str, str, int]] = sorted(
@@ -199,11 +205,23 @@ class AuditAndStateManager:
         sep_sub: str = "-" * 78
         report_lines: List[str] = [
             f"# {sep_main}\n# RAPPORT D'AUDIT DES NOMS PROPRES RÉSIDUELS\n",
-            f"# Fichiers analysés : {len(self.already_processed)} | Noms détectés : {len(results)} | Seuil min : {self.config.min_audit_occurrences}x\n",
+            (
+                f"# Fichiers analysés : {len(self.already_processed)} | Noms détectés :"
+                f" {len(results)} | Seuil min : {self.config.min_audit_occurrences}x\n"
+            ),  # fmt: skip
             f"# {sep_main}\n# MODE D'EMPLOI :\n",
-            f"#   1. Ouvrez '{copy_name}' pour récupérer directement les lignes 'Prénom Nom = ' sans texte superflu.\n",
-            f"#   2. Complétez l'alias (ex: Prénom I.) et collez-les dans '{manual_name}' (jamais écrasé).\n",
-            f"#   3. Ajoutez les faux positifs récurrents dans 'excluded_words' (config.ini).\n# {sep_sub}\n\n",
+            (
+                f"#   1. Ouvrez '{copy_name}' pour récupérer directement les lignes"
+                " 'Prénom Nom = ' sans texte superflu.\n"
+            ),  # fmt: skip
+            (
+                "#   2. Complétez l'alias (ex: Prénom I.) et collez-les dans"
+                f" '{manual_name}' (jamais écrasé).\n"
+            ),  # fmt: skip
+            (
+                "#   3. Ajoutez les faux positifs récurrents dans 'excluded_words'"
+                f" (config.ini).\n# {sep_sub}\n\n"
+            ),  # fmt: skip
         ]
         copy_lines: List[str] = []
         if not results:

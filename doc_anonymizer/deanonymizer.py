@@ -186,7 +186,9 @@ class DocumentDeanonymizer:
         )
 
     def analyze_text(self, text: str) -> List[Dict[str, Any]]:
-        """Détecte les termes anonymisés et propose leurs correspondances nominatives."""
+        """
+        Détecte les termes anonymisés et propose leurs correspondances nominatives.
+        """
         found: Dict[str, Dict[str, Any]] = {}
 
         def _record(

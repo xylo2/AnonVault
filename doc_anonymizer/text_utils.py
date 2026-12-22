@@ -140,7 +140,10 @@ class DocumentTextUtils:
     }
 
     REGEX_EMAIL = re.compile(
-        r"(?<!\d:)(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"
+        (
+            r"(?<!\d:)(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z"
+            r"]{2,}\b"  # fmt: skip
+        )
     )
     REGEX_PHONE = re.compile(
         r"(?<![\d.])(?:"
@@ -209,7 +212,9 @@ class DocumentTextUtils:
 
     @staticmethod
     def normalize_word(word: str) -> str:
-        """Normalise une expression en minuscules sans accents ni ponctuation externe."""
+        """
+        Normalise une expression en minuscules sans accents ni ponctuation externe.
+        """
         if not word:
             return ""
         no_acc: str = SharedCoreUtils.strip_accents(word.strip().lower())
@@ -323,7 +328,9 @@ class DocumentTextUtils:
     def resolve_file_period(
         cls, content: str, filename: str = "", file_path: str = ""
     ) -> str:
-        """Détermine la période AAAA-MM depuis le nom, le chemin, le contenu ou le mtime."""
+        """
+        Détermine la période AAAA-MM depuis le nom, le chemin, le contenu ou le mtime.
+        """
         for cand in (filename, file_path, content):
             period: Optional[str] = cls.detect_period_in_text(cand)
             if period:
@@ -449,7 +456,10 @@ class DocumentTextUtils:
             prefix: str = f"[{cur_ts}] " if cur_ts else ""
             if v_m:
                 lines.append(
-                    f"{prefix}{v_m.group(1).strip()} : {re.sub(r'<[^>]+>', '', v_m.group(2)).strip()}"
+                    (
+                        f"{prefix}{v_m.group(1).strip()} :"
+                        f" {re.sub(r'<[^>]+>', '', v_m.group(2)).strip()}"  # fmt: skip
+                    )
                 )
             elif clean_msg := re.sub(r"<[^>]+>", "", ln).strip():
                 lines.append(f"{prefix}{clean_msg}")

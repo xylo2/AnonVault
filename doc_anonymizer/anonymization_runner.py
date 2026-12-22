@@ -190,8 +190,10 @@ class DocumentAnonymizationRunner:
         elapsed: float = time.time() - start_time
         total_lots: int = max(0, self.audit.file_idx - 1)
         print(
-            f"\n[100.0%] Terminé ({self.processed_in_session} fichier(s) anonymisé(s) en {elapsed:.1f}s).\n"
-            f" * Lots totaux  : {total_lots} dans '{self.config.results_dir}/batch_XX/'\n"
+            f"\n[100.0%] Terminé ({self.processed_in_session} fichier(s) anonymisé(s)"
+            f" en {elapsed:.1f}s).\n"
+            f" * Lots totaux  : {total_lots} dans"
+            f" '{self.config.results_dir}/batch_XX/'\n"
             f" * Audit détail : {count} nom(s) dans '{self.config.audit_report_file}'\n"
             f" * Audit copier : {count} nom(s) dans '{self.config.audit_copy_file}'",
             flush=True,
@@ -252,6 +254,7 @@ class DocumentAnonymizationRunner:
                     updated_files += 1
         self.vault.save()
         print(
-            f"[MANUAL-ONLY] {updated_files} lot(s) mis à jour en {time.time() - t0:.1f}s.",
+            f"[MANUAL-ONLY] {updated_files} lot(s) mis à jour en"
+            f" {time.time() - t0:.1f}s.",
             flush=True,
         )

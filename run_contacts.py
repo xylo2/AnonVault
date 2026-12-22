@@ -53,6 +53,24 @@ def _resolve_sources_dir(ini_path: str) -> str:
         "paths", "sources_dir", fallback="input_documents"
     ).strip()
     return os.path.abspath(os.path.join(base_dir, rel_src))
+def _ensure_fallback_dictionaries(config: Any) -> None:
+    """Renseigne les dictionnaires par défaut du dépôt si absents."""
+    fallbacks = {
+        "first_names_file": os.path.join(ROOT_DIR, "data", "prenoms.txt"),
+        "locations_file": os.path.join(ROOT_DIR, "data", "villes_masquees.txt"),
+        "surname_collisions_file": os.path.join(
+            ROOT_DIR, "data", "collisions_noms.txt"
+        ),
+        "excluded_words_file": os.path.join(ROOT_DIR, "data", "mots_exclus.txt"),
+    }
+    for attr, default_path in fallbacks.items():
+        cur_val: str = str(getattr(config, attr, "") or "").strip()
+        if (not cur_val or not os.path.isfile(cur_val)) and os.path.isfile(
+            default_path
+        ):
+            setattr(config, attr, default_path)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Point d'entrée CLI pour l'extraction et la fusion des contacts."""
     parser = argparse.ArgumentParser(
@@ -63,47 +81,40 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     cfg_cls, run_cls = _load_contacts_backend()
     config = cfg_cls(args.config)
-    raw_ret = run_cls(config).run_all()
-    ret_code: int = 0 if raw_ret is None else int(raw_ret)
+    _ensure_fallback_dictionaries(config)
+    run_cls(config).run_all()
 
-    if ret_code == 0:
-        final_file: str = getattr(config, "final_contacts_file", "") or getattr(
-            config, "contacts_file", ""
+    final_file: str = getattr(config, "final_contacts_file", "") or getattr(
+        config, "contacts_file", ""
+    )
+    if final_file:
+        out_dir: str = os.path.dirname(os.path.abspath(final_file))
+        disc_chats: str = os.path.join(out_dir, "discovered_chat_contacts.txt")
+        disc_emails: str = os.path.join(out_dir, "discovered_email_contacts.txt")
+        sources_dir: str = _resolve_sources_dir(args.config)
+        first_names = getattr(config, "known_first_names", set())
+
+        prescanner = ChatContactPrescanner(
+            sources_dir=sources_dir,
+            discovered_chats_file=disc_chats,
+            discovered_emails_file=disc_emails,
+            contacts_file=final_file,
+            known_first_names=first_names,
         )
-        if final_file:
-            out_dir: str = os.path.dirname(os.path.abspath(final_file))
-            disc_chats: str = os.path.join(
-                out_dir, "discovered_chat_contacts.txt"
-            )
-            disc_emails: str = os.path.join(
-                out_dir, "discovered_email_contacts.txt"
-            )
-            sources_dir: str = _resolve_sources_dir(args.config)
-            first_names = getattr(config, "known_first_names", set())
+        pre_chats, pre_emails = prescanner.prescan_sources()
+        if pre_chats > 0 or pre_emails > 0:
+            print(f"[PRÉ-SCAN] +{pre_chats} chat(s), +{pre_emails} mail(s).")
 
-            prescanner = ChatContactPrescanner(
-                sources_dir=sources_dir,
-                discovered_chats_file=disc_chats,
-                discovered_emails_file=disc_emails,
-                contacts_file=final_file,
-                known_first_names=first_names,
-            )
-            pre_chats, pre_emails = prescanner.prescan_sources()
-            if pre_chats > 0 or pre_emails > 0:
-                print(
-                    f"[PRÉ-SCAN] +{pre_chats} chat(s), +{pre_emails} mail(s)."
-                )
-
-            merger = ContactCatalogMerger(
-                contacts_file=final_file,
-                discovered_chats_file=disc_chats,
-                discovered_emails_file=disc_emails,
-                known_first_names=first_names,
-            )
-            added, total = merger.merge_all()
-            if added > 0:
-                print(f"[FUSION] +{added} contact(s) (total : {total}).")
-    return ret_code
+        merger = ContactCatalogMerger(
+            contacts_file=final_file,
+            discovered_chats_file=disc_chats,
+            discovered_emails_file=disc_emails,
+            known_first_names=first_names,
+        )
+        added, total = merger.merge_all()
+        if added > 0:
+            print(f"[FUSION] +{added} contact(s) (total : {total}).")
+    return 0
 
 
 if __name__ == "__main__":

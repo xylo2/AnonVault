@@ -32,7 +32,10 @@ class GuiSmsFilterPageMixin:
         card_s = make_card(
             page,
             title="Vérifier les exports SMS détectés et filtrer les numéros",
-            subtitle="Entrée : Aperçu des messages • Double-clic : basculer • Clic droit ou Ctrl+A.",
+            subtitle=(
+                "Entrée : Aperçu des messages • Double-clic : basculer • Clic droit ou"
+                " Ctrl+A."
+            ),  # fmt: skip
             accent_color=UI_COLORS["primary"],
         )
         self.sms_files_summary_var = tk.StringVar(

@@ -206,7 +206,10 @@ class GuiRunnerMixin(GuiRunnerProgressMixin, GuiIngestMixin):
         self._show_page("run")  # type: ignore[attr-defined]
         self._sync_pipeline_bg_banner("Initialisation : 1 %")
         self.status_var.set(
-            "Les compteurs évoluent en direct — cliquez sur « Arrêter » pour interrompre."
+            (
+                "Les compteurs évoluent en direct — cliquez sur « Arrêter » pour"
+                " interrompre."  # fmt: skip
+            )
         )
         if hasattr(self, "after"):
             self._startup_prog_after_id = self.after(180, self._tick_startup_progress)  # type: ignore[attr-defined]
@@ -300,7 +303,10 @@ class GuiRunnerMixin(GuiRunnerProgressMixin, GuiIngestMixin):
                 )
                 if disc_cnt > 0 and mode in {"full", "full_with_contacts"}:
                     self.status_var.set(
-                        f"Traitement terminé • {disc_cnt} contact(s) découvert(s) à vérifier."
+                        (
+                            f"Traitement terminé • {disc_cnt} contact(s) découvert(s) à"
+                            " vérifier."  # fmt: skip
+                        )
                     )
                 has_audit: bool = bool(
                     self.controller.load_audit_candidates(self.current_ini_var.get())

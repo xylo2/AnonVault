@@ -19,7 +19,9 @@ from doc_anonymizer.text_utils import DocumentTextUtils
 
 
 class TranscriptionNameRestorer:
-    """Restaure les noms d'origine des transcriptions et reclasse par période AAAA-MM."""
+    """
+    Restaure les noms d'origine des transcriptions et reclasse par période AAAA-MM.
+    """
 
     HEADER_SOURCE_RE = re.compile(
         r"^(?:AUDIO|DOCUMENT PDF|DOCUMENT WORD|DOCUMENT ODT|DOCUMENT RTF|"

@@ -239,7 +239,10 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
         card_c = make_card(
             page,
             title="Vérifier les carnets détectés et les contacts à anonymiser",
-            subtitle="Double-clic : À trier -> Garder -> Mis de côté. Clic droit, Maj/Ctrl+Clic ou Ctrl+A.",
+            subtitle=(
+                "Double-clic : À trier -> Garder -> Mis de côté. Clic droit,"
+                " Maj/Ctrl+Clic ou Ctrl+A."
+            ),  # fmt: skip
             accent_color=UI_COLORS["primary"],
         )
         self.contact_filter_summary_var = tk.StringVar(value="0 contact(s).")

@@ -50,7 +50,9 @@ class ExtractionFilterLoader:
         ]
 
     def load_allowed_chat_names(self) -> Optional[Set[str]]:
-        """Retourne les noms autorisés depuis whitelist_contacts.json, ou None si absent."""
+        """
+        Retourne les noms autorisés depuis whitelist_contacts.json, ou None si absent.
+        """
         contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
         wl_file: str = os.path.join(contacts_dir, "whitelist_contacts.json")
         if not os.path.isfile(wl_file):
@@ -93,7 +95,9 @@ class ExtractionFilterLoader:
     def is_chat_file_allowed_by_whitelist(
         self, file_path: str, allowed_titles: Optional[Set[str]]
     ) -> bool:
-        """Vérifie si une conversation de chat est autorisée par whitelist_chats.json."""
+        """
+        Vérifie si une conversation de chat est autorisée par whitelist_chats.json.
+        """
         if allowed_titles is None:
             return True
         from doc_anonymizer.doc_extractor_bridge import DocumentExtractor

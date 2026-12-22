@@ -251,7 +251,11 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
                 pass
         if hasattr(self, "sms_filter_summary_var"):
             self.sms_filter_summary_var.set(
-                f"{kept_total} conservé(s) (vert) • {ignored_total} supprimé(s) (rouge) • {short_total} numéro(s) court(s) — Total : {len(items_list)}."
+                (
+                    f"{kept_total} conservé(s) (vert) • {ignored_total} supprimé(s)"
+                    f" (rouge) • {short_total} numéro(s) court(s) — Total :"
+                    f" {len(items_list)}."  # fmt: skip
+                )
             )  # type: ignore[attr-defined]
         if hasattr(self, "tabs_sms_view"):
             self.tabs_sms_view.set_option_labels(

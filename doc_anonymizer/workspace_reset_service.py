@@ -39,7 +39,9 @@ class WorkspaceResetService:
 
     @classmethod
     def reset_processing_outputs(cls, paths: Dict[str, str]) -> int:
-        """Supprime transcriptions, lots, exports et caches sans toucher aux réglages."""
+        """
+        Supprime transcriptions, lots, exports et caches sans toucher aux réglages.
+        """
         ws_root: str = paths.get("workspace_root", "")
         if not ws_root or not os.path.isdir(ws_root):
             return 0

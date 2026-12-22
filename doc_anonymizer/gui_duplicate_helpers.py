@@ -68,7 +68,10 @@ class DuplicateTableActionsMixin:
         if hasattr(self, "dup_filter_summary_var"):
             root_hint: str = f" • Racine commune : {common_root}" if common_root else ""
             self.dup_filter_summary_var.set(  # type: ignore[attr-defined]
-                f"{kept_cnt} fichier(s) conservé(s) (vert) • {ign_cnt} doublon(s) ignoré(s) (rouge){root_hint}"
+                (
+                    f"{kept_cnt} fichier(s) conservé(s) (vert) • {ign_cnt} doublon(s)"
+                    f" ignoré(s) (rouge){root_hint}"  # fmt: skip
+                )
             )
 
     def _item_matches_folder_tag(self, item: Dict[str, Any], folder_tag: str) -> bool:

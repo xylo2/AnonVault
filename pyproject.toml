@@ -9,6 +9,9 @@ description = "Application 100 % locale et hors-ligne de préparation et d'anony
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
+dependencies = [
+    "ruff>=0.4.0",
+]
 
 [project.optional-dependencies]
 dev = [

@@ -33,7 +33,9 @@ class CommunicationExtractor:
         doc_extractor: Optional[Any] = None,
         stop_event: Optional[threading.Event] = None,
     ) -> None:
-        """Initialise l'extracteur média avec chargement paresseux d'AudioTranscriber."""
+        """
+        Initialise l'extracteur média avec chargement paresseux d'AudioTranscriber.
+        """
         self.config: PipelineConfig = config
         self.doc_extractor: Optional[Any] = doc_extractor
         self.stop_event: threading.Event = stop_event or threading.Event()
@@ -104,7 +106,10 @@ class CommunicationExtractor:
             if not body_txt:
                 return None, "Aucune parole détectée dans le média"
             return (
-                f"{'=' * 40}\n{media_label} : {file_name}\n{part_line}{'-' * 40}\n{body_txt}\n\n",
+                (
+                    f"{'=' * 40}\n{media_label} :"
+                    f" {file_name}\n{part_line}{'-' * 40}\n{body_txt}\n\n"
+                ),  # fmt: skip
                 None,
             )
         except Exception as exc:

@@ -24,7 +24,9 @@ class TreeviewTableHelper(_KitTreeviewTableHelper):
 
     @staticmethod
     def format_phone_display(raw_phone: str) -> str:
-        """Formate un numéro FR en paires lisibles (ex: 0612345678 -> 06 12 34 56 78)."""
+        """
+        Formate un numéro FR en paires lisibles (ex: 0612345678 -> 06 12 34 56 78).
+        """
         norm: str = normalize_phone_identifier(raw_phone)
         if len(norm) == 10 and norm.startswith("0") and norm.isdigit():
             return " ".join(norm[i : i + 2] for i in range(0, 10, 2))

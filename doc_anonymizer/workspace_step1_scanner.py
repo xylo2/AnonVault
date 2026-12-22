@@ -96,7 +96,9 @@ class WorkspaceStep1Scanner:
         paths: Dict[str, str],
         force: bool = False,
     ) -> Tuple[int, int, List[Dict[str, Any]]]:
-        """Trie les fichiers déposés, purge les carnets retirés et détecte les doublons."""
+        """
+        Trie les fichiers déposés, purge les carnets retirés et détecte les doublons.
+        """
         cache_path: str = os.path.join(
             paths["workspace_root"], "audits", ".step1_scan_cache.json"
         )

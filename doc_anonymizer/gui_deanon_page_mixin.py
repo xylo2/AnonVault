@@ -22,12 +22,17 @@ class GuiDeanonPageMixin:
     pages: Dict[str, Any]
 
     def _build_page_deanonymize(self) -> None:
-        """Construit l'écran de désanonymisation avec sélection multiple et clic droit."""
+        """
+        Construit l'écran de désanonymisation avec sélection multiple et clic droit.
+        """
         parent = self.pages["deanon"]
         top = make_card(
             parent,
             title="Désanonymiser les documents retournés par l'IA",
-            subtitle="Importez le fichier IA (.txt, .md, .docx, .odt, .rtf) pour restituer les vraies identités.",
+            subtitle=(
+                "Importez le fichier IA (.txt, .md, .docx, .odt, .rtf) pour restituer"
+                " les vraies identités."
+            ),  # fmt: skip
             accent_color="#2563eb",
         )
         bar = tk.Frame(top, bg=UI_COLORS["card"])

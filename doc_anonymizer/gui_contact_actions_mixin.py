@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Actions utilisateur sur les contacts : cycle tri-state, renommage, fusion et défusion."""
+"""
+Actions utilisateur sur les contacts : cycle tri-state, renommage, fusion et défusion.
+"""
 
 import os
 import tkinter as tk
@@ -83,7 +85,9 @@ class GuiContactActionsMixin:
     def _set_all_contacts_selected(
         self, selected: bool, exclusive: bool = False
     ) -> None:
-        """Garde ou met de côté en masse les contacts correspondant aux filtres actifs."""
+        """
+        Garde ou met de côté en masse les contacts correspondant aux filtres actifs.
+        """
         matched_set = {orig_idx for orig_idx, _ in self._iter_filtered_contacts()}  # type: ignore[attr-defined]
         for idx, item in enumerate(getattr(self, "contact_filter_items", [])):
             if idx in matched_set:
@@ -228,8 +232,10 @@ class GuiContactActionsMixin:
             )
             if has_lots and messagebox.askyesno(
                 "Relancer l'anonymisation ?",
-                "Vos modifications sur les contacts découverts ont été enregistrées.\n\n"
-                "Voulez-vous relancer immédiatement l'anonymisation avec ces règles mises à jour ?",
+                "Vos modifications sur les contacts découverts ont été"
+                " enregistrées.\n\n"
+                "Voulez-vous relancer immédiatement l'anonymisation avec ces règles"
+                " mises à jour ?",
             ):
                 self._start_job("reset_anonymize_only")  # type: ignore[attr-defined]
                 return

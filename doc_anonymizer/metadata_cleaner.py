@@ -15,7 +15,9 @@ class MetadataCleaner(_CoreMetadataCleaner):
 
     @classmethod
     def _collect_linked_files(cls, workspace_root: str) -> List[str]:
-        """Retourne les fichiers référencés en lecture seule dans l'espace de travail."""
+        """
+        Retourne les fichiers référencés en lecture seule dans l'espace de travail.
+        """
         if not workspace_root:
             return []
         linked, _ = LinkedSourcesManager(workspace_root).expand_linked_files(set())

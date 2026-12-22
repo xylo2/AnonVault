@@ -141,7 +141,9 @@ class ContactCatalogImporter:
         return sorted(found)
 
     def _load_decisions_map(self) -> Dict[str, str]:
-        """Charge contacts_decisions.json ({cle_normalisee: 'undecided'|'keep'|'ignore'})."""
+        """
+        Charge contacts_decisions.json ({cle_normalisee: 'undecided'|'keep'|'ignore'}).
+        """
         dec_path: str = os.path.join(
             self.paths["contacts_dir"], "contacts_decisions.json"
         )
@@ -159,6 +161,22 @@ class ContactCatalogImporter:
         except (OSError, json.JSONDecodeError):
             pass
         return {}
+
+    def _collect_recorded_sources(self, old_mapping: Dict[str, Any]) -> Set[str]:
+        """
+        Extrait l'ensemble normalisé des fichiers sources enregistrés dans mapping.
+        """
+        recorded: Set[str] = set()
+        for info in old_mapping.values():
+            if not isinstance(info, dict):
+                continue
+            for src_val in info.get("sources", []):
+                clean_src: str = str(src_val).strip()
+                if clean_src:
+                    recorded.add(
+                        os.path.normcase(os.path.normpath(os.path.abspath(clean_src)))
+                    )
+        return recorded
 
     def sync_active_catalog_sources(self) -> bool:
         """Reconstruit mapping.json et purge les contacts issus de carnets retirés."""
@@ -184,16 +202,8 @@ class ContactCatalogImporter:
             old_mapping and not has_sources and not active_files
         ):
             return False
-        if has_sources:
-            recorded: Set[str] = {
-                os.path.normcase(os.path.normpath(os.path.abspath(str(s))))
-                for v in old_mapping.values()
-                if isinstance(v, dict)
-                for s in v.get("sources", [])
-                if str(s).strip()
-            }
-            if recorded == active_set:
-                return False
+        if has_sources and self._collect_recorded_sources(old_mapping) == active_set:
+            return False
         prev_decisions: Dict[str, str] = self._load_decisions_map()
         rebuilt: Dict[str, Any] = {}
         for cf in active_files:

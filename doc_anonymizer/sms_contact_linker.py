@@ -78,7 +78,9 @@ class SmsContactLinker:
     def _persist_phone_rule(
         self, phone: str, alias_val: str, person_name: str = ""
     ) -> None:
-        """Inscrit la règle téléphone = alias (et nom = alias) dans contacts_manuels.txt."""
+        """
+        Inscrit la règle téléphone = alias (et nom = alias) dans contacts_manuels.txt.
+        """
         manual_file: str = self.paths.get("manual_contacts_file", "")
         if not manual_file:
             return

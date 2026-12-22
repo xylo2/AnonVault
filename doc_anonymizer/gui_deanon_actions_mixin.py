@@ -90,7 +90,10 @@ class GuiDeanonActionsMixin:
             f" (+{len(self.deanon_files) - 4})" if len(self.deanon_files) > 4 else ""
         )  # type: ignore[attr-defined]
         self.deanon_files_var.set(  # type: ignore[attr-defined]
-            f"{len(self.deanon_files)} fichier(s) archivé(s) : {names_preview}{extra}"  # type: ignore[attr-defined]
+            (
+                f"{len(self.deanon_files)} fichier(s) archivé(s) :"
+                f" {names_preview}{extra}"  # type: ignore[attr-defined]  # fmt: skip
+            )
         )
         self._render_deanon_tree()
         self.status_var.set(f"Analyse terminée : {len(proposals)} terme(s) détecté(s).")

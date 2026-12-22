@@ -5,7 +5,6 @@
 import argparse
 import html
 import io
-import os
 from pathlib import Path
 import re
 from typing import List, Optional
@@ -40,14 +39,19 @@ class MarkdownPdfConverter:
         fence: str = chr(96) * 3
         html_parts: List[str] = [
             "<!DOCTYPE html><html><head><meta charset='utf-8'><style>",
-            "body { font-family: sans-serif; font-size: 10pt; color: #1e293b; line-height: 1.45; }",
-            "h1 { color: #0f172a; font-size: 17pt; border-bottom: 2px solid #2563eb; padding-bottom: 4px; }",
-            "h2 { color: #1e3a8a; font-size: 13pt; margin-top: 16px; border-bottom: 1px solid #cbd5e1; }",
+            "body { font-family: sans-serif; font-size: 10pt; color: #1e293b; "
+            "line-height: 1.45; }",
+            "h1 { color: #0f172a; font-size: 17pt; border-bottom: 2px solid "
+            "#2563eb; padding-bottom: 4px; }",
+            "h2 { color: #1e3a8a; font-size: 13pt; margin-top: 16px; border-bottom: "
+            "1px solid #cbd5e1; }",
             "h3 { color: #1d4ed8; font-size: 11pt; margin-top: 12px; }",
             "h4 { color: #334155; font-size: 10pt; margin-top: 10px; }",
-            "pre { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px solid #2563eb; "
-            "padding: 8px; font-family: monospace; font-size: 8.5pt; white-space: pre-wrap; }",
-            "blockquote { background: #eff6ff; border-left: 3px solid #3b82f6; padding: 6px 10px; margin: 8px 0; }",
+            "pre { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px "
+            "solid #2563eb; padding: 8px; font-family: monospace; font-size: 8.5pt; "
+            "white-space: pre-wrap; }",
+            "blockquote { background: #eff6ff; border-left: 3px solid #3b82f6; "
+            "padding: 6px 10px; margin: 8px 0; }",
             "ul, ol { margin-top: 4px; margin-bottom: 8px; padding-left: 20px; }",
             "li { margin-bottom: 3px; }",
             "hr { border: 0; border-top: 1px solid #e2e8f0; margin: 12px 0; }",
@@ -115,7 +119,8 @@ class MarkdownPdfConverter:
             elif stripped.startswith("> "):
                 _close_list()
                 html_parts.append(
-                    f"<blockquote>{cls.format_inline_markdown(stripped[2:])}</blockquote>"
+                    f"<blockquote>{cls.format_inline_markdown(stripped[2:])}"
+                    "</blockquote>"
                 )
             elif re.match(r"^[\*\-]\s+", stripped):
                 if list_mode != "ul":

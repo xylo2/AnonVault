@@ -101,7 +101,6 @@ class LawyerDossierExporter:
                             ext_to_orig[os.path.normpath(ext_f).lower()] = orig_f
             except Exception:
                 pass
-
         if os.path.isdir(self.sources_dir):
             for root_p, _, files in os.walk(self.sources_dir):
                 for fn in sorted(files):
@@ -126,7 +125,10 @@ class LawyerDossierExporter:
 
     @classmethod
     def _resolve_piece_date(cls, parent_period: str, filename: str, body: str) -> str:
-        """Détermine la période AAAA-MM fiable en évitant les faux positifs de numéros de contrat."""
+        """
+        Détermine la période AAAA-MM fiable en évitant les faux positifs de numéros de
+        contrat.
+        """
         m_folder = cls.MONTH_RE.search(parent_period or "")
         if m_folder:
             return m_folder.group(1).replace("/", "-")
@@ -232,7 +234,6 @@ class LawyerDossierExporter:
                             raw_entries.append(
                                 (d_tag, src_label, body_part, "", "document")
                             )
-
         raw_entries.sort(key=lambda item: (next(iter(item)), item[1].lower()))
         pieces: List[Dict[str, str]] = []
         for num, (date_tag, title_lbl, body, orig_path, media_kind) in enumerate(
@@ -296,8 +297,9 @@ class LawyerDossierExporter:
             next(iter(title.runs)).font.color.rgb = RGBColor(0x1F, 0x4E, 0x79)
         doc.add_paragraph(
             f"Total des pièces classées chronologiquement : {len(pieces)}.\n"
-            "Note : Les enregistrements audio sont accompagnés de leur transcription intégrale "
-            "et les images de leur extraction texte (OCR) ainsi que du fichier original numéroté."
+            "Note : Les enregistrements audio sont accompagnés de leur "
+            "transcription intégrale et les images de leur extraction texte (OCR) "
+            "ainsi que du fichier original numéroté."
         )
         doc.add_heading("Bordereau récapitulatif des pièces", level=1)
         table = doc.add_table(rows=1, cols=4)
@@ -350,7 +352,9 @@ class LawyerDossierExporter:
         pieces: List[Dict[str, str]],
         copy_all_originals: bool = False,
     ) -> None:
-        """Écrit le bordereau CSV, les transcriptions et copie les fichiers originaux."""
+        """
+        Écrit le bordereau CSV, les transcriptions et copie les fichiers originaux.
+        """
         orig_col_header: str = (
             "Fichier original joint"
             if copy_all_originals

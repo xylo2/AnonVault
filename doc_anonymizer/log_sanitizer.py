@@ -25,7 +25,8 @@ class TechnicalLogSanitizer:
     )
     _BRACKET_NAME_RE = re.compile(
         r"\[\s*([A-ZÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ][a-zéèêëàâäîïôöùûüç'\-]+"
-        r"(?:[\s_]+[A-ZÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ][A-Za-zÉÈÊËÀÂÄÎÏÔÖÙÛÜÇéèêëàâäîïôöùûüç'\-]*){1,3})\s*\]"
+        r"(?:[\s_]+[A-ZÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ]"
+        r"[A-Za-zÉÈÊËÀÂÄÎÏÔÖÙÛÜÇéèêëàâäîïôöùûüç'\-]*){1,3})\s*\]"
     )
 
     def __init__(self, ini_path: str = "") -> None:
@@ -78,7 +79,10 @@ class TechnicalLogSanitizer:
 
     @staticmethod
     def _replace_isolated_match(text: str, pat: re.Pattern[str], alias: str) -> str:
-        """Remplace une correspondance uniquement si elle n'est pas collée à des lettres/chiffres."""
+        """
+        Remplace une correspondance uniquement si elle n'est pas collée à des
+        lettres/chiffres.
+        """
 
         def _sub(match: re.Match[str]) -> str:
             """Vérifie les bornes alphanumériques autour de la correspondance."""

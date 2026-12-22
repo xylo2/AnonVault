@@ -111,7 +111,9 @@ class ContactRulesLoader:
         return True
 
     def load_all(self) -> bool:
-        """Charge les règles de contacts dans TextAnonymizer selon la priorité métier."""
+        """
+        Charge les règles de contacts dans TextAnonymizer selon la priorité métier.
+        """
         self._sync_config()
         self.lib_config.contacts_file = (
             "" if self.manual_only else self.config.contacts_file

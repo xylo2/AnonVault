@@ -51,7 +51,10 @@ class SourceMappingManager:
         self._source_index_by_stem.setdefault(stem_low, full_p)
 
     def _index_original_sources(self) -> None:
-        """Indexe les fichiers dans sources_dir ainsi que les fichiers référencés (lecture seule)."""
+        """
+        Indexe les fichiers dans sources_dir ainsi que les fichiers référencés (lecture
+        seule).
+        """
         src_dir: str = self.config.sources_dir
         if os.path.isdir(src_dir):
             for root_p, dirs, files in os.walk(src_dir):
@@ -75,7 +78,10 @@ class SourceMappingManager:
             self._register_indexed_file(full_p)
 
     def _resolve_original_source(self, extracted_path: str, raw_text: str) -> str:
-        """Déduit le chemin du fichier source initial depuis l'en-tête ou le nom du fichier extrait."""
+        """
+        Déduit le chemin du fichier source initial depuis l'en-tête ou le nom du fichier
+        extrait.
+        """
         match = self.HEADER_SOURCE_RE.search(raw_text[:1500])
         if match:
             raw_header_name: str = (match.group(1) or match.group(2) or "").strip()

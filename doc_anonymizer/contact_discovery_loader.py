@@ -308,12 +308,12 @@ class ContactLiveDiscoveryLoader:
                             )
             except (OSError, json.JSONDecodeError):
                 pass
-        lines: List[str] = [
-            f"{cid} = {alias_lookup.get(cid.lower(), 'Contact_SMS')}\n"
-            for ident in kept_identifiers
-            if (cid := normalize_phone_identifier(ident.strip()))
-            and ("@" in cid or any(ch.isdigit() for ch in cid))
-        ]
+        lines: List[str] = []
+        for ident in kept_identifiers:
+            cid: str = normalize_phone_identifier(ident.strip())
+            if cid and ("@" in cid or any(ch.isdigit() for ch in cid)):
+                alias_lbl: str = alias_lookup.get(cid.lower(), "Contact_SMS")
+                lines.append(f"{cid} = {alias_lbl}\n")
         with open(
             paths["selected_extraction_contacts_file"], "w", encoding="utf-8"
         ) as f_sel:

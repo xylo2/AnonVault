@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Détection, inspection et filtrage des exports de messageries via DocumentExtractor."""
+"""
+Détection, inspection et filtrage des exports de messageries via DocumentExtractor.
+"""
 
 import json
 import os
@@ -101,7 +103,9 @@ class ChatFilterManager:
         return moved
 
     def _compute_chat_files_signature(self, chat_files: List[str]) -> List[List[Any]]:
-        """Calcule la signature [chemin, taille, mtime_ns] des fichiers de messagerie."""
+        """
+        Calcule la signature [chemin, taille, mtime_ns] des fichiers de messagerie.
+        """
         sig: List[List[Any]] = []
         for fp in sorted(chat_files):
             try:

@@ -22,7 +22,9 @@ class GuiChatTableMixin(GuiChatActionsMixin):
     def _apply_loaded_chat_data(
         self, ini_path: str, chat_files: List[str], items: List[Dict[str, Any]]
     ) -> None:
-        """Applique les conversations chargées dans l'interface si le dossier est actif."""
+        """
+        Applique les conversations chargées dans l'interface si le dossier est actif.
+        """
         if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
             return
         names_preview: str = ", ".join(os.path.basename(p) for p in chat_files[:5])
@@ -243,7 +245,10 @@ class GuiChatTableMixin(GuiChatActionsMixin):
             self._scroll_tree_to_top(tree)  # type: ignore[attr-defined]
         if hasattr(self, "chat_filter_summary_var"):
             self.chat_filter_summary_var.set(
-                f"{kept_total} conversation(s) gardée(s) (vert) • {ignored_total} ignorée(s) (rouge) — Total : {len(items_list)}."
+                (
+                    f"{kept_total} conversation(s) gardée(s) (vert) • {ignored_total}"
+                    f" ignorée(s) (rouge) — Total : {len(items_list)}."  # fmt: skip
+                )
             )  # type: ignore[attr-defined]
         if hasattr(self, "tabs_chat_view"):
             self.tabs_chat_view.set_option_labels(
@@ -284,7 +289,9 @@ class GuiChatTableMixin(GuiChatActionsMixin):
             )  # type: ignore[attr-defined]
 
     def _set_all_chats_selected(self, selected: bool, exclusive: bool = False) -> None:
-        """Coche ou décoche les conversations sélectionnées (ou toutes celles visibles)."""
+        """
+        Coche ou décoche les conversations sélectionnées (ou toutes celles visibles).
+        """
         items_list: List[Dict[str, Any]] = getattr(self, "chat_filter_items", [])
         sel = (
             self.chat_filter_tree.selection()

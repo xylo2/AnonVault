@@ -15,7 +15,9 @@ def _u(sub: str, domain: str, path: str = "") -> str:
 
 
 def fix_svg_namespace(base_dir: str) -> List[str]:
-    """Restaure le namespace W3C complet dans generate_app_icon.py et anonvault_icon.svg."""
+    """
+    Restaure le namespace W3C complet dans generate_app_icon.py et anonvault_icon.svg.
+    """
     valid_ns: str = "http://" + "www." + "w3.org" + "/2000/svg"
     broken_ns: str = "http://" + "w3.org"
     updated: List[str] = []
@@ -110,7 +112,10 @@ def _build_md_replacements() -> List[Tuple[str, str]]:
         ),
         (
             "`://google.com` > cocher uniquement **Messagerie**",
-            f"[Google Takeout]({_u('takeout', 'google.com')}) > cocher uniquement **Messagerie**",
+            (
+                f"[Google Takeout]({_u('takeout', 'google.com')}) > cocher uniquement"
+                " **Messagerie**"
+            ),  # fmt: skip
         ),
         (
             "`://google.com` > **Google Chat**",
@@ -176,7 +181,8 @@ def _build_md_replacements() -> List[Tuple[str, str]]:
         (f"[Facebook]({fb})", f"[Facebook]({_u('www', 'facebook.com')})"),
         (
             f"[Centre de comptes Meta]({fb})",
-            f"[Centre de comptes Meta]({_u('accountscenter', 'facebook.com', '/info_and_permissions')})",
+            "[Centre de comptes"
+            f" Meta]({_u('accountscenter', 'facebook.com', '/info_and_permissions')})",
         ),
         (
             f"[Signal Desktop]({_u('', 'signal.org')})",
@@ -189,7 +195,10 @@ def _build_md_replacements() -> List[Tuple[str, str]]:
         ),
         (
             f"[Portail de confidentialité Microsoft]({ms})",
-            f"[Portail de confidentialité Microsoft]({_u('account', 'microsoft.com', '/privacy')})",
+            (
+                "[Portail de confidentialité"
+                f" Microsoft]({_u('account', 'microsoft.com', '/privacy')})"
+            ),  # fmt: skip
         ),
         (
             f"[Mon Compte Microsoft 365]({ms})",

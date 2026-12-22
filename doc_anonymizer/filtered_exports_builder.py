@@ -32,7 +32,9 @@ class FilteredExportsBuilder:
     ) -> tuple[
         Optional[Set[str]], Optional[Set[str]], Optional[Set[str]], Optional[Set[str]]
     ]:
-        """Charge (phones, emails, names, chat_titles) autorisés ou None si non filtré."""
+        """
+        Charge (phones, emails, names, chat_titles) autorisés ou None si non filtré.
+        """
         contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
         wl_contacts: str = os.path.join(contacts_dir, "whitelist_contacts.json")
         allowed_titles: Optional[Set[str]] = (

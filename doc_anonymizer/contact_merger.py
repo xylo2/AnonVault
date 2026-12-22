@@ -34,7 +34,10 @@ class ContactCatalogMerger:
 
     @staticmethod
     def _load_pairs(file_path: str) -> List[Tuple[str, str]]:
-        """Lit un fichier 'Identifiant = Alias' en ignorant les commentaires et lignes vides."""
+        """
+        Lit un fichier 'Identifiant = Alias' en ignorant les commentaires et lignes
+        vides.
+        """
         pairs: List[Tuple[str, str]] = []
         if not file_path or not os.path.isfile(file_path):
             return pairs

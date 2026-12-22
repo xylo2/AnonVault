@@ -245,7 +245,10 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         for var, txt in (
             (
                 self.numbered_var,
-                "Balises numérotées ([LIEU_01], [DATE_01]) pour désanonymisation exacte",
+                (
+                    "Balises numérotées ([LIEU_01], [DATE_01]) pour désanonymisation"
+                    " exacte"
+                ),  # fmt: skip
             ),
             (self.ssn_var, "Masquer les numéros de Sécurité sociale (NIR)"),
             (self.addr_var, "Masquer les adresses postales et établissements"),
@@ -260,7 +263,10 @@ class WorkspaceSettingsDialog(tk.Toplevel):
             ),
             (
                 self.clean_meta_var,
-                "Nettoyer les métadonnées cachées avant export (EXIF/GPS, auteur Word/PDF)",
+                (
+                    "Nettoyer les métadonnées cachées avant export (EXIF/GPS, auteur"
+                    " Word/PDF)"
+                ),  # fmt: skip
             ),
         ):
             tk.Checkbutton(
@@ -330,7 +336,10 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         ).pack(side="left", padx=(8, 0))
         tk.Checkbutton(
             card_ext,
-            text="Distinguer automatiquement les interlocuteurs (Interlocuteur_1, Interlocuteur_2...)",
+            text=(
+                "Distinguer automatiquement les interlocuteurs (Interlocuteur_1,"
+                " Interlocuteur_2...)"
+            ),  # fmt: skip
             variable=self.diarization_var,
             bg=UI_COLORS["card"],
             fg=UI_COLORS["text"],

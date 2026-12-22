@@ -31,7 +31,9 @@ class GuiSecondaryPagesMixin(
     GuiDeanonPageMixin,
     GuiDossierBuilderPageMixin,
 ):
-    """Écrans doublons, mode, traitement, audit, export, désanonymisation et dossier IA."""
+    """
+    Écrans doublons, mode, traitement, audit, export, désanonymisation et dossier IA.
+    """
 
     pages: Dict[str, Any]
     controller: Any
@@ -237,7 +239,10 @@ class GuiSecondaryPagesMixin(
             text="Réinitialiser le traitement...",
             command=self._confirm_and_reset_processing,  # type: ignore[attr-defined]
             variant="danger_soft",
-            tooltip="Supprime les textes extraits, lots anonymisés et caches techniques en conservant vos réglages et contacts.",
+            tooltip=(
+                "Supprime les textes extraits, lots anonymisés et caches techniques en"
+                " conservant vos réglages et contacts."
+            ),  # fmt: skip
         )
         self.btn_reset_processing.pack(side="left", padx=(0, 8))
         self.btn_stop = make_styled_button(
@@ -336,7 +341,10 @@ class GuiSecondaryPagesMixin(
         top = make_card(
             parent,
             title="Contrôle qualité humain — Vérifier les noms propres restants",
-            subtitle="Entrée = Avant/Après, M = Masquer, I = Ignorer (Maj/Ctrl+Clic, Espace+Flèches, Ctrl+A ou clic droit).",
+            subtitle=(
+                "Entrée = Avant/Après, M = Masquer, I = Ignorer (Maj/Ctrl+Clic,"
+                " Espace+Flèches, Ctrl+A ou clic droit)."
+            ),  # fmt: skip
             accent_color="#2563eb",
         )
         bar = tk.Frame(top, bg=UI_COLORS["card"])

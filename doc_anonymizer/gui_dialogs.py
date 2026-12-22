@@ -35,7 +35,8 @@ class ExportGuideDialog(tk.Toplevel):
             "  2. Menu de gauche > « Importer et exporter » > « Exporter ».\n"
             "  3. Décompressez le .zip et référencez le fichier .ics.\n"
             f"  - Alternative via Google Takeout ({_u('takeout', 'google.com')}) : "
-            "Tout désélectionner > cochez « Agenda » > décompressez le .zip > fichiers .ics.\n\n"
+            "Tout désélectionner > cochez « Agenda » > décompressez le .zip > fichiers"
+            " .ics.\n\n"
             "• Microsoft Outlook & Apple Calendrier :\n"
             "  Menu « Fichier » > « Enregistrer le calendrier » au format .ics.",
         ),
@@ -45,53 +46,83 @@ class ExportGuideDialog(tk.Toplevel):
             f"• Google Contacts ({_u('contacts', 'google.com')} — recommandé) :\n"
             "  Menu gauche > « Exporter » > « Tous les contacts » > « CSV Google ».\n"
             f"  - Alternative via Google Takeout ({_u('takeout', 'google.com')}) : "
-            "Tout désélectionner > cochez « Contacts » (format CSV ou vCard .vcf) > décompressez le .zip.\n\n"
-            f"• Apple iPhone / iPad (iOS 16+) & iCloud ({_u('www', 'icloud.com', '/contacts')}) :\n"
-            "  - iPhone : Contacts > « < Listes » > appui long « Tous les contacts » > « Exporter » (.vcf).\n"
+            "Tout désélectionner > cochez « Contacts » (format CSV ou vCard .vcf) >"
+            " décompressez le .zip.\n\n"
+            "• Apple iPhone / iPad (iOS 16+) & iCloud"
+            f" ({_u('www', 'icloud.com', '/contacts')}) :\n"
+            "  - iPhone : Contacts > « < Listes » > appui long « Tous les contacts » >"
+            " « Exporter » (.vcf).\n"
             "  - iCloud Web : Ctrl+A > Roue dentée > « Exporter vCard » (.vcf).\n\n"
             f"• Microsoft Outlook & Thunderbird ({_u('www', 'thunderbird.net')}) :\n"
-            f"  - Outlook Web ({_u('outlook', 'live.com')}) : Personnes > « Gérer les contacts » > « Exporter » (.csv).\n"
-            "  - Outlook Classique : Fichier > Ouvrir et exporter > Importer/Exporter > Exporter en CSV.\n"
-            "  - Thunderbird : Carnet d'adresses > clic droit > Exporter en vCard (.vcf).",
+            f"  - Outlook Web ({_u('outlook', 'live.com')}) : Personnes > « Gérer les"
+            " contacts » > « Exporter » (.csv).\n"
+            "  - Outlook Classique : Fichier > Ouvrir et exporter > Importer/Exporter >"
+            " Exporter en CSV.\n"
+            "  - Thunderbird : Carnet d'adresses > clic droit > Exporter en vCard"
+            " (.vcf).",
         ),
         (
             "E-mails (.pst / .mbox / .eml)",
             "EXPORTER TOUTE SA MESSAGERIE OU UNE SÉLECTION FILTRÉE\n\n"
             "• Client lourd Outlook Classique (Windows / Mac — recommandé) :\n"
-            "  - Archive complète ou filtrée (.pst / .ost) : Fichier > Ouvrir et exporter > "
-            "Importer/Exporter > Exporter des données vers un fichier > Fichier de données Outlook (.pst) "
-            "(cliquez sur « Filtrer... » pour restreindre). Le .pst ou .ost est lu directement par AnonVault.\n"
-            "  - Sélection unitaire (.msg) : filtrez via la recherche Outlook et glissez les mails "
+            "  - Archive complète ou filtrée (.pst / .ost) : Fichier > Ouvrir et"
+            " exporter > "
+            "Importer/Exporter > Exporter des données vers un fichier > Fichier de"
+            " données Outlook (.pst) "
+            "(cliquez sur « Filtrer... » pour restreindre). Le .pst ou .ost est lu"
+            " directement par AnonVault.\n"
+            "  - Sélection unitaire (.msg) : filtrez via la recherche Outlook et"
+            " glissez les mails "
             "dans un dossier PC (fichiers .msg lus directement par AnonVault).\n\n"
             f"• Gmail via Google Takeout ({_u('takeout', 'google.com')}) :\n"
-            "  Tout désélectionner > cochez « Messagerie (Gmail) » (ou un libellé ciblé via « Toutes les "
-            "données des messages incluses ») > décompressez le .zip > référencez le .mbox.\n\n"
+            "  Tout désélectionner > cochez « Messagerie (Gmail) » (ou un libellé ciblé"
+            " via « Toutes les "
+            "données des messages incluses ») > décompressez le .zip > référencez le"
+            " .mbox.\n\n"
             f"• Outlook.com / Microsoft 365 Web ({_u('outlook', 'live.com')}) :\n"
             "  - Unitaire (.eml) : ouvrez le message > « ... » > « Télécharger ».\n"
-            "  - Boîte complète (.pst) : Engrenage > Général > Confidentialité et données > Exporter la boîte.\n\n"
-            "• Autres fournisseurs (Yahoo, Orange, Free, SFR, La Poste, Proton, iCloud, Infomaniak) :\n"
-            f"  - Méthode universelle IMAP : installez Thunderbird ({_u('www', 'thunderbird.net')}), "
-            "filtrez les mails utiles > clic droit > Enregistrer sous (.eml) ou récupérez le .mbox.\n"
+            "  - Boîte complète (.pst) : Engrenage > Général > Confidentialité et"
+            " données > Exporter la boîte.\n\n"
+            "• Autres fournisseurs (Yahoo, Orange, Free, SFR, La Poste, Proton, iCloud,"
+            " Infomaniak) :\n"
+            "  - Méthode universelle IMAP : installez Thunderbird"
+            f" ({_u('www', 'thunderbird.net')}), "
+            "filtrez les mails utiles > clic droit > Enregistrer sous (.eml) ou"
+            " récupérez le .mbox.\n"
             f"  - Exports directs : Proton Mail ({_u('proton', 'me', '/mail')}), "
-            f"Free Zimbra ({_u('zimbra', 'free.fr')}), Infomaniak ({_u('mail', 'infomaniak.com')}).",
+            f"Free Zimbra ({_u('zimbra', 'free.fr')}), Infomaniak"
+            f" ({_u('mail', 'infomaniak.com')}).",
         ),
         (
             "SMS (.xml / .csv)",
             "EXPORTER VOS SMS & MMS (ANDROID & IPHONE)\n\n"
             "• Sur Android (gratuit, recommandé) :\n"
             f"  1. Installez « SMS Backup & Restore » ({_u('play', 'google.com', '/store/apps/details?id=com.riteshsahu.SMSBackupRestore')}).\n"
-            "  2. « Configurer une sauvegarde » > activez « Messages » > « Sauvegarder maintenant » (.xml).\n\n"
+            "  2. « Configurer une sauvegarde » > activez « Messages » > « Sauvegarder"
+            " maintenant » (.xml).\n\n"
             "• Sur iPhone / iPad :\n"
-            f"  Utilisez iMazing ({_u('imazing', 'com')}) ou CopyTrans Contacts ({_u('www', 'copytrans.fr', '/copytranscontacts/')}) > Exporter en CSV/PDF.",
+            f"  Utilisez iMazing ({_u('imazing', 'com')}) ou CopyTrans Contacts"
+            f" ({_u('www', 'copytrans.fr', '/copytranscontacts/')}) > Exporter en"
+            " CSV/PDF.",
         ),
         (
             "Chats & Visios",
-            "EXPORTER VOS MESSAGERIES (WHATSAPP, GOOGLE CHAT, TEAMS, MESSENGER, SIGNAL)\n\n"
-            f"• WhatsApp ({_u('www', 'whatsapp.com')}) : Discussion > Menu > « Exporter discussion » (dézippez le .zip).\n"
-            f"• Google Chat via Google Takeout ({_u('takeout', 'google.com')}) : Tout désélectionner > cochez « Google Chat » > dézippez > dossier « Groups/ ».\n"
-            f"• Microsoft Teams ({_u('account', 'microsoft.com', '/privacy')}) : Discussions (.json) ou réunions ({_u('teams', 'microsoft.com')}, .vtt).\n"
-            f"• Facebook Messenger ({_u('accountscenter', 'facebook.com', '/info_and_permissions')}) : Télécharger vos informations > Messages (JSON).\n"
-            f"• Signal ({_u('signal', 'org')}) : Export JSON via « signal-back » ({_u('github', 'com', '/xeals/signal-back')}, Android) ou « sigtop » ({_u('github', 'com', '/tbvdm/sigtop')}, Desktop).",
+            "EXPORTER VOS MESSAGERIES (WHATSAPP, GOOGLE CHAT, TEAMS, MESSENGER,"
+            " SIGNAL)\n\n"
+            f"• WhatsApp ({_u('www', 'whatsapp.com')}) : Discussion > Menu > « Exporter"
+            " discussion » (dézippez le .zip).\n"
+            f"• Google Chat via Google Takeout ({_u('takeout', 'google.com')}) : Tout"
+            " désélectionner > cochez « Google Chat » > dézippez > dossier « Groups/"
+            " ».\n"
+            f"• Microsoft Teams ({_u('account', 'microsoft.com', '/privacy')}) :"
+            f" Discussions (.json) ou réunions ({_u('teams', 'microsoft.com')},"
+            " .vtt).\n"
+            "• Facebook Messenger"
+            f" ({_u('accountscenter', 'facebook.com', '/info_and_permissions')}) :"
+            " Télécharger vos informations > Messages (JSON).\n"
+            f"• Signal ({_u('signal', 'org')}) : Export JSON via « signal-back »"
+            f" ({_u('github', 'com', '/xeals/signal-back')}, Android) ou « sigtop »"
+            f" ({_u('github', 'com', '/tbvdm/sigtop')}, Desktop).",
         ),
     ]
 
@@ -109,7 +140,8 @@ class ExportGuideDialog(tk.Toplevel):
         hdr.pack(fill="x")
         lbl_h = tk.Label(
             hdr,
-            text="Comment exporter vos fichiers depuis chaque service (cliquez sur les liens bleus) :",
+            text="Comment exporter vos fichiers depuis chaque service (cliquez sur les liens"
+            " bleus) :",
             bg=UI_COLORS["sidebar"],
             fg="#ffffff",
             font=("Segoe UI", scaled_size(11), "bold"),
@@ -199,7 +231,10 @@ class ExportGuideDialog(tk.Toplevel):
 
 
 class BeforeAfterPreviewDialog(tk.Toplevel):
-    """Fenêtre dédiée côte à côte (Avant / Après) pour vérifier un nom détecté dans son contexte."""
+    """
+    Fenêtre dédiée côte à côte (Avant / Après) pour vérifier un nom détecté dans son
+    contexte.
+    """
 
     def __init__(
         self,
@@ -225,7 +260,8 @@ class BeforeAfterPreviewDialog(tk.Toplevel):
         top.pack(fill="x")
         lbl_t = tk.Label(
             top,
-            text=f"Terme détecté : « {candidate} »   ->   Remplacement proposé : « {proposed_alias} »",
+            text=f"Terme détecté : « {candidate} »   ->   Remplacement proposé : «"
+            f" {proposed_alias} »",
             bg=UI_COLORS["sidebar"],
             fg="#ffffff",
             font=("Segoe UI", scaled_size(10), "bold"),
@@ -234,7 +270,8 @@ class BeforeAfterPreviewDialog(tk.Toplevel):
         register_scalable_font(lbl_t, "Segoe UI", 10, "bold")
         lbl_sub = tk.Label(
             top,
-            text=f"{len(occurrences)} passage(s) trouvé(s) dans les textes extraits. Le surlignage jaune montre exactement ce qui sera masqué.",
+            text=f"{len(occurrences)} passage(s) trouvé(s) dans les textes extraits. Le"
+            " surlignage jaune montre exactement ce qui sera masqué.",
             bg=UI_COLORS["sidebar"],
             fg="#94a3b8",
             font=("Segoe UI", scaled_size(8)),
@@ -318,7 +355,10 @@ class BeforeAfterPreviewDialog(tk.Toplevel):
         else:
             terms_to_highlight: List[str] = [candidate]
             for idx, occ in enumerate(occurrences[:15], start=1):
-                header: str = f"--- Passage {idx} ({occ['file_label']}, ligne {occ['line_num']}) ---\n"
+                header: str = (
+                    f"--- Passage {idx} ({occ['file_label']}, ligne {occ['line_num']})"
+                    " ---\n"
+                )  # fmt: skip
                 raw_txt: str = occ["raw_excerpt"]
                 matched_t: str = occ.get("matched_term") or candidate
                 if matched_t and matched_t not in terms_to_highlight:

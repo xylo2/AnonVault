@@ -71,7 +71,9 @@ class DuplicateFilesManager:
     def _get_cached_sha256(
         self, file_path: str, cache: Dict[str, List[Any]], state: Dict[str, bool]
     ) -> str:
-        """Retourne l'empreinte SHA-256 depuis le cache si taille et mtime correspondent."""
+        """
+        Retourne l'empreinte SHA-256 depuis le cache si taille et mtime correspondent.
+        """
         st = os.stat(file_path)
         key: str = os.path.normcase(os.path.abspath(file_path))
         entry = cache.get(key)

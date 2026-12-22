@@ -26,7 +26,9 @@ def _google_contacts_url() -> str:
 
 
 class GuiContactsExportPageMixin:
-    """Construit l'étape d'exportation facultative du carnet nettoyé en fin de parcours."""
+    """
+    Construit l'étape d'exportation facultative du carnet nettoyé en fin de parcours.
+    """
 
     pages: Dict[str, Any]
     current_ini_var: tk.StringVar
@@ -39,7 +41,8 @@ class GuiContactsExportPageMixin:
         card = make_card(
             page,
             title="Exporter un carnet de contacts nettoyé (facultatif)",
-            subtitle="Générez un fichier prêt à réimporter dans votre messagerie avec les informations complémentaires des carnets initiaux.",
+            subtitle="Générez un fichier prêt à réimporter dans votre messagerie avec les"
+            " informations complémentaires des carnets initiaux.",
             accent_color="#059669",
         )
         self.contacts_export_summary_var = tk.StringVar(
@@ -231,7 +234,8 @@ class GuiContactsExportPageMixin:
             == "ignore"
         )
         self.contacts_export_summary_var.set(
-            f"{ready_cnt} contact(s) sélectionné(s) pour l'export • {ignored_cnt} contact(s) mis de côté exclu(s)."
+            f"{ready_cnt} contact(s) sélectionné(s) pour l'export • {ignored_cnt}"
+            " contact(s) mis de côté exclu(s)."
         )
 
     def _export_clean_contacts_roster_ui(self) -> None:
@@ -263,7 +267,10 @@ class GuiContactsExportPageMixin:
         count: int = self.controller.export_clean_contacts_roster(
             ini_path, items, target_path, fmt_lbl, scope=scope, source_filter=source_f
         )  # type: ignore[attr-defined]
-        msg: str = f"Export terminé : {count} contact(s) enregistré(s) dans « {os.path.basename(target_path)} »."
+        msg: str = (
+            f"Export terminé : {count} contact(s) enregistré(s) dans «"
+            f" {os.path.basename(target_path)} »."
+        )  # fmt: skip
         self.contacts_export_last_var.set(msg)
         self.status_var.set(msg)
 
@@ -272,12 +279,15 @@ class GuiContactsExportPageMixin:
         help_text: str = (
             "1. Gmail / Google Contacts (Android & Web) :\n"
             "   • Choisissez « CSV Google Contacts (.csv) ».\n"
-            f"   • Ouvrez {_google_contacts_url()} -> Importer -> Sélectionnez le fichier.\n"
-            "   • Conseil : importez sous un libellé temporaire pour vérifier avant fusion.\n\n"
+            f"   • Ouvrez {_google_contacts_url()} -> Importer -> Sélectionnez le"
+            " fichier.\n"
+            "   • Conseil : importez sous un libellé temporaire pour vérifier avant"
+            " fusion.\n\n"
             "2. Apple iPhone / Mac / iCloud & Thunderbird :\n"
             "   • Choisissez « vCard 3.0 (.vcf) ».\n"
             "   • Sur iCloud.com -> Contacts -> roue dentée -> Importer vCard.\n"
-            "   • Sur Thunderbird -> Carnet d'adresses -> Importer -> Fichier vCard.\n\n"
+            "   • Sur Thunderbird -> Carnet d'adresses -> Importer -> Fichier"
+            " vCard.\n\n"
             "3. Microsoft Outlook / Excel :\n"
             "   • Choisissez « CSV Outlook / Excel (.csv) ».\n"
             "   • Dans Outlook -> Fichier -> Ouvrir et exporter -> Importer/Exporter."

@@ -82,7 +82,9 @@ class ExtractedDocumentWriter:
         done: Set[str],
         ignored_dups: Set[str],
     ) -> Tuple[List[str], List[str], List[str], List[str]]:
-        """Filtre les archives ZIP, les doublons SHA-256 et les fichiers déjà extraits."""
+        """
+        Filtre les archives ZIP, les doublons SHA-256 et les fichiers déjà extraits.
+        """
         skipped_zips: List[str] = []
         duplicates: List[str] = []
         warnings: List[str] = []

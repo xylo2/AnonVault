@@ -18,7 +18,9 @@ from doc_anonymizer.text_utils import DocumentTextUtils
 
 
 class SmsFilterManager:
-    """Gère la détection des sauvegardes SMS (.xml), le cache et le filtrage des numéros."""
+    """
+    Gère la détection des sauvegardes SMS (.xml), le cache et le filtrage des numéros.
+    """
 
     def __init__(self, paths: Dict[str, str], importer: ContactCatalogImporter) -> None:
         """Initialise le gestionnaire de filtres SMS."""
@@ -36,7 +38,9 @@ class SmsFilterManager:
 
     @staticmethod
     def is_short_number(phone: str) -> bool:
-        """Indique si un identifiant SMS est un numéro court (4-7 chiffres) ou automate."""
+        """
+        Indique si un identifiant SMS est un numéro court (4-7 chiffres) ou automate.
+        """
         clean: str = (phone or "").strip()
         if not clean or "@" in clean:
             return False
@@ -134,7 +138,10 @@ class SmsFilterManager:
         return os.path.join(ws_root, "audits", ".sms_numbers_cache.json")
 
     def _scan_xml_files_cached(self, xml_files: List[str]) -> Dict[str, Dict[str, Any]]:
-        """Inspecte les exports SMS via DocumentExtractor.inspect_sms_xml avec cache disque."""
+        """
+        Inspecte les exports SMS via DocumentExtractor.inspect_sms_xml avec cache
+        disque.
+        """
         sig: List[List[Any]] = []
         for xp in sorted(xml_files):
             try:

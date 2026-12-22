@@ -350,7 +350,11 @@ class GuiTablesMixin(
             self._scroll_tree_to_top(tree)
         if hasattr(self, "contact_filter_summary_var"):
             self.contact_filter_summary_var.set(
-                f"{u_tot} à trier • {k_tot} gardé(s) • {i_tot} mis de côté • {d_tot} découvert(s) — {u_tot + k_tot} conservé(s) sur {len(items_list)}."
+                (
+                    f"{u_tot} à trier • {k_tot} gardé(s) • {i_tot} mis de côté •"
+                    f" {d_tot} découvert(s) — {u_tot + k_tot} conservé(s) sur"
+                    f" {len(items_list)}."  # fmt: skip
+                )
             )  # type: ignore[attr-defined]
         if hasattr(self, "tabs_contact_view"):
             self.tabs_contact_view.set_option_labels(

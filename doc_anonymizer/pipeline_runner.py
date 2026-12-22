@@ -179,7 +179,10 @@ class DocAnonymizerPipelineRunner:
             return False
         pass_start: float = time.time()
         print(
-            f"\n=== SECONDE PASSE === +{added_emails} mails ({total_emails}), +{added_chats} chats ({total_chats}).",
+            (
+                f"\n=== SECONDE PASSE === +{added_emails} mails ({total_emails}),"
+                f" +{added_chats} chats ({total_chats})."
+            ),  # fmt: skip
             flush=True,
         )
         self._reset_results_for_second_pass()
@@ -242,7 +245,10 @@ class DocAnonymizerPipelineRunner:
                 extractor.skipped_zip_files, total_gen
             )
         print(
-            f"\nExtraction nominative terminée en {SharedCoreUtils.format_duration(time.perf_counter() - start_time)}.",
+            (
+                "\nExtraction nominative terminée en"
+                f" {SharedCoreUtils.format_duration(time.perf_counter() - start_time)}."
+            ),  # fmt: skip
             flush=True,
         )
         return total_gen
@@ -275,7 +281,10 @@ class DocAnonymizerPipelineRunner:
                 anonymizer.flush_batch()
                 os._exit(130)
         print(
-            f"\nAnonymisation terminée en {SharedCoreUtils.format_duration(time.perf_counter() - start_time)}.",
+            (
+                "\nAnonymisation terminée en"
+                f" {SharedCoreUtils.format_duration(time.perf_counter() - start_time)}."
+            ),  # fmt: skip
             flush=True,
         )
 
@@ -340,6 +349,9 @@ class DocAnonymizerPipelineRunner:
                 anonymizer.flush_batch()
                 os._exit(130)
         print(
-            f"\nPipeline parallèle terminé en {SharedCoreUtils.format_duration(time.perf_counter() - start_time)}.",
+            (
+                "\nPipeline parallèle terminé en"
+                f" {SharedCoreUtils.format_duration(time.perf_counter() - start_time)}."
+            ),  # fmt: skip
             flush=True,
         )

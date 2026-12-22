@@ -13,7 +13,10 @@ from doc_anonymizer.text_utils import DocumentTextUtils
 
 
 class AnonymizedBatchWriter:
-    """Gère le découpage par lots (batch_XX/anonymized_part_XXX.txt) et leur écriture atomique."""
+    """
+    Gère le découpage par lots (batch_XX/anonymized_part_XXX.txt) et leur écriture
+    atomique.
+    """
 
     def __init__(
         self,
@@ -30,7 +33,10 @@ class AnonymizedBatchWriter:
         self.current_size: int = 0
 
     def add_block(self, block: str, anon_header_path: str) -> None:
-        """Ajoute un bloc documentaire au tampon courant et vide le lot si le seuil est atteint."""
+        """
+        Ajoute un bloc documentaire au tampon courant et vide le lot si le seuil est
+        atteint.
+        """
         block_bytes: int = len(block.encode("utf-8"))
         if self.current_chunk and (
             self.current_size + block_bytes > self.config.max_batch_bytes
@@ -43,7 +49,10 @@ class AnonymizedBatchWriter:
         self.current_size += block_bytes
 
     def flush(self) -> None:
-        """Écrit sur disque le lot courant, met à jour la cartographie des sources et l'audit."""
+        """
+        Écrit sur disque le lot courant, met à jour la cartographie des sources et
+        l'audit.
+        """
         if not self.current_chunk:
             return
         folder_num: int = (

@@ -134,7 +134,10 @@ class GuiAuditExportMixin(GuiDeanonActionsMixin):
                 occ_lbl = f"{occ}x"
             tree.insert("", "end", values=(occ_lbl, cand, alias))
         self.audit_count_var.set(  # type: ignore[attr-defined]
-            f"{len(candidates)} élément(s) à vérifier (Entrée = Aperçu, M = Masquer, I = Ignorer)."
+            (
+                f"{len(candidates)} élément(s) à vérifier (Entrée = Aperçu, M ="
+                " Masquer, I = Ignorer)."  # fmt: skip
+            )
         )
         children = tree.get_children()
         if children:

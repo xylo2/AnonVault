@@ -27,7 +27,10 @@ class GuiExportPageMixin:
         card_ia = make_card(
             self.frame_export_ia,
             title="Récupérer vos fichiers anonymisés & Requêtes IA prêtes à copier",
-            subtitle="1) Ouvrez le dossier des résultats.\n2) Copiez une requête pour ChatGPT, Claude ou Mistral.",
+            subtitle=(
+                "1) Ouvrez le dossier des résultats.\n2) Copiez une requête pour"
+                " ChatGPT, Claude ou Mistral."
+            ),  # fmt: skip
             accent_color="#2563eb",
         )
         row_ia = tk.Frame(card_ia, bg=UI_COLORS["card"])

@@ -76,16 +76,27 @@ class AiFollowupPromptBuilder:
         lines.extend(
             [
                 "Consignes impératives pour ta réponse :",
-                "- Intègre ces nouveaux éléments à ta synthèse et à la frise chronologique.",
-                "- Conserve strictement tous les alias anonymisés existants (sans tenter de deviner les vrais noms).",
-                "- Cite systématiquement les références exactes des fichiers sources (# SOURCE TRANSCRIPTION : ...).",
+                (
+                    "- Intègre ces nouveaux éléments à ta synthèse et à la frise"
+                    " chronologique."
+                ),  # fmt: skip
+                (
+                    "- Conserve strictement tous les alias anonymisés existants (sans"
+                    " tenter de deviner les vrais noms)."
+                ),  # fmt: skip
+                (
+                    "- Cite systématiquement les références exactes des fichiers"
+                    " sources (# SOURCE TRANSCRIPTION : ...)."
+                ),  # fmt: skip
             ]
         )
         return "\n".join(lines).strip() + "\n"
 
     @classmethod
     def list_recent_batch_files(cls, results_dir: str, limit: int = 10) -> List[str]:
-        """Liste les fichiers de lots anonymisés récents disponibles dans results_dir."""
+        """
+        Liste les fichiers de lots anonymisés récents disponibles dans results_dir.
+        """
         if not results_dir or not os.path.isdir(results_dir):
             return []
         found: List[str] = []

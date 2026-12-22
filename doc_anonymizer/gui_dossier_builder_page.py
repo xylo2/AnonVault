@@ -20,12 +20,17 @@ class GuiDossierBuilderPageMixin:
     status_var: tk.StringVar
 
     def _build_page_dossier_builder(self) -> None:
-        """Construit l'écran « Constituer un dossier complet depuis le compte-rendu IA »."""
+        """
+        Construit l'écran « Constituer un dossier complet depuis le compte-rendu IA ».
+        """
         parent = self.pages["dossier_builder"]
         top = make_card(
             parent,
             title="Constituer un dossier complet depuis le compte-rendu IA",
-            subtitle="Collez la réponse de l'IA ou importez son fichier (.txt, .md, .docx, .odt, .rtf), vérifiez les pièces citées et exportez le dossier.",
+            subtitle=(
+                "Collez la réponse de l'IA ou importez son fichier (.txt, .md, .docx,"
+                " .odt, .rtf), vérifiez les pièces citées et exportez le dossier."
+            ),  # fmt: skip
             accent_color="#059669",
         )
         bar_in = tk.Frame(top, bg=UI_COLORS["card"])
@@ -222,7 +227,10 @@ class GuiDossierBuilderPageMixin:
             )
         if hasattr(self, "dossier_builder_summary_var"):
             self.dossier_builder_summary_var.set(
-                f"{kept_cnt} pièce(s) retenue(s) sur {len(items)} référence(s) détectée(s)."
+                (
+                    f"{kept_cnt} pièce(s) retenue(s) sur {len(items)} référence(s)"
+                    " détectée(s)."  # fmt: skip
+                )
             )
 
     def _toggle_dossier_piece_by_id(self, row_id: str) -> None:

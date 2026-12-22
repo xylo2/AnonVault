@@ -14,7 +14,10 @@ TRIPLE_BT: str = chr(96) * 3
 
 
 def iter_project_python_files() -> Iterable[str]:
-    """Énumère tous les fichiers .py du projet (racine, common, doc_anonymizer, tools, tests)."""
+    """
+    Énumère tous les fichiers .py du projet (racine, common, doc_anonymizer, tools,
+    tests).
+    """
     for root_fn in ("gui_anonymizer.py", "run_contacts.py", "run_documents.py"):
         fp: str = os.path.join(ROOT_DIR, root_fn)
         if os.path.isfile(fp):

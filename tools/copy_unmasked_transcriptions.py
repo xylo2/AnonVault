@@ -217,7 +217,10 @@ class UnmaskedTranscriptionCopier:
 def parse_args() -> argparse.Namespace:
     """Analyse les arguments en ligne de commande."""
     parser = argparse.ArgumentParser(
-        description="Copie les transcriptions brutes correspondant à une liste de fichiers anonymisés."
+        description=(
+            "Copie les transcriptions brutes correspondant à une liste de fichiers"
+            " anonymisés."
+        )  # fmt: skip
     )
     parser.add_argument(
         "-l",
@@ -264,7 +267,10 @@ def main() -> None:
         targets.extend(copier.extract_targets_from_list_file(args.list_file))
     if not targets:
         print(
-            "Spécifiez --list-file <fichier.txt|md> ou passez des chemins en arguments.",
+            (
+                "Spécifiez --list-file <fichier.txt|md> ou passez des chemins en"
+                " arguments."
+            ),  # fmt: skip
             flush=True,
         )
         sys.exit(1)
