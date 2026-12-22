@@ -63,7 +63,7 @@ class TestDependenciesAndWorkflows(unittest.TestCase):
             f"text-anonymizer @ {gh_base}TextAnonymizer.git",
             f"contact-normalizer @ {gh_base}ContactsNormalizer.git",
             f"audio-transcriber @ {gh_base}AudioTranscriber.git",
-            "PyMuPDF>=1.24.0",
+            "PyMuPDF>=2.2.0",
             "python-docx>=1.1.0",
         )
         for pin in expected_pins:
@@ -80,6 +80,7 @@ class TestDependenciesAndWorkflows(unittest.TestCase):
 
         self.assertIn("uses: actions/checkout@v7", ci_txt)
         self.assertIn("uses: actions/setup-python@v7", ci_txt)
+        self.assertIn("uses: actions/upload-artifact@v7", ci_txt)
         self.assertIn("uses: actions/checkout@v7", rel_txt)
         self.assertIn("uses: softprops/action-gh-release@v3", rel_txt)
 

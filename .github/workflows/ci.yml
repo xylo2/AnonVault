@@ -44,6 +44,8 @@ jobs:
 
       - name: Installer les dépendances Python
         shell: python
+        env:
+          SIBLING_TOKEN: ${{ secrets.SIBLING_REPOS_TOKEN }}
         run: |
           import os, pathlib, subprocess, sys
           subprocess.check_call([sys.executable, "-m", "venv", ".venv"])
@@ -52,23 +54,24 @@ jobs:
           req = pathlib.Path("requirements.txt")
           if req.exists():
               skip = ("faster-whisper",)
-              lines = [
-                  l for l in req.read_text("utf-8").splitlines()
-                  if not l.lstrip().startswith(skip)
-              ]
-              pathlib.Path(os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")).write_text(
-                  "\n".join(lines) + "\n", encoding="utf-8"
-              )
-              subprocess.check_call(
-                  [vpy, "-m", "pip", "install", "-r", os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")]
-              )
-
+              lines = []
+              for raw in req.read_text("utf-8").splitlines():
+                  s = raw.lstrip()
+                  if not s or s.startswith("#") or s.startswith(skip):
+                      continue
+                  if "github.com/xylo2/" in s and os.environ.get("SIBLING_TOKEN"):
+                      s = s.replace("https://github.com/", f"https://x-access-token:{os.environ['SIBLING_TOKEN']}@github.com/")
+                  lines.append(s)
+              req_ci = os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")
+              pathlib.Path(req_ci).write_text("\n".join(lines) + "\n", encoding="utf-8")
+              subprocess.check_call([vpy, "-m", "pip", "install", "-r", req_ci])
       - name: Lancer les tests (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a .venv/bin/python tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --coverage-pct-file coverage.txt --min-coverage 85
+
       - name: Publier l'artefact de couverture
         if: runner.os == 'Linux' && matrix.python-version == '3.13' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-pct
           path: coverage.txt
@@ -93,6 +96,8 @@ jobs:
 
       - name: Installer les dépendances Python
         shell: python
+        env:
+          SIBLING_TOKEN: ${{ secrets.SIBLING_REPOS_TOKEN }}
         run: |
           import os, pathlib, subprocess, sys
           subprocess.check_call([sys.executable, "-m", "venv", ".venv"])
@@ -101,16 +106,17 @@ jobs:
           req = pathlib.Path("requirements.txt")
           if req.exists():
               skip = ("faster-whisper",)
-              lines = [
-                  l for l in req.read_text("utf-8").splitlines()
-                  if not l.lstrip().startswith(skip)
-              ]
-              pathlib.Path(os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")).write_text(
-                  "\n".join(lines) + "\n", encoding="utf-8"
-              )
-              subprocess.check_call(
-                  [vpy, "-m", "pip", "install", "-r", os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")]
-              )
+              lines = []
+              for raw in req.read_text("utf-8").splitlines():
+                  s = raw.lstrip()
+                  if not s or s.startswith("#") or s.startswith(skip):
+                      continue
+                  if "github.com/xylo2/" in s and os.environ.get("SIBLING_TOKEN"):
+                      s = s.replace("https://github.com/", f"https://x-access-token:{os.environ['SIBLING_TOKEN']}@github.com/")
+                  lines.append(s)
+              req_ci = os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")
+              pathlib.Path(req_ci).write_text("\n".join(lines) + "\n", encoding="utf-8")
+              subprocess.check_call([vpy, "-m", "pip", "install", "-r", req_ci])
 
       - name: Vérifier la qualité du code (bloquant PR)
         if: >-
