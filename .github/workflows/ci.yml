@@ -68,7 +68,7 @@ jobs:
         run: xvfb-run -a .venv/bin/python tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --coverage-pct-file coverage.txt --min-coverage 85
       - name: Publier l'artefact de couverture
         if: runner.os == 'Linux' && matrix.python-version == '3.13' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-pct
           path: coverage.txt
