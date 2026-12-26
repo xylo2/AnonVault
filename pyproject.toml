@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "anonvault"
 version = "0.1.0"
-description = "Coffre-fort local chiffré (SQLCipher/SQLite) pour la gestion de correspondances d'anonymisation"
+description = "Outil local et hors-ligne d'anonymisation de documents et de gestion de correspondances"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
@@ -18,11 +18,24 @@ dev = [
 ]
 
 [project.scripts]
-anonvault = "anonvault.gui:main"
+anonvault = "gui_anonymizer:main"
+
+[tool.setuptools]
+py-modules = ["gui_anonymizer", "run_contacts", "run_documents"]
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["."]
+include = ["doc_anonymizer*", "common*"]
 
 [tool.tests-runner]
-source_dirs = ["src/anonvault"]
+source_dirs = ["doc_anonymizer", "common", "tools"]
 suites = ["tests"]
+extra_excluded_dirs = [
+    "dossiers",
+    "audits",
+    "extracted_texts",
+    "anonymized_results",
+    "pack_avocat",
+    "retour_ia_brut",
+    "retour_ia_nominatif",
+]
