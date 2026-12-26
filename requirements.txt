@@ -6,15 +6,15 @@ text-anonymizer @ git+https://github.com/xylo2/TextAnonymizer.git
 contact-normalizer @ git+https://github.com/xylo2/ContactsNormalizer.git
 audio-transcriber @ git+https://github.com/xylo2/AudioTranscriber.git
 PyMuPDF>=2.2.0
-pypdf>=4.0.0
-python-docx>=1.1.0
+pypdf>=7.4.2
+python-docx>=1.2.0
 openpyxl>=3.1.5
 python-pptx>=1.0.2
 odfpy>=1.4.1
 striprtf>=0.0.35
-extract-msg>=0.58.3
-Pillow>=10.0.0
-rapidfuzz>=3.6.0
-faster-whisper>=1.0.0
-huggingface-hub>=0.23.0
+extract-msg>=0.59.0
+Pillow>=12.3.0
+rapidfuzz>=3.14.5
+faster-whisper>=1.2.1
+huggingface-hub>=2.8.0
 ruff>=0.4.0
