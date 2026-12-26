@@ -1,33 +1,28 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "anon-vault"
+name = "anonvault"
 version = "0.1.0"
-description = "Application 100 % locale et hors-ligne de préparation et d'anonymisation de pièces confidentielles."
+description = "Coffre-fort local chiffré (SQLCipher/SQLite) pour la gestion de correspondances d'anonymisation"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
-dependencies = [
-    "ruff>=0.4.0",
-]
+license-files = ["LICENSE"]
+dependencies = []
 
 [project.optional-dependencies]
 dev = [
-    "coverage>=7.0",
-    "ruff>=0.4.0",
+    "tests-runner @ git+https://github.com/xylo2/TestsRunner.git",
 ]
 
+[project.scripts]
+anonvault = "anonvault.gui:main"
+
 [tool.setuptools.packages.find]
-include = ["common*", "doc_anonymizer*", "tools*"]
+where = ["src"]
 
 [tool.tests-runner]
-source_dirs = ["common", "doc_anonymizer", "tools"]
-extra_excluded_dirs = ["dossiers", "input_documents", "input_contacts", "extracted_texts", "anonymized_results", "output_contacts", "audits", "pack_avocat"]
-max_file_lines = 500
-warn_function_lines = 60
-max_function_lines = 250
-
-[tool.tests-runner.canonical_domains]
-"thunderbird.net" = "www.thunderbird.net"
+source_dirs = ["src/anonvault"]
+suites = ["tests"]
