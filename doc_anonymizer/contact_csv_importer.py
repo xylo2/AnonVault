@@ -301,9 +301,14 @@ class ContactCatalogImporter:
         ):
             idents = list(entry["identifiers"])
             disp_low = str(entry["display_name"]).lower()
-            msg_cnt: int = activity.get(disp_low, 0) + sum(
-                activity.get(normalize_phone_identifier(id_v).lower(), 0)
-                for id_v in idents
+            base_cnt: int = int(entry.get("count", 0) or 0)
+            msg_cnt: int = (
+                base_cnt
+                + activity.get(disp_low, 0)
+                + sum(
+                    activity.get(normalize_phone_identifier(id_v).lower(), 0)
+                    for id_v in idents
+                )
             )
             raw_items.append({**entry, "count": msg_cnt})
         merged_items = ContactGroupingService(self.paths).apply_overrides_to_items(

@@ -10,11 +10,12 @@ from doc_anonymizer.contact_catalog_parser import (
     normalize_phone_identifier,
 )
 from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
+from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
 
 
 class ContactLiveDiscoveryLoader:
-    """Charge le catalogue et injecte les correspondants SMS et chats inédits."""
+    """Charge le catalogue et injecte les correspondants SMS, chats et mails."""
 
     @staticmethod
     def list_workspace_source_files(paths: Dict[str, str]) -> List[str]:
@@ -50,14 +51,59 @@ class ContactLiveDiscoveryLoader:
         grouped: Dict[str, Dict[str, Any]],
         known_idents: Set[str],
     ) -> None:
-        """Ajoute les correspondants SMS et chats non encore connus."""
+        """Ajoute les correspondants SMS, chats et e-mails non encore connus."""
         extractor = DocumentExtractor()
+        ws_root: str = paths.get("workspace_root") or os.path.dirname(
+            paths["contacts_dir"]
+        )
         for fp in cls.list_workspace_source_files(paths):
             ext: str = os.path.splitext(fp)[-1].lower()
             if ext == ".xml":
                 cls._extract_from_sms_xml(extractor, fp, grouped, known_idents)
+            elif EmailArchiveIndexCache.is_email_archive(fp):
+                cls._extract_from_email_archive(ws_root, fp, grouped, known_idents)
             else:
                 cls._extract_from_chat_file(fp, grouped, known_idents)
+
+    @staticmethod
+    def _extract_from_email_archive(
+        workspace_root: str,
+        email_path: str,
+        grouped: Dict[str, Dict[str, Any]],
+        known_idents: Set[str],
+    ) -> None:
+        """Extrait les correspondants e-mails d'une archive (.pst/.mbox/.eml/.msg)."""
+        meta = EmailArchiveIndexCache.inspect_cached(workspace_root, email_path)
+        contacts_map = meta.get("contacts")
+        raw_counts = meta.get("contact_counts")
+        counts_map = raw_counts if isinstance(raw_counts, dict) else {}
+        if not isinstance(contacts_map, dict):
+            return
+        idx_mail: int = 1
+        for raw_mail, raw_disp in sorted(contacts_map.items()):
+            norm_m: str = str(raw_mail or "").strip().lower()
+            if "@" not in norm_m or norm_m in known_idents:
+                continue
+            known_idents.add(norm_m)
+            disp_clean: str = str(raw_disp or "").strip()
+            if len(disp_clean.split()) >= 2 and not any(
+                ch.isdigit() for ch in disp_clean
+            ):
+                alias_m: str = build_person_initial_alias("", "", fallback=disp_clean)
+                display_m: str = disp_clean
+            else:
+                alias_m = f"Contact_Mail_{idx_mail:03d}"
+                display_m = disp_clean or alias_m
+                idx_mail += 1
+            msg_cnt: int = int(counts_map.get(norm_m, 0) or 0)
+            grouped[f"disc|Email découvert|{display_m}|{norm_m}"] = {
+                "display_name": display_m,
+                "alias": alias_m,
+                "identifiers": [norm_m],
+                "source_origin": "Email découvert",
+                "is_discovered": True,
+                "count": msg_cnt,
+            }
 
     @staticmethod
     def _extract_from_sms_xml(
@@ -89,6 +135,7 @@ class ContactLiveDiscoveryLoader:
                 "identifiers": [norm_num],
                 "source_origin": "SMS découvert",
                 "is_discovered": True,
+                "count": int(info.get("count", 0) or 0),
             }
 
     @staticmethod
@@ -124,11 +171,11 @@ class ContactLiveDiscoveryLoader:
         known_idents: Set[str],
     ) -> None:
         """Injecte les règles issues des fichiers découverts et manuels."""
-        by_alias: Dict[str, Dict[str, Any]] = {}
-        for entry in grouped.values():
-            als_v: str = str(entry.get("alias") or "").strip().lower()
-            if als_v:
-                by_alias[als_v] = entry
+        by_alias: Dict[str, Dict[str, Any]] = {
+            str(e.get("alias") or "").strip().lower(): e
+            for e in grouped.values()
+            if str(e.get("alias") or "").strip()
+        }
         for fpath, origin_lbl in sources_spec:
             if not fpath or not os.path.isfile(fpath):
                 continue

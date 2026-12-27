@@ -4,13 +4,14 @@
 
 import os
 import re
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
+from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.text_utils import DocumentTextUtils
 
 
 class ChatPreviewService:
-    """Extrait les premiers et derniers messages d'un export de messagerie."""
+    """Extrait les premiers et derniers messages d'un export de messagerie ou mail."""
 
     _MSG_LINE_RE = re.compile(
         r"^(?:\[([^\]]+)\]\s*)?(?:DE\s*:\s*)?([^:\r\n]{1,60}?)\s*:\s*(.+)$"
@@ -55,13 +56,23 @@ class ChatPreviewService:
 
     @classmethod
     def load_preview_messages(
-        cls, file_path: str, sample_size: int = 5
+        cls,
+        file_path: str,
+        sample_size: int = 5,
+        subject_filter: str = "",
     ) -> Dict[str, object]:
-        """Retourne les premiers et derniers messages d'un fichier de chat."""
+        """Retourne les premiers et derniers messages d'un chat ou fil e-mail."""
         if not file_path or not os.path.isfile(file_path):
             return {"total": 0, "first": [], "last": []}
         try:
-            res = DocumentExtractor().extract_file(file_path)
+            subjects: Optional[Set[str]] = None
+            if subject_filter and EmailArchiveIndexCache.is_email_archive(file_path):
+                norm_s: str = DocumentTextUtils.normalize_word(subject_filter)
+                if norm_s:
+                    subjects = {norm_s}
+            res = DocumentExtractor().extract_file(
+                file_path, allowed_email_subjects=subjects
+            )
             merged: str = "\n".join(
                 DocumentTextUtils.clean_extracted_text(d.content)
                 for d in res.documents

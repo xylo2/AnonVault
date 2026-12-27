@@ -7,14 +7,15 @@ from tkinter import ttk
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from desktop_app_kit.tree_pager import build_paginated_treeview
 from doc_anonymizer.gui_chat_filter_page import GuiChatFilterPageMixin
+from doc_anonymizer.gui_contact_setup_page import (
+    build_contact_actions_row,
+    build_contact_setup_page,
+)
 from doc_anonymizer.gui_sms_filter_page import GuiSmsFilterPageMixin
-from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from doc_anonymizer.gui_widgets import (
     CleanSegmentedTabs,
     UI_COLORS,
-    make_card,
     make_modern_dropdown,
-    make_modern_entry,
     make_styled_button,
     register_scalable_font,
     scaled_size,
@@ -184,162 +185,8 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
 
     def _build_contact_actions_bar(self, card_c: tk.Frame) -> None:
         """Construit la barre de recherche et d'actions groupées de l'Étape 2."""
-        bar_actions = tk.Frame(
-            card_c,
-            bg=UI_COLORS["card_alt"],
-            highlightbackground=UI_COLORS["border"],
-            highlightthickness=1,
-            padx=8,
-            pady=5,
-        )
-        bar_actions.pack(fill="x", pady=(0, 6))
-        self.contact_filter_search_var = tk.StringVar()
-        self.ent_contact_search = make_modern_entry(
-            bar_actions,
-            textvariable=self.contact_filter_search_var,
-            width=130,
-            placeholder="Rechercher...",
-        )
-        self.ent_contact_search.pack(side="left", fill="x", expand=True, padx=(0, 8))
-        for seq in (
-            "<KeyRelease>",
-            "<FocusOut>",
-            "<<Paste>>",
-            "<Control-v>",
-            "<Control-V>",
-        ):
-            self.ent_contact_search.bind(
-                seq,
-                lambda _e: self.after_idle(self._on_contact_search_typed),
-                add="+",  # type: ignore[attr-defined]
-            )
-        for txt_b, var_b, cmd_b in (
-            ("✓ Garder", "primary", lambda: self._apply_contact_decision_batch("keep")),  # type: ignore[attr-defined]
-            (
-                "✕ Écarter",
-                "danger_soft",
-                lambda: self._apply_contact_decision_batch("ignore"),
-            ),  # type: ignore[attr-defined]
-            (
-                "↺ À trier",
-                "secondary",
-                lambda: self._apply_contact_decision_batch("undecided"),
-            ),  # type: ignore[attr-defined]
-            ("⇄ Fusionner", "secondary", self._merge_selected_contacts_ui),  # type: ignore[attr-defined]
-            ("⑂ Défusionner", "secondary", self._split_selected_contact_ui),  # type: ignore[attr-defined]
-        ):
-            btn_act = make_styled_button(
-                bar_actions, text=txt_b, command=cmd_b, variant=var_b, height=32
-            )
-            btn_act.pack(side="left", padx=(0, 4))
+        build_contact_actions_row(self, card_c)
 
     def _build_page_setup(self) -> None:
         """Construit l'écran des contacts (Étape 2) avec mise en page adaptative."""
-        page = self.pages["setup"]
-        card_c = make_card(
-            page,
-            title="Vérifier les carnets détectés et les contacts à anonymiser",
-            subtitle=(
-                "Double-clic : À trier -> Garder -> Mis de côté. Clic droit,"
-                " Maj/Ctrl+Clic ou Ctrl+A."
-            ),  # fmt: skip
-            accent_color=UI_COLORS["primary"],
-        )
-        self.contact_filter_summary_var = tk.StringVar(value="0 contact(s).")
-        lbl_sum = tk.Label(
-            card_c,
-            textvariable=self.contact_filter_summary_var,
-            bg=UI_COLORS["card"],
-            fg="#1d4ed8",
-            font=("Segoe UI", scaled_size(9), "bold"),
-        )
-        lbl_sum.pack(anchor="w", pady=(0, 6))
-        register_scalable_font(lbl_sum, "Segoe UI", 9, "bold")
-        self._build_contact_filter_bars(card_c)
-        self._build_contact_actions_bar(card_c)
-        cols_c = ("keep", "alias", "source", "domain", "phones", "emails", "count")
-        hdrs_c = (
-            (
-                "keep",
-                "STATUT",
-                90,
-                "center",
-                lambda: self._sort_contacts_by_column("keep"),
-            ),  # type: ignore[attr-defined]
-            (
-                "alias",
-                "CONTACT",
-                150,
-                "w",
-                lambda: self._sort_contacts_by_column("alias"),
-            ),  # type: ignore[attr-defined]
-            (
-                "source",
-                "SOURCE",
-                105,
-                "center",
-                lambda: self._sort_contacts_by_column("source"),
-            ),  # type: ignore[attr-defined]
-            (
-                "domain",
-                "DOMAINE",
-                110,
-                "w",
-                lambda: self._sort_contacts_by_column("domain"),
-            ),  # type: ignore[attr-defined]
-            (
-                "phones",
-                "TÉLÉPHONE",
-                110,
-                "w",
-                lambda: self._sort_contacts_by_column("phones"),
-            ),  # type: ignore[attr-defined]
-            (
-                "emails",
-                "EMAIL",
-                140,
-                "w",
-                lambda: self._sort_contacts_by_column("emails"),
-            ),  # type: ignore[attr-defined]
-            (
-                "count",
-                "MSGS",
-                68,
-                "center",
-                lambda: self._sort_contacts_by_column("count"),
-            ),  # type: ignore[attr-defined]
-        )
-        (
-            self.contacts_filter_tree,
-            self.contact_page_info_var,
-            self.btn_contact_prev_page,
-            self.btn_contact_next_page,
-        ) = self._build_tree_and_pager(
-            card_c,
-            cols_c,
-            hdrs_c,
-            self._toggle_contact_row_by_id,
-            self._toggle_selected_contact_filter,  # type: ignore[attr-defined]
-            lambda: self._change_contact_page(-1),
-            lambda: self._change_contact_page(1),  # type: ignore[attr-defined]
-            selectmode="extended",
-        )
-        TreeviewTableHelper.bind_row_context_menu(
-            self.contacts_filter_tree, self._build_contact_context_menu
-        )
-        nav_c = tk.Frame(page, bg=UI_COLORS["bg"])
-        nav_c.pack(fill="x", pady=(6, 0))
-        make_styled_button(
-            nav_c,
-            text="<- Retour (Dépôt des pièces)",
-            command=self._go_back_from_setup,
-            variant="secondary",
-            height=36,  # type: ignore[attr-defined]
-        ).pack(side="left")
-        make_styled_button(
-            nav_c,
-            text="Étape suivante : Exports SMS ->",
-            command=self._save_contact_filter_and_continue,
-            variant="primary",
-            height=36,  # type: ignore[attr-defined]
-        ).pack(side="right")
+        build_contact_setup_page(self)

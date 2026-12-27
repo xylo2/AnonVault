@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Écran de filtrage des messageries et chats (Étape 4)."""
+"""Écran de filtrage des messageries et courriels (Étape 4)."""
 
 import tkinter as tk
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -21,7 +21,7 @@ from doc_anonymizer.gui_widgets import (
 
 
 class GuiChatFilterPageMixin:
-    """Construit l'écran de filtrage des messageries et chats."""
+    """Construit l'écran de filtrage des messageries et courriels."""
 
     pages: Dict[str, Any]
 
@@ -147,26 +147,32 @@ class GuiChatFilterPageMixin:
         return (
             ("keep", "STATUT", 95, "center", lambda: sort_fn("keep")),
             ("platform", "PLATEFORME", 120, "w", lambda: sort_fn("platform")),
-            ("conversation", "CONVERSATION", 195, "w", lambda: sort_fn("conversation")),
+            (
+                "conversation",
+                "CONVERSATION / SUJET",
+                195,
+                "w",
+                lambda: sort_fn("conversation"),
+            ),
             ("participants", "PARTICIPANTS", 195, "w", lambda: sort_fn("participants")),
             ("count", "MESSAGES", 85, "center", lambda: sort_fn("count")),
         )
 
     def _build_page_chats(self) -> None:
-        """Construit l'écran des messageries (Étape 4)."""
+        """Construit l'écran des messageries et courriels (Étape 4)."""
         use_ctk: bool = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         page = self.pages["chats"]
         card_ch = make_card(
             page,
-            title="Vérifier les exports de messageries et filtrer les fils",
+            title="Vérifier les messageries et courriels, et filtrer les fils",
             subtitle=(
-                "Double-clic ou Entrée : aperçu • "
-                "Espace : basculer • Clic droit ou Ctrl+A."
+                "Chats (WhatsApp, Signal, Messenger, Google Chat, Teams) et "
+                "courriels (.pst, .mbox, .eml, .msg) • Double-clic : aperçu."
             ),
             accent_color=UI_COLORS["primary"],
         )
         self.chat_files_summary_var = tk.StringVar(
-            value="Exports de messageries détectés : aucun."
+            value="Sources de messageries et courriels détectées : aucune."
         )
         lbl_cf = tk.Label(
             card_ch,
@@ -177,7 +183,7 @@ class GuiChatFilterPageMixin:
         )
         lbl_cf.pack(anchor="w")
         register_scalable_font(lbl_cf, "Segoe UI", 8, "normal")
-        self.chat_filter_summary_var = tk.StringVar(value="0 conversation(s).")
+        self.chat_filter_summary_var = tk.StringVar(value="0 fil(s) de discussion.")
         lbl_cs = tk.Label(
             card_ch,
             textvariable=self.chat_filter_summary_var,

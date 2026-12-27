@@ -9,15 +9,32 @@ import sys
 import threading
 import tkinter as tk
 from typing import Any, Dict, List, Tuple
+from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.gui_chat_actions_mixin import GuiChatActionsMixin
+from doc_anonymizer.gui_loading_banner import set_loading_banner_state
 
 
 class GuiChatTableMixin(GuiChatActionsMixin):
-    """Tableau filtrable, paginé et triable des conversations de messagerie."""
+    """Tableau filtrable, paginé et triable des conversations et fils mails."""
 
     controller: Any
     current_ini_var: tk.StringVar
     status_var: tk.StringVar
+
+    def _set_chats_loading_visual(
+        self, active: bool, msg: str = "", cur: int = 0, tot: int = 0
+    ) -> None:
+        """Affiche ou masque la barre de progression animée de l'étape 4."""
+        if hasattr(self, "chats_loading_box"):
+            prog = (cur, tot) if tot > 0 else None
+            set_loading_banner_state(
+                self.chats_loading_box,  # type: ignore[attr-defined]
+                self.chats_loading_text_var,  # type: ignore[attr-defined]
+                self.chats_loading_pbar,  # type: ignore[attr-defined]
+                active=active,
+                message=msg,
+                progress=prog,
+            )
 
     def _apply_loaded_chat_data(
         self, ini_path: str, chat_files: List[str], items: List[Dict[str, Any]]
@@ -27,11 +44,12 @@ class GuiChatTableMixin(GuiChatActionsMixin):
         """
         if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
             return
+        self._set_chats_loading_visual(False)
         names_preview: str = ", ".join(os.path.basename(p) for p in chat_files[:5])
         summary_txt: str = (
-            f"Exports de messageries détectés ({len(chat_files)}) : {names_preview}"
+            f"Sources détectées ({len(chat_files)}) : {names_preview}"
             if chat_files
-            else "Exports de messageries détectés : aucun."
+            else "Sources de messageries et courriels détectées : aucune."
         )
         self.chat_files_summary_var.set(summary_txt)  # type: ignore[attr-defined]
         self.chat_page_index: int = 0
@@ -54,26 +72,45 @@ class GuiChatTableMixin(GuiChatActionsMixin):
         if getattr(self, "_chats_loading_ini", "") == ini_path:
             return
         self._chats_loading_ini = ini_path
+        msg_load: str = "Analyse des messageries et courriels en cours..."
         if hasattr(self, "chat_files_summary_var"):
-            self.chat_files_summary_var.set("Analyse des messageries en cours...")  # type: ignore[attr-defined]
+            self.chat_files_summary_var.set(msg_load)  # type: ignore[attr-defined]
+        self._set_chats_loading_visual(True, msg_load)
         if hasattr(self, "_set_background_task"):
-            self._set_background_task("chats_load", "Analyse des messageries...")  # type: ignore[attr-defined]
+            self._set_background_task("chats_load", msg_load)  # type: ignore[attr-defined]
         self._start_chat_bg_loader(ini_path)
 
     def _start_chat_bg_loader(self, ini_path: str) -> None:
-        """Démarre le thread secondaire d'inspection des exports chats."""
+        """Démarre le thread secondaire d'inspection des exports chats et mails."""
+
+        def _on_progress(msg: str, cur: int = 0, tot: int = 0) -> None:
+            """Relaye l'avancement en direct sur le thread Tkinter."""
+            if not getattr(self, "_closing", False) and hasattr(self, "after"):
+                try:
+                    self.after(
+                        0,
+                        lambda m=msg, c=cur, t=tot: self._set_chats_loading_visual(
+                            True, m, c, t
+                        ),
+                    )  # type: ignore[attr-defined]
+                except (RuntimeError, tk.TclError):
+                    pass
 
         def _bg() -> None:
             """Inspecte les exports chats hors du thread principal."""
+            EmailArchiveIndexCache.set_progress_callback(_on_progress)
             try:
                 c_files = self.controller.list_chat_export_files(ini_path)
                 c_items = self.controller.load_chat_conversation_filter_items(ini_path)
             except Exception:
                 c_files, c_items = [], []
+            finally:
+                EmailArchiveIndexCache.set_progress_callback(None)
 
             def _ui() -> None:
                 """Finalise le chargement sur le thread Tkinter."""
                 self._chats_loading_ini = ""
+                self._set_chats_loading_visual(False)
                 if hasattr(self, "_set_background_task"):
                     self._set_background_task("chats_load", "")  # type: ignore[attr-defined]
                 self._apply_loaded_chat_data(ini_path, c_files, c_items)
@@ -171,13 +208,15 @@ class GuiChatTableMixin(GuiChatActionsMixin):
         tree.tag_configure("ignored", background="#fef2f2", foreground="#991b1b")
         cols_lbl = {
             "keep": "STATUT",
-            "platform": "MESSAGERIE",
-            "conversation": "CONVERSATION",
+            "platform": "PLATEFORME",
+            "conversation": "CONVERSATION / SUJET",
             "participants": "PARTICIPANTS",
             "count": "MESSAGES",
         }
-        cur_c: str = getattr(self, "chat_sort_col", "count")
-        cur_r: bool = getattr(self, "chat_sort_reverse", True)
+        cur_c, cur_r = (
+            getattr(self, "chat_sort_col", "count"),
+            getattr(self, "chat_sort_reverse", True),
+        )
         for col_id, base_lbl in cols_lbl.items():
             arrow: str = (" ▼" if cur_r else " ▲") if cur_c == col_id else ""
             tree.heading(
@@ -204,22 +243,21 @@ class GuiChatTableMixin(GuiChatActionsMixin):
             key=lambda pair: self._chat_sort_key(next(reversed(pair))),
             reverse=cur_r,
         )
-        filtered: List[Tuple[int, Dict[str, Any]]] = []
-        for orig_idx, item in indexed:
-            is_kept: bool = bool(item.get("selected"))
-            if (
-                (view_mode == "Gardées" and not is_kept)
-                or (view_mode == "Mises de côté" and is_kept)
-                or int(item.get("count", 0)) < min_msgs
-            ):
-                continue
-            if self._matches_search_query(
+        filtered: List[Tuple[int, Dict[str, Any]]] = [
+            (idx, it)
+            for idx, it in indexed
+            if not (
+                (view_mode == "Gardées" and not it.get("selected"))
+                or (view_mode == "Mises de côté" and it.get("selected"))
+                or int(it.get("count", 0)) < min_msgs
+            )
+            and self._matches_search_query(
                 query,
-                str(item.get("platform") or ""),
-                str(item.get("conversation") or ""),
-                self._format_chat_participants(item),
-            ):  # type: ignore[attr-defined]
-                filtered.append((orig_idx, item))
+                str(it.get("platform") or ""),
+                str(it.get("conversation") or ""),
+                self._format_chat_participants(it),
+            )  # type: ignore[attr-defined]
+        ]
         for orig_idx, item in self._paginate_and_update_controls(
             filtered,
             "chat_page_index",
@@ -227,7 +265,7 @@ class GuiChatTableMixin(GuiChatActionsMixin):
             "btn_chat_prev_page",
             "btn_chat_next_page",
         ):  # type: ignore[attr-defined]
-            is_kept = bool(item.get("selected"))
+            is_kept: bool = bool(item.get("selected"))
             tree.insert(
                 "",
                 "end",
@@ -245,10 +283,8 @@ class GuiChatTableMixin(GuiChatActionsMixin):
             self._scroll_tree_to_top(tree)  # type: ignore[attr-defined]
         if hasattr(self, "chat_filter_summary_var"):
             self.chat_filter_summary_var.set(
-                (
-                    f"{kept_total} conversation(s) gardée(s) (vert) • {ignored_total}"
-                    f" ignorée(s) (rouge) — Total : {len(items_list)}."  # fmt: skip
-                )
+                f"{kept_total} conversation(s) gardée(s) (vert) • {ignored_total}"
+                f" ignorée(s) (rouge) — Total : {len(items_list)}."
             )  # type: ignore[attr-defined]
         if hasattr(self, "tabs_chat_view"):
             self.tabs_chat_view.set_option_labels(
@@ -278,8 +314,9 @@ class GuiChatTableMixin(GuiChatActionsMixin):
         changed: bool = False
         for iid in sel:
             if str(iid).isdigit() and 0 <= int(iid) < len(items_list):
-                idx: int = int(iid)
-                items_list[idx]["selected"] = not bool(items_list[idx].get("selected"))
+                items_list[int(iid)]["selected"] = not bool(
+                    items_list[int(iid)].get("selected")
+                )
                 changed = True
         if changed:
             self._render_chat_filter_tree()

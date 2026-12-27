@@ -12,7 +12,7 @@ PAGE_TITLES: Dict[str, Tuple[str, str]] = {
     ),
     "documents": (
         "Déposer ou référencer toutes vos pièces",
-        "Ajoutez fichiers ou dossiers (PDF, Word, SMS, chats, audios).",
+        "Ajoutez fichiers ou dossiers (PDF, Word, SMS, chats, mails, audios).",
     ),
     "duplicates": (
         "Vérifier les fichiers en double détectés",
@@ -27,8 +27,8 @@ PAGE_TITLES: Dict[str, Tuple[str, str]] = {
         "Les exports SMS (.xml) sont détectés automatiquement.",
     ),
     "chats": (
-        "Vérifier les exports de messageries et filtrer les fils",
-        "WhatsApp, Signal, Messenger et Google Chat sont détectés.",
+        "Vérifier les messageries et courriels, et filtrer les fils",
+        "Chats (WhatsApp, Signal, Messenger, Google Chat, Teams) et courriels.",
     ),
     "mode": (
         "Choisir l'objectif : Pré-analyse IA ou Transmission Avocat",

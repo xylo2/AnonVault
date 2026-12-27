@@ -50,9 +50,7 @@ class ExtractionFilterLoader:
         ]
 
     def load_allowed_chat_names(self) -> Optional[Set[str]]:
-        """
-        Retourne les noms autorisés depuis whitelist_contacts.json, ou None si absent.
-        """
+        """Retourne les noms autorisés depuis whitelist_contacts.json, ou None."""
         contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
         wl_file: str = os.path.join(contacts_dir, "whitelist_contacts.json")
         if not os.path.isfile(wl_file):
@@ -73,24 +71,32 @@ class ExtractionFilterLoader:
             pass
         return allowed_names
 
-    def load_allowed_chat_titles(self) -> Optional[Set[str]]:
-        """Retourne les titres de conversations autorisés, ou None si absent."""
+    def _load_normalized_json_set(self, filename: str) -> Optional[Set[str]]:
+        """Charge un fichier JSON de chaînes normalisées depuis contacts_dir."""
         contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
-        wl_chat_file: str = os.path.join(contacts_dir, "whitelist_chats.json")
-        if not os.path.isfile(wl_chat_file):
+        target_f: str = os.path.join(contacts_dir, filename)
+        if not os.path.isfile(target_f):
             return None
-        allowed_titles: Set[str] = set()
+        allowed: Set[str] = set()
         try:
-            with open(wl_chat_file, "r", encoding="utf-8") as f_wc:
-                raw_list = json.load(f_wc)
+            with open(target_f, "r", encoding="utf-8") as f_in:
+                raw_list = json.load(f_in)
             if isinstance(raw_list, list):
                 for entry in raw_list:
-                    norm_t: str = DocumentTextUtils.normalize_word(str(entry))
-                    if norm_t:
-                        allowed_titles.add(norm_t)
+                    norm_v: str = DocumentTextUtils.normalize_word(str(entry))
+                    if norm_v:
+                        allowed.add(norm_v)
         except (OSError, json.JSONDecodeError):
             pass
-        return allowed_titles
+        return allowed
+
+    def load_allowed_chat_titles(self) -> Optional[Set[str]]:
+        """Retourne les titres de conversations autorisés, ou None si absent."""
+        return self._load_normalized_json_set("whitelist_chats.json")
+
+    def load_allowed_email_subjects(self) -> Optional[Set[str]]:
+        """Retourne les objets de fils e-mails autorisés, ou None si absent."""
+        return self._load_normalized_json_set("whitelist_email_subjects.json")
 
     def is_chat_file_allowed_by_whitelist(
         self, file_path: str, allowed_titles: Optional[Set[str]]
@@ -120,8 +126,7 @@ class ExtractionFilterLoader:
                     line: str = raw_line.strip()
                     if not line or line.startswith("#") or "=" not in line:
                         continue
-                    left_p, right_p = line.split("=", 1)
-                    left, right = left_p.strip(), right_p.strip()
+                    left, right = [x.strip() for x in line.split("=", 1)]
                     if not left or not right:
                         continue
                     if "@" in right and "@" not in left:
@@ -134,10 +139,8 @@ class ExtractionFilterLoader:
                         norm_m: str = DocumentTextUtils.normalize_identifier(left)
                         if norm_m:
                             allowed_emails.add(norm_m)
-                    else:
-                        norm_p: str = self.normalize_any_phone(left)
-                        if norm_p:
-                            target_phones[norm_p] = right
+                    elif np := self.normalize_any_phone(left):
+                        target_phones[np] = right
         contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
         wl_file: str = os.path.join(contacts_dir, "whitelist_contacts.json")
         if os.path.isfile(wl_file):
@@ -183,10 +186,8 @@ class ExtractionReportWriter:
                     nm: str = DocumentTextUtils.normalize_identifier(s)
                     if nm and not nm.endswith(cls.IGNORED_SUFFIXES):
                         emails_out.add(nm)
-                else:
-                    np: str = ExtractionFilterLoader.normalize_any_phone(s)
-                    if np:
-                        phones_out.add(np)
+                elif np := ExtractionFilterLoader.normalize_any_phone(s):
+                    phones_out.add(np)
 
     def finalize_reports(
         self,
@@ -202,15 +203,12 @@ class ExtractionReportWriter:
                 nm = DocumentTextUtils.normalize_identifier(raw_p)
                 if nm and not nm.endswith(self.IGNORED_SUFFIXES):
                     clean_emails.add(nm)
-            else:
-                np = ExtractionFilterLoader.normalize_any_phone(raw_p)
-                if np:
-                    clean_phones.add(np)
+            elif np := ExtractionFilterLoader.normalize_any_phone(raw_p):
+                clean_phones.add(np)
         for raw_e in discovered_emails:
             ne = DocumentTextUtils.normalize_identifier(raw_e)
             if ne and "@" in ne and not ne.endswith(self.IGNORED_SUFFIXES):
                 clean_emails.add(ne)
-
         if self.config.all_sms_numbers_file:
             self._merge_existing_lines(
                 self.config.all_sms_numbers_file, clean_phones, clean_emails
@@ -224,7 +222,6 @@ class ExtractionReportWriter:
                 "# NUMÉROS DÉTECTÉS\n"
                 + "".join(f"{p}\n" for p in sorted(clean_phones)),
             )
-
         if self.config.all_emails_file:
             self._merge_existing_lines(
                 self.config.all_emails_file, clean_phones, clean_emails
@@ -238,7 +235,6 @@ class ExtractionReportWriter:
                 "# E-MAILS DÉTECTÉS\n"
                 + "".join(f"{e}\n" for e in sorted(clean_emails)),
             )
-
         if self.config.extraction_report_file:
             os.makedirs(
                 os.path.dirname(os.path.abspath(self.config.extraction_report_file)),
@@ -246,6 +242,5 @@ class ExtractionReportWriter:
             )
             body: str = "\n".join(warnings) if warnings else "Aucune anomalie détectée."
             DocumentTextUtils.atomic_write_text(
-                self.config.extraction_report_file,
-                f"# RAPPORT D'EXTRACTION\n{body}\n",
+                self.config.extraction_report_file, f"# RAPPORT D'EXTRACTION\n{body}\n"
             )

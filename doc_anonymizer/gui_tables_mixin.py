@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Module gui_tables_mixin.py."""
+"""Tableau filtrable, paginé et triable des contacts et carnets."""
 
 import math
 import re
@@ -10,6 +10,7 @@ import threading
 import tkinter as tk
 from typing import Any, Dict, List, Optional, Tuple
 from doc_anonymizer.contact_grouping_service import ContactGroupingService
+from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.gui_chat_table_mixin import GuiChatTableMixin
 from doc_anonymizer.gui_contact_actions_mixin import GuiContactActionsMixin
 from doc_anonymizer.gui_contact_table_helpers import (
@@ -19,6 +20,7 @@ from doc_anonymizer.gui_contact_table_helpers import (
     filter_and_sort_contacts,
 )
 from doc_anonymizer.gui_duplicate_table_mixin import GuiDuplicateTableMixin
+from doc_anonymizer.gui_loading_banner import set_loading_banner_state
 from doc_anonymizer.gui_sms_table_mixin import GuiSmsTableMixin
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 
@@ -94,12 +96,30 @@ class GuiTablesMixin(
             getattr(self, next_btn_attr).configure(state=next_state)
         return filtered[start : start + self.PAGE_SIZE]
 
+    def _toggle_contacts_loading_banner(
+        self, active: bool, message: str = "", cur: int = 0, tot: int = 0
+    ) -> None:
+        """Affiche ou masque le bandeau animé de chargement de l'étape 2."""
+        if not hasattr(self, "contacts_loading_box"):
+            return
+        prog = (cur, tot) if tot > 0 else None
+        set_loading_banner_state(
+            self.contacts_loading_box,  # type: ignore[attr-defined]
+            self.contacts_loading_text_var,  # type: ignore[attr-defined]
+            self.contacts_loading_pbar,  # type: ignore[attr-defined]
+            active,
+            message=message,
+            before_widget=getattr(self, "contacts_filter_bars_anchor", None),
+            progress=prog,
+        )
+
     def _apply_loaded_contact_data(
         self, ini_path: str, items: List[Dict[str, Any]]
     ) -> None:
         """Applique les contacts chargés si le dossier est toujours actif."""
         if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
             return
+        self._toggle_contacts_loading_banner(False)
         self.contact_page_index: int = 0
         self.contact_filter_items = items
         self._render_contact_filter_tree(reset_scroll=True)
@@ -120,25 +140,45 @@ class GuiTablesMixin(
         if getattr(self, "_contacts_loading_ini", "") == ini_path:
             return
         self._contacts_loading_ini = ini_path
+        msg_load: str = "Analyse des carnets, SMS et courriels en cours..."
         if hasattr(self, "contact_filter_summary_var"):
-            self.contact_filter_summary_var.set("Chargement des contacts en cours...")  # type: ignore[attr-defined]
+            self.contact_filter_summary_var.set(msg_load)  # type: ignore[attr-defined]
+        self._toggle_contacts_loading_banner(True, msg_load)
         if hasattr(self, "_set_background_task"):
-            self._set_background_task("contacts_load", "Chargement des contacts...")  # type: ignore[attr-defined]
+            self._set_background_task("contacts_load", msg_load)  # type: ignore[attr-defined]
         self._start_contact_bg_loader(ini_path)
 
     def _start_contact_bg_loader(self, ini_path: str) -> None:
         """Démarre le thread secondaire de chargement des contacts."""
 
+        def _on_prog(msg: str, cur: int = 0, tot: int = 0) -> None:
+            """Relaye l'avancement en direct sur le thread Tkinter."""
+            if getattr(self, "_closing", False) or not hasattr(self, "after"):
+                return
+            try:
+                self.after(
+                    0,
+                    lambda m=msg, c=cur, t=tot: self._toggle_contacts_loading_banner(
+                        True, m, c, t
+                    ),
+                )  # type: ignore[attr-defined]
+            except (RuntimeError, tk.TclError):
+                pass
+
         def _bg() -> None:
             """Charge les contacts hors du thread principal."""
+            EmailArchiveIndexCache.set_progress_callback(_on_prog)
             try:
                 loaded = self.controller.load_contact_filter_items(ini_path)
             except Exception:
                 loaded = []
+            finally:
+                EmailArchiveIndexCache.set_progress_callback(None)
 
             def _ui() -> None:
                 """Finalise le chargement sur le thread Tkinter."""
                 self._contacts_loading_ini = ""
+                self._toggle_contacts_loading_banner(False)
                 if hasattr(self, "_set_background_task"):
                     self._set_background_task("contacts_load", "")  # type: ignore[attr-defined]
                 self._apply_loaded_contact_data(ini_path, loaded)
@@ -350,11 +390,9 @@ class GuiTablesMixin(
             self._scroll_tree_to_top(tree)
         if hasattr(self, "contact_filter_summary_var"):
             self.contact_filter_summary_var.set(
-                (
-                    f"{u_tot} à trier • {k_tot} gardé(s) • {i_tot} mis de côté •"
-                    f" {d_tot} découvert(s) — {u_tot + k_tot} conservé(s) sur"
-                    f" {len(items_list)}."  # fmt: skip
-                )
+                f"{u_tot} à trier • {k_tot} gardé(s) • {i_tot} mis de côté • "
+                f"{d_tot} découvert(s) — {u_tot + k_tot} conservé(s) sur"
+                f" {len(items_list)}."
             )  # type: ignore[attr-defined]
         if hasattr(self, "tabs_contact_view"):
             self.tabs_contact_view.set_option_labels(

@@ -214,6 +214,7 @@ class DocumentExtractionRunner:
                 allowed_emails=allowed_emails if (has_wl or allowed_emails) else None,
                 allowed_chat_names=self.filter_loader.load_allowed_chat_names(),
                 allowed_chat_titles=self.filter_loader.load_allowed_chat_titles(),
+                allowed_email_subjects=self.filter_loader.load_allowed_email_subjects(),
             )
             with self._state_lock:
                 discovered_phones.update(res.discovered_phones)

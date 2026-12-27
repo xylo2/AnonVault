@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Actions interactives et aperçu des messages sur les chats (Étape 4)."""
+"""Actions interactives et aperçu des messages sur les chats et mails (Étape 4)."""
 
 import tkinter as tk
 from tkinter import messagebox
@@ -8,7 +8,7 @@ from typing import Any, Dict, List
 
 
 class GuiChatActionsMixin:
-    """Fournit l'aperçu des messages et les actions groupées sur les chats."""
+    """Fournit l'aperçu des messages et les actions groupées sur les fils."""
 
     controller: Any
     current_ini_var: tk.StringVar
@@ -23,7 +23,7 @@ class GuiChatActionsMixin:
             self._persist_chat_filter_now()  # type: ignore[attr-defined]
 
     def _open_chat_preview_dialog(self) -> None:
-        """Ouvre la modale d'aperçu des premiers et derniers messages du chat."""
+        """Ouvre la modale d'aperçu des premiers et derniers messages du fil."""
         from doc_anonymizer.chat_preview_service import ChatPreviewService
         from doc_anonymizer.gui_chat_preview_dialog import ChatConversationPreviewDialog
 
@@ -43,7 +43,10 @@ class GuiChatActionsMixin:
         file_p: str = str(item.get("file_path") or item.get("path") or "")
         plat: str = str(item.get("platform") or "Messagerie")
         conv: str = str(item.get("conversation") or item.get("title") or "")
-        preview_data = ChatPreviewService.load_preview_messages(file_p)
+        subj_filter: str = conv if plat == "Email" else ""
+        preview_data = ChatPreviewService.load_preview_messages(
+            file_p, subject_filter=subj_filter
+        )
         ChatConversationPreviewDialog(
             self,  # type: ignore[arg-type]
             platform=plat,
