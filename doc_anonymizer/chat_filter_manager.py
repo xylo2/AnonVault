@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""
-Détection, inspection et filtrage des messageries et courriels (Étape 4).
-"""
+"""Détection, inspection et filtrage des messageries et courriels (Étape 4)."""
 
 import json
 import os
@@ -162,33 +160,39 @@ class ChatFilterManager:
     def _build_raw_items(self, chat_files: List[str]) -> List[Dict[str, Any]]:
         """Construit les entrées brutes pour chats instantanés et fils e-mails."""
         ws_root: str = os.path.dirname(os.path.abspath(self.audits_dir))
+        mail_files = [
+            fp for fp in chat_files if EmailArchiveIndexCache.is_email_archive(fp)
+        ]
+        mail_metas = EmailArchiveIndexCache.inspect_many_cached(ws_root, mail_files)
         items: List[Dict[str, Any]] = []
         for fp in chat_files:
             norm_k: str = os.path.normpath(fp)
-            if EmailArchiveIndexCache.is_email_archive(fp):
-                meta_e = EmailArchiveIndexCache.inspect_cached(ws_root, fp)
-                for th in meta_e.get("threads", []):
+            if fp in mail_metas:
+                for th in mail_metas[fp].get("threads", []):
                     parts = list(th.get("participants", []))
+                    title_e: str = str(th.get("title") or "(Sans objet)")
+                    cnt_e: int = int(th.get("count", 0))
                     items.append(
                         {
                             "file_path": norm_k,
                             "path": norm_k,
                             "platform": "Email",
-                            "title": str(th.get("title") or "(Sans objet)"),
-                            "conversation": str(th.get("title") or "(Sans objet)"),
+                            "title": title_e,
+                            "conversation": title_e,
                             "participants": parts,
                             "emails": list(th.get("emails", [])),
                             "participants_display": ", ".join(parts)
                             if parts
                             else "Correspondants non nommés",
-                            "count": int(th.get("count", 0)),
-                            "messages_count": int(th.get("count", 0)),
+                            "count": cnt_e,
+                            "messages_count": cnt_e,
                             "selected": True,
                         }
                     )
                 continue
             meta = self._inspect_chat_metadata(fp)
             parts_c = list(meta["participants"])
+            cnt_c: int = int(meta["count"])
             items.append(
                 {
                     "file_path": norm_k,
@@ -200,8 +204,8 @@ class ChatFilterManager:
                     "participants_display": ", ".join(parts_c)
                     if parts_c
                     else "Interlocuteurs non nommés",
-                    "count": int(meta["count"]),
-                    "messages_count": int(meta["count"]),
+                    "count": cnt_c,
+                    "messages_count": cnt_c,
                     "selected": True,
                 }
             )

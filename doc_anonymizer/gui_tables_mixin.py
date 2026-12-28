@@ -9,7 +9,6 @@ import sys
 import threading
 import tkinter as tk
 from typing import Any, Dict, List, Optional, Tuple
-from doc_anonymizer.contact_grouping_service import ContactGroupingService
 from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.gui_chat_table_mixin import GuiChatTableMixin
 from doc_anonymizer.gui_contact_actions_mixin import GuiContactActionsMixin
@@ -19,10 +18,13 @@ from doc_anonymizer.gui_contact_table_helpers import (
     contact_decision,
     filter_and_sort_contacts,
 )
+from doc_anonymizer.gui_contact_tree_renderer import (
+    render_contacts_treeview,
+    update_contacts_summary_and_tabs,
+)
 from doc_anonymizer.gui_duplicate_table_mixin import GuiDuplicateTableMixin
 from doc_anonymizer.gui_loading_banner import set_loading_banner_state
 from doc_anonymizer.gui_sms_table_mixin import GuiSmsTableMixin
-from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 
 
 class GuiTablesMixin(
@@ -57,7 +59,8 @@ class GuiTablesMixin(
             except (tk.TclError, ValueError):
                 pass
         if hasattr(self, "after"):
-            setattr(self, attr_name, self.after(delay_ms, callback))  # type: ignore[attr-defined]
+            tid = self.after(delay_ms, callback)  # type: ignore[attr-defined]
+            setattr(self, attr_name, tid)
         else:
             callback()
 
@@ -133,19 +136,20 @@ class GuiTablesMixin(
             getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
         ) and not getattr(self, "_force_async_bg", False)
         if is_sync:
-            self._apply_loaded_contact_data(
-                ini_path, self.controller.load_contact_filter_items(ini_path)
-            )
+            loaded = self.controller.load_contact_filter_items(ini_path)
+            self._apply_loaded_contact_data(ini_path, loaded)
             return
         if getattr(self, "_contacts_loading_ini", "") == ini_path:
             return
         self._contacts_loading_ini = ini_path
         msg_load: str = "Analyse des carnets, SMS et courriels en cours..."
-        if hasattr(self, "contact_filter_summary_var"):
-            self.contact_filter_summary_var.set(msg_load)  # type: ignore[attr-defined]
+        sum_var = getattr(self, "contact_filter_summary_var", None)
+        if sum_var is not None:
+            sum_var.set(msg_load)
         self._toggle_contacts_loading_banner(True, msg_load)
-        if hasattr(self, "_set_background_task"):
-            self._set_background_task("contacts_load", msg_load)  # type: ignore[attr-defined]
+        bg_fn = getattr(self, "_set_background_task", None)
+        if callable(bg_fn):
+            bg_fn("contacts_load", msg_load)
         self._start_contact_bg_loader(ini_path)
 
     def _start_contact_bg_loader(self, ini_path: str) -> None:
@@ -156,12 +160,10 @@ class GuiTablesMixin(
             if getattr(self, "_closing", False) or not hasattr(self, "after"):
                 return
             try:
-                self.after(
+                self.after(  # type: ignore[attr-defined]
                     0,
-                    lambda m=msg, c=cur, t=tot: self._toggle_contacts_loading_banner(
-                        True, m, c, t
-                    ),
-                )  # type: ignore[attr-defined]
+                    lambda: self._toggle_contacts_loading_banner(True, msg, cur, tot),
+                )
             except (RuntimeError, tk.TclError):
                 pass
 
@@ -179,8 +181,9 @@ class GuiTablesMixin(
                 """Finalise le chargement sur le thread Tkinter."""
                 self._contacts_loading_ini = ""
                 self._toggle_contacts_loading_banner(False)
-                if hasattr(self, "_set_background_task"):
-                    self._set_background_task("contacts_load", "")  # type: ignore[attr-defined]
+                bg_fn = getattr(self, "_set_background_task", None)
+                if callable(bg_fn):
+                    bg_fn("contacts_load", "")
                 self._apply_loaded_contact_data(ini_path, loaded)
 
             if not getattr(self, "_closing", False) and hasattr(self, "after"):
@@ -204,12 +207,8 @@ class GuiTablesMixin(
 
     def _get_contact_min_messages(self) -> int:
         """Extrait le seuil minimal de messages sélectionné."""
-        raw: str = (
-            self.contact_min_msg_var.get()
-            if hasattr(self, "contact_min_msg_var")
-            else ""
-        )  # type: ignore[attr-defined]
-        m = re.search(r"(\d+)", raw)
+        var = getattr(self, "contact_min_msg_var", None)
+        m = re.search(r"(\d+)", var.get() if var is not None else "")
         return int(m.group(1)) if m else 0
 
     def _on_contact_view_changed(self) -> None:
@@ -219,13 +218,15 @@ class GuiTablesMixin(
 
     def _change_contact_page(self, delta: int) -> None:
         """Change la page courante du tableau des contacts."""
-        self.contact_page_index = max(0, getattr(self, "contact_page_index", 0) + delta)
+        cur_p: int = getattr(self, "contact_page_index", 0)
+        self.contact_page_index = max(0, cur_p + delta)
         self._render_contact_filter_tree(reset_scroll=True)
 
     def _on_contact_search_typed(self, _event: object = None) -> None:
         """Filtre dynamiquement le tableau des contacts."""
         if hasattr(self, "ent_contact_search"):
-            self.contact_filter_search_var.set(self.ent_contact_search.get())  # type: ignore[attr-defined]
+            txt: str = self.ent_contact_search.get()  # type: ignore[attr-defined]
+            self.contact_filter_search_var.set(txt)  # type: ignore[attr-defined]
         self.contact_page_index = 0
         self._render_contact_filter_tree(reset_scroll=True)
 
@@ -233,51 +234,37 @@ class GuiTablesMixin(
         """Trie le tableau des contacts selon la colonne cliquée."""
         cur_col: str = getattr(self, "contact_sort_col", "alias")
         cur_rev: bool = getattr(self, "contact_sort_reverse", False)
-        self.contact_sort_reverse = (
-            (not cur_rev) if cur_col == col_id else (col_id == "count")
-        )
+        is_rev: bool = (not cur_rev) if cur_col == col_id else (col_id == "count")
+        self.contact_sort_reverse = is_rev
         self.contact_sort_col = col_id
         self.contact_page_index = 0
         self._render_contact_filter_tree(reset_scroll=True)
-
-    @staticmethod
-    def _contact_decision(item: Dict[str, Any]) -> str:
-        """Retourne l'état tri-state d'un contact."""
-        return contact_decision(item)
-
-    def _contact_sort_key(self, item: Dict[str, Any]) -> Tuple[Any, ...]:
-        """Calcule la clé de tri d'une ligne de contact."""
-        return build_contact_sort_key(item, getattr(self, "contact_sort_col", "alias"))
 
     def _sync_contact_domain_dropdown(
         self, items_list: Optional[List[Dict[str, Any]]] = None
     ) -> None:
         """Met à jour le menu déroulant des domaines e-mail."""
-        combo, var = (
-            getattr(self, "combo_contact_domain", None),
-            getattr(self, "contact_domain_var", None),
-        )
+        combo = getattr(self, "combo_contact_domain", None)
+        var = getattr(self, "contact_domain_var", None)
         if combo is None or var is None:
             return
-        options = build_domain_dropdown_options(
+        src = (
             items_list
             if items_list is not None
             else getattr(self, "contact_filter_items", [])
         )
+        options = build_domain_dropdown_options(src)
         combo.configure(values=options)
         cur_sel: str = var.get()
         if cur_sel not in options:
-            base_dom: str = next(iter(cur_sel.split(" (", 1)), "")
-            matched = next(
-                (opt for opt in options if opt.startswith(f"{base_dom} (")), None
-            )
-            var.set(matched if matched else "Tous domaines")
+            base: str = next(iter(cur_sel.split(" (", 1)), "")
+            found = next((o for o in options if o.startswith(f"{base} (")), None)
+            var.set(found if found else "Tous domaines")
 
     def _selected_domain_filter(self) -> str:
         """Retourne le domaine actif sans compteur ou '__NONE__'."""
-        raw: str = (
-            self.contact_domain_var.get() if hasattr(self, "contact_domain_var") else ""
-        )  # type: ignore[attr-defined]
+        var = getattr(self, "contact_domain_var", None)
+        raw: str = var.get() if var is not None else ""
         if not raw or raw == "Tous domaines":
             return ""
         base: str = next(iter(raw.split(" (", 1)), "").strip().lower()
@@ -285,123 +272,29 @@ class GuiTablesMixin(
 
     def _iter_filtered_contacts(self) -> List[Tuple[int, Dict[str, Any]]]:
         """Retourne les contacts correspondant aux filtres cumulatifs."""
+        q_var = getattr(self, "contact_filter_search_var", None)
+        v_var = getattr(self, "contact_filter_view_var", None)
+        g_var = getattr(self, "contact_group_var", None)
         filters = {
             "sort_col": getattr(self, "contact_sort_col", "alias"),
             "sort_rev": getattr(self, "contact_sort_reverse", False),
-            "query": self.contact_filter_search_var.get().strip().lower()
-            if hasattr(self, "contact_filter_search_var")
-            else "",  # type: ignore[attr-defined]
-            "view_mode": self.contact_filter_view_var.get()
-            if hasattr(self, "contact_filter_view_var")
-            else "Tous",  # type: ignore[attr-defined]
-            "group_mode": self.contact_group_var.get()
-            if hasattr(self, "contact_group_var")
-            else "Tous types",  # type: ignore[attr-defined]
+            "query": q_var.get().strip().lower() if q_var is not None else "",
+            "view_mode": v_var.get() if v_var is not None else "Tous",
+            "group_mode": g_var.get() if g_var is not None else "Tous types",
             "dom_filter": self._selected_domain_filter(),
             "min_msgs": self._get_contact_min_messages(),
         }
-        return filter_and_sort_contacts(
-            getattr(self, "contact_filter_items", []),
-            filters,
-            self._matches_search_query,
-        )
+        items = getattr(self, "contact_filter_items", [])
+        return filter_and_sort_contacts(items, filters, self._matches_search_query)
 
     def _render_contact_filter_tree(self, reset_scroll: bool = False) -> None:
         """Affiche la page courante des contacts dans le Treeview."""
-        if not hasattr(self, "contacts_filter_tree"):
+        tree = getattr(self, "contacts_filter_tree", None)
+        if tree is None:
             return
-        tree = self.contacts_filter_tree  # type: ignore[attr-defined]
-        for iid in tree.get_children():
-            tree.delete(iid)
-        tree.tag_configure("undecided", background="#f8fafc", foreground="#334155")
-        tree.tag_configure("kept", background="#ecfdf5", foreground="#065f46")
-        tree.tag_configure("ignored", background="#fef2f2", foreground="#991b1b")
-        cols_lbl = {
-            "keep": "STATUT",
-            "alias": "CONTACT",
-            "source": "SOURCE",
-            "domain": "DOMAINE",
-            "phones": "TÉLÉPHONE",
-            "emails": "EMAIL",
-            "count": "MESSAGES",
-        }
-        cur_c, cur_r = (
-            getattr(self, "contact_sort_col", "alias"),
-            getattr(self, "contact_sort_reverse", False),
-        )
-        for col_id, base_lbl in cols_lbl.items():
-            arrow: str = (" ▼" if cur_r else " ▲") if cur_c == col_id else ""
-            tree.heading(
-                col_id,
-                text=f"{base_lbl}{arrow}",
-                command=lambda c=col_id: self._sort_contacts_by_column(c),
-            )
         items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
         self._sync_contact_domain_dropdown(items_list)
-        u_tot = sum(1 for it in items_list if contact_decision(it) == "undecided")
-        k_tot = sum(1 for it in items_list if contact_decision(it) == "keep")
-        i_tot = sum(1 for it in items_list if contact_decision(it) == "ignore")
-        g_tot = sum(
-            1 for it in items_list if ContactGroupingService.is_grouped_contact(it)
-        )
-        d_tot = sum(1 for it in items_list if it.get("is_discovered"))
-        meta = {
-            "undecided": ("? À trier", "undecided"),
-            "keep": ("✓ Garder", "kept"),
-            "ignore": ("✕ Mis de côté", "ignored"),
-        }
-        for orig_idx, item in self._paginate_and_update_controls(
-            self._iter_filtered_contacts(),
-            "contact_page_index",
-            "contact_page_info_var",
-            "btn_contact_prev_page",
-            "btn_contact_next_page",
-        ):
-            lbl_st, tag_st = meta[contact_decision(item)]
-            doms_s = ", ".join(
-                TreeviewTableHelper.extract_contact_domains(item.get("identifiers", []))
-            )
-            phones_s, emails_s = TreeviewTableHelper.split_contact_identifiers(
-                item.get("identifiers", [])
-            )
-            cnt_val = int(item.get("count", 0))
-            raw_disp = str(item.get("display_name") or "")
-            disp_lbl = (
-                f"⇄ {raw_disp}"
-                if ContactGroupingService.is_grouped_contact(item)
-                else raw_disp
-            )
-            tree.insert(
-                "",
-                "end",
-                iid=str(orig_idx),
-                values=(
-                    lbl_st,
-                    disp_lbl,
-                    str(item.get("source_origin") or "Carnet"),
-                    doms_s,
-                    phones_s,
-                    emails_s,
-                    f"{cnt_val} msg" if cnt_val > 0 else "—",
-                ),
-                tags=(tag_st,),
-            )
+        render_contacts_treeview(self, tree, items_list, self._sort_contacts_by_column)
         if reset_scroll:
             self._scroll_tree_to_top(tree)
-        if hasattr(self, "contact_filter_summary_var"):
-            self.contact_filter_summary_var.set(
-                f"{u_tot} à trier • {k_tot} gardé(s) • {i_tot} mis de côté • "
-                f"{d_tot} découvert(s) — {u_tot + k_tot} conservé(s) sur"
-                f" {len(items_list)}."
-            )  # type: ignore[attr-defined]
-        if hasattr(self, "tabs_contact_view"):
-            self.tabs_contact_view.set_option_labels(
-                {
-                    "Tous": f"Tous ({len(items_list)})",
-                    "À trier": f"À trier ({u_tot})",
-                    "Gardés": f"Gardés ({k_tot})",
-                    "Mis de côté": f"Mis de côté ({i_tot})",
-                    "Fusionnés": f"Fusionnés ({g_tot})",
-                    "Découverts": f"Découverts ({d_tot})",
-                }
-            )  # type: ignore[attr-defined]
+        update_contacts_summary_and_tabs(self, items_list)

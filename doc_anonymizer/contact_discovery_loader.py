@@ -56,24 +56,27 @@ class ContactLiveDiscoveryLoader:
         ws_root: str = paths.get("workspace_root") or os.path.dirname(
             paths["contacts_dir"]
         )
-        for fp in cls.list_workspace_source_files(paths):
+        all_files: List[str] = cls.list_workspace_source_files(paths)
+        mail_files: List[str] = [
+            fp for fp in all_files if EmailArchiveIndexCache.is_email_archive(fp)
+        ]
+        mail_metas = EmailArchiveIndexCache.inspect_many_cached(ws_root, mail_files)
+        for fp in all_files:
             ext: str = os.path.splitext(fp)[-1].lower()
             if ext == ".xml":
                 cls._extract_from_sms_xml(extractor, fp, grouped, known_idents)
-            elif EmailArchiveIndexCache.is_email_archive(fp):
-                cls._extract_from_email_archive(ws_root, fp, grouped, known_idents)
+            elif fp in mail_metas:
+                cls._inject_email_meta(mail_metas[fp], grouped, known_idents)
             else:
                 cls._extract_from_chat_file(fp, grouped, known_idents)
 
     @staticmethod
-    def _extract_from_email_archive(
-        workspace_root: str,
-        email_path: str,
+    def _inject_email_meta(
+        meta: Dict[str, Any],
         grouped: Dict[str, Dict[str, Any]],
         known_idents: Set[str],
     ) -> None:
-        """Extrait les correspondants e-mails d'une archive (.pst/.mbox/.eml/.msg)."""
-        meta = EmailArchiveIndexCache.inspect_cached(workspace_root, email_path)
+        """Injecte les correspondants extraits des métadonnées d'une archive mail."""
         contacts_map = meta.get("contacts")
         raw_counts = meta.get("contact_counts")
         counts_map = raw_counts if isinstance(raw_counts, dict) else {}
@@ -104,6 +107,18 @@ class ContactLiveDiscoveryLoader:
                 "is_discovered": True,
                 "count": msg_cnt,
             }
+
+    @classmethod
+    def _extract_from_email_archive(
+        cls,
+        workspace_root: str,
+        email_path: str,
+        grouped: Dict[str, Dict[str, Any]],
+        known_idents: Set[str],
+    ) -> None:
+        """Extrait les correspondants e-mails d'une archive (.pst/.mbox/.eml/.msg)."""
+        meta = EmailArchiveIndexCache.inspect_cached(workspace_root, email_path)
+        cls._inject_email_meta(meta, grouped, known_idents)
 
     @staticmethod
     def _extract_from_sms_xml(
