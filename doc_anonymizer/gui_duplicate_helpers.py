@@ -23,6 +23,7 @@ class DuplicateTableActionsMixin:
         """Affiche les groupes de doublons dans le tableau interactif."""
         if not hasattr(self, "duplicate_filter_tree"):
             return
+        me: Any = self
         tree = self.duplicate_filter_tree
         for iid in tree.get_children():
             tree.delete(iid)
@@ -33,10 +34,10 @@ class DuplicateTableActionsMixin:
 
         items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
         all_paths: List[str] = [str(it.get("path") or "") for it in items_list]
-        common_root: str = self._compute_common_parent_dir(all_paths)  # type: ignore[attr-defined]
+        common_root: str = me._compute_common_parent_dir(all_paths)
         self._dup_common_root: str = common_root
-        folders: List[str] = self._extract_discriminator_folders(all_paths, common_root)  # type: ignore[attr-defined]
-        self._sync_duplicate_folder_dropdown(folders)  # type: ignore[attr-defined]
+        folders: List[str] = me._extract_discriminator_folders(all_paths, common_root)
+        me._sync_duplicate_folder_dropdown(folders)
 
         kept_cnt: int = sum(1 for it in items_list if it.get("selected"))
         ign_cnt: int = len(items_list) - kept_cnt
@@ -49,9 +50,9 @@ class DuplicateTableActionsMixin:
             mark: str = "✓ Garder" if is_kept else "✕ Ignorer"
             parity_suf: str = "odd" if group_parity[gid] == 1 else "even"
             row_tag: str = f"{'kept' if is_kept else 'ignored'}_{parity_suf}"
-            short_p: str = self._format_abbreviated_path(
+            short_p: str = me._format_abbreviated_path(
                 str(item.get("path") or ""), common_root
-            )  # type: ignore[attr-defined]
+            )
             tree.insert(
                 "",
                 "end",
@@ -67,18 +68,17 @@ class DuplicateTableActionsMixin:
             )
         if hasattr(self, "dup_filter_summary_var"):
             root_hint: str = f" • Racine commune : {common_root}" if common_root else ""
-            self.dup_filter_summary_var.set(  # type: ignore[attr-defined]
-                (
-                    f"{kept_cnt} fichier(s) conservé(s) (vert) • {ign_cnt} doublon(s)"
-                    f" ignoré(s) (rouge){root_hint}"  # fmt: skip
-                )
+            me.dup_filter_summary_var.set(
+                f"{kept_cnt} fichier(s) conservé(s) (vert) • "
+                f"{ign_cnt} doublon(s) ignoré(s) (rouge){root_hint}"
             )
 
     def _item_matches_folder_tag(self, item: Dict[str, Any], folder_tag: str) -> bool:
         """Indique si un élément appartient au sous-dossier sélectionné."""
+        me: Any = self
         full_p: str = str(item.get("path") or "")
         common_root: str = getattr(self, "_dup_common_root", "")
-        short_p: str = self._format_abbreviated_path(full_p, common_root)  # type: ignore[attr-defined]
+        short_p: str = me._format_abbreviated_path(full_p, common_root)
         parts_low: List[str] = [
             p.lower() for p in short_p.split(os.sep) if p and p != "…"
         ]

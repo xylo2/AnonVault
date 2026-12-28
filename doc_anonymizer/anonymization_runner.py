@@ -91,9 +91,10 @@ class DocumentAnonymizationRunner:
         self.masker.sync_dynamic_counters()
         self.masker.compile_patterns()
         nb_done = len(self.audit.already_processed)
+        next_idx = self.audit.file_idx
         print(
             f"[INIT ANONYMIZER] État chargé : {nb_done} "
-            f"fichier(s) déjà traité(s), prochain index de lot = {self.audit.file_idx}.",
+            f"fichier(s) déjà traité(s), prochain index de lot = {next_idx}.",
             flush=True,
         )
         return True

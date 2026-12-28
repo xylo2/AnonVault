@@ -11,6 +11,10 @@ from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
 from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 from doc_anonymizer.text_utils import DocumentTextUtils
+from document_extractor.exchange_address_decoder import (
+    is_exchange_technical_address,
+    resolve_exchange_contact,
+)
 
 ensure_sibling_path("ContactsNormalizer")
 
@@ -84,13 +88,17 @@ class DiscoveredEmailContactsBuilder(_BaseEmailBuilder):
             return 0
         added: int = 0
         for raw_mail, raw_disp in sorted(contacts_map.items()):
-            norm_m: str = DocumentTextUtils.normalize_identifier(str(raw_mail or ""))
-            disp: str = str(raw_disp or "").strip()
-            if (
-                "@" not in norm_m
-                or len(disp.split()) in {0, 1}
-                or any(c.isdigit() for c in disp)
-            ):
+            ex_mail, disp, is_ex = resolve_exchange_contact(
+                str(raw_mail or ""), str(raw_disp or "")
+            )
+            norm_m: str = (
+                ex_mail if is_ex else DocumentTextUtils.normalize_identifier(ex_mail)
+            )
+            if "@" not in norm_m or any(c.isdigit() for c in disp):
+                continue
+            if not is_ex and len(disp.split()) <= 1:
+                continue
+            if not disp:
                 continue
             alias: str = _format_archive_display_alias(disp)
             if not alias or alias.startswith("Contact_"):
@@ -99,7 +107,11 @@ class DiscoveredEmailContactsBuilder(_BaseEmailBuilder):
                 existing[norm_m] = alias
                 added += 1
             norm_d: str = SharedCoreUtils.normalize_compact_text(disp)
-            if norm_d and norm_d not in known_norm:
+            if (
+                norm_d
+                and norm_d not in known_norm
+                and not is_exchange_technical_address(disp)
+            ):
                 existing[disp] = alias
                 known_norm.add(norm_d)
                 added += 1

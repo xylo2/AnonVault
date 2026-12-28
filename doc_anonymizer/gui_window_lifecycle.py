@@ -45,7 +45,8 @@ class GuiWindowLifecycleMixin:
 
     def _bind_gate_return_keys(self) -> None:
         """Permet de valider l'écran d'accueil avec la touche Entrée."""
-        on_ok = self._confirm_gate_and_workspace  # type: ignore[attr-defined]
+        me: Any = self
+        on_ok = me._confirm_gate_and_workspace
         for attr_name in (
             "entry_gate_new",
             "ent_gate_new",
@@ -68,7 +69,8 @@ class GuiWindowLifecycleMixin:
         """Indique si la signature des sources a évolué depuis le dernier focus."""
         if not hasattr(self, "_current_workspace_sig"):
             return True
-        cur_sig: str = self._current_workspace_sig(ini_path)  # type: ignore[attr-defined]
+        me: Any = self
+        cur_sig: str = me._current_workspace_sig(ini_path)
         prev_sig = getattr(self, "_last_focus_sources_sig", None)
         if prev_sig == (ini_path, cur_sig):
             return False
@@ -77,6 +79,7 @@ class GuiWindowLifecycleMixin:
 
     def _on_window_focus_in(self, event: Any = None) -> None:
         """Rafraîchit les listes uniquement si les sources du dossier ont changé."""
+        me: Any = self
         ini_path: str = self.current_ini_var.get()
         if (
             event is not None
@@ -87,21 +90,21 @@ class GuiWindowLifecycleMixin:
         ):
             return
         now: float = time.monotonic()
-        if (now - self._last_focus_refresh_ts) < 1.5:  # type: ignore[attr-defined]
+        if (now - me._last_focus_refresh_ts) < 1.5:
             return
-        self._last_focus_refresh_ts = now
+        me._last_focus_refresh_ts = now
         if not self._has_workspace_sources_changed_on_focus(ini_path):
             return
         if self.active_page_key in {"documents", "setup"}:
-            self._refresh_workspace_counters()  # type: ignore[attr-defined]
+            me._refresh_workspace_counters()
         if self.active_page_key == "setup":
-            self._refresh_contact_filter_list()  # type: ignore[attr-defined]
+            me._refresh_contact_filter_list()
         elif self.active_page_key == "sms":
             self.controller.auto_organize_dropped_files(ini_path)
-            self._refresh_sms_number_list()  # type: ignore[attr-defined]
+            me._refresh_sms_number_list()
         elif self.active_page_key == "chats":
             self.controller.auto_organize_dropped_files(ini_path)
-            self._refresh_chat_filter_list()  # type: ignore[attr-defined]
+            me._refresh_chat_filter_list()
 
     def _focus_contact_search(self, _event: object = None) -> str:
         """Place le curseur dans la barre de recherche de l'écran actif."""
@@ -109,21 +112,22 @@ class GuiWindowLifecycleMixin:
 
     def _sync_sidebar_width_for_scale(self, scale: float) -> None:
         """Adapte la largeur du menu latéral et le libellé 100 % au zoom."""
+        me: Any = self
         pct_lbl: str = f"{int(round(scale * 100))} %"
         if hasattr(self, "zoom_pct_var"):
-            self.zoom_pct_var.set(pct_lbl)
+            me.zoom_pct_var.set(pct_lbl)
         if hasattr(self, "btn_zoom_reset"):
             try:
-                self.btn_zoom_reset.configure(text=pct_lbl)
+                me.btn_zoom_reset.configure(text=pct_lbl)
             except tk.TclError:
                 pass
         if hasattr(self, "sidebar"):
             try:
-                self.sidebar.configure(width=int(round(212 * max(1.0, scale))))  # type: ignore[attr-defined]
+                me.sidebar.configure(width=int(round(212 * max(1.0, scale))))
             except tk.TclError:
                 pass
         if hasattr(self, "_sync_header_and_sidebar"):
-            self._sync_header_and_sidebar()  # type: ignore[attr-defined]
+            me._sync_header_and_sidebar()
 
     def _adjust_font_scale(self, delta: float) -> None:
         """Augmente ou réduit la taille globale des polices."""
@@ -143,6 +147,7 @@ class GuiWindowLifecycleMixin:
 
     def _on_workspace_settings_saved(self, ini_path: str) -> None:
         """Propose de recalculer les lots après modification des réglages."""
+        me: Any = self
         self.status_var.set("Paramètres du dossier enregistrés dans config.ini.")
         paths = self.controller.resolve_workspace_paths(ini_path)
         res_dir: str = paths.get("results_dir", "")
@@ -155,10 +160,11 @@ class GuiWindowLifecycleMixin:
             "Voulez-vous recalculer immédiatement tous les lots déjà générés "
             "avec ces nouveaux réglages ?",
         ):
-            self._start_job("reset_anonymize_only")  # type: ignore[attr-defined]
+            me._start_job("reset_anonymize_only")
 
     def _open_workspace_settings_dialog(self) -> None:
         """Ouvre la boîte de dialogue des paramètres du dossier actif."""
+        me: Any = self
         ini_path: str = self.current_ini_var.get()
         if not ini_path or not os.path.isfile(ini_path):
             messagebox.showwarning(
@@ -166,35 +172,39 @@ class GuiWindowLifecycleMixin:
             )
             return
         WorkspaceSettingsDialog(
-            self,
+            me,
             ini_path=ini_path,
             on_saved=lambda: self._on_workspace_settings_saved(ini_path),
-        )  # type: ignore[arg-type]
+        )
 
     def _show_calendar_export_popup(self) -> None:
         """Affiche l'aide d'export sur l'onglet Agenda."""
-        ExportGuideDialog(self, initial_tab=0)  # type: ignore[arg-type]
+        me: Any = self
+        ExportGuideDialog(me, initial_tab=0)
 
     def _open_help_dialog(self, initial_tab: int = 0) -> None:
         """Affiche la fenêtre d'aide sur l'onglet demandé."""
-        ExportGuideDialog(self, initial_tab=initial_tab)  # type: ignore[arg-type]
+        me: Any = self
+        ExportGuideDialog(me, initial_tab=initial_tab)
 
     def _show_export_guide_popup(self) -> None:
         """Affiche le guide pas-à-pas d'export des données."""
-        ExportGuideDialog(self, initial_tab=0)  # type: ignore[arg-type]
+        me: Any = self
+        ExportGuideDialog(me, initial_tab=0)
 
     def _flush_and_cancel_pending_timers(self) -> None:
         """Sauvegarde les sélections en attente et annule les timers Tkinter."""
+        me: Any = self
         timers = (
-            ("_contact_save_after_id", self._persist_contact_filter_now),  # type: ignore[attr-defined]
-            ("_sms_save_after_id", self._persist_sms_filter_now),  # type: ignore[attr-defined]
-            ("_chat_save_after_id", self._persist_chat_filter_now),  # type: ignore[attr-defined]
+            ("_contact_save_after_id", me._persist_contact_filter_now),
+            ("_sms_save_after_id", me._persist_sms_filter_now),
+            ("_chat_save_after_id", me._persist_chat_filter_now),
         )
         for timer_attr, flush_fn in timers:
             tid = getattr(self, timer_attr, None)
             if tid is not None:
                 try:
-                    self.after_cancel(tid)  # type: ignore[attr-defined]
+                    me.after_cancel(tid)
                 except Exception:
                     pass
                 setattr(self, timer_attr, None)
@@ -203,9 +213,9 @@ class GuiWindowLifecycleMixin:
                 except Exception:
                     pass
         try:
-            for after_id in self.tk.call("after", "info"):  # type: ignore[attr-defined]
+            for after_id in me.tk.call("after", "info"):
                 try:
-                    self.after_cancel(after_id)  # type: ignore[attr-defined]
+                    me.after_cancel(after_id)
                 except Exception:
                     pass
         except Exception:
@@ -213,6 +223,7 @@ class GuiWindowLifecycleMixin:
 
     def _on_close_requested(self) -> None:
         """Gère la fermeture propre de la fenêtre et l'arrêt du sous-processus."""
+        me: Any = self
         if self._closing:
             return
         if self.is_running and self.current_proc and self.current_proc.poll() is None:
@@ -229,7 +240,7 @@ class GuiWindowLifecycleMixin:
                 pass
         self._flush_and_cancel_pending_timers()
         try:
-            self.quit()  # type: ignore[attr-defined]
-            self.destroy()  # type: ignore[attr-defined]
+            me.quit()
+            me.destroy()
         except Exception:
             pass

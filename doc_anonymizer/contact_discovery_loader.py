@@ -9,6 +9,7 @@ from doc_anonymizer.contact_catalog_parser import (
     build_person_initial_alias,
     normalize_phone_identifier,
 )
+from doc_anonymizer.contact_discovery_helpers import inject_email_archive_meta
 from doc_anonymizer.contact_rule_files_loader import (
     inject_rule_files_entries,
     load_catalog_mapping_and_txt,
@@ -80,37 +81,8 @@ class ContactLiveDiscoveryLoader:
         grouped: Dict[str, Dict[str, Any]],
         known_idents: Set[str],
     ) -> None:
-        """Injecte les correspondants extraits des métadonnées d'une archive mail."""
-        contacts_map = meta.get("contacts")
-        raw_counts = meta.get("contact_counts")
-        counts_map = raw_counts if isinstance(raw_counts, dict) else {}
-        if not isinstance(contacts_map, dict):
-            return
-        idx_mail: int = 1
-        for raw_mail, raw_disp in sorted(contacts_map.items()):
-            norm_m: str = str(raw_mail or "").strip().lower()
-            if "@" not in norm_m or norm_m in known_idents:
-                continue
-            known_idents.add(norm_m)
-            disp_clean: str = str(raw_disp or "").strip()
-            if len(disp_clean.split()) >= 2 and not any(
-                ch.isdigit() for ch in disp_clean
-            ):
-                alias_m: str = build_person_initial_alias("", "", fallback=disp_clean)
-                display_m: str = disp_clean
-            else:
-                alias_m = f"Contact_Mail_{idx_mail:03d}"
-                display_m = disp_clean or alias_m
-                idx_mail += 1
-            msg_cnt: int = int(counts_map.get(norm_m, 0) or 0)
-            grouped[f"disc|Email découvert|{display_m}|{norm_m}"] = {
-                "display_name": display_m,
-                "alias": alias_m,
-                "identifiers": [norm_m],
-                "source_origin": "Email découvert",
-                "is_discovered": True,
-                "count": msg_cnt,
-            }
+        """Délègue l'injection ou la fusion des correspondants e-mails."""
+        inject_email_archive_meta(meta, grouped, known_idents)
 
     @classmethod
     def _extract_from_email_archive(

@@ -5,6 +5,7 @@
 from typing import List, Tuple
 from doc_anonymizer.contact_csv_importer import normalize_phone_identifier
 from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
+from document_extractor.exchange_address_decoder import is_exchange_technical_address
 
 ensure_sibling_path("DesktopAppKit")
 
@@ -39,7 +40,7 @@ class TreeviewTableHelper(_KitTreeviewTableHelper):
         seen: set[str] = set()
         for raw_id in identifiers:
             clean_id: str = str(raw_id).lstrip("* ").strip().lower()
-            if "@" in clean_id:
+            if "@" in clean_id and not is_exchange_technical_address(clean_id):
                 _, dom_raw = clean_id.split("@", 1)
                 dom: str = dom_raw.strip()
                 if dom and dom not in seen:
@@ -59,6 +60,8 @@ class TreeviewTableHelper(_KitTreeviewTableHelper):
                 continue
             if "@" in clean_id:
                 low_m: str = clean_id.lower()
+                if is_exchange_technical_address(low_m):
+                    continue
                 if low_m not in seen_norms:
                     seen_norms.add(low_m)
                     emails.append(clean_id)

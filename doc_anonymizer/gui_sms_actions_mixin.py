@@ -18,6 +18,7 @@ class GuiSmsActionsMixin:
         """Ouvre la modale d'association ou de création de contact pour un SMS."""
         from doc_anonymizer.gui_sms_link_dialog import SmsContactAssignDialog
 
+        me: Any = self
         tree = getattr(self, "sms_filter_tree", None)
         sel = tree.selection() if tree is not None else ()
         if not sel:
@@ -43,8 +44,8 @@ class GuiSmsActionsMixin:
                 return
             items_list[idx]["display_name"] = assigned_name
             items_list[idx]["selected"] = True
-            self._render_sms_filter_tree()  # type: ignore[attr-defined]
-            self._persist_sms_filter_now()  # type: ignore[attr-defined]
+            me._render_sms_filter_tree()
+            me._persist_sms_filter_now()
             if ini_path:
                 self.contact_filter_items = self.controller.load_contact_filter_items(
                     ini_path
@@ -52,7 +53,7 @@ class GuiSmsActionsMixin:
             self.status_var.set(f"Numéro {phone} associé à « {assigned_name} ».")
 
         SmsContactAssignDialog(
-            self,  # type: ignore[arg-type]
+            me,
             phone=phone,
             contacts=contacts,
             on_assign_existing=lambda c: _apply_linked(
@@ -70,6 +71,7 @@ class GuiSmsActionsMixin:
         from doc_anonymizer.gui_sms_preview_dialog import SmsConversationPreviewDialog
         from doc_anonymizer.sms_preview_service import SmsPreviewService
 
+        me: Any = self
         tree = getattr(self, "sms_filter_tree", None)
         sel = tree.selection() if tree is not None else ()
         if not sel:
@@ -92,30 +94,32 @@ class GuiSmsActionsMixin:
         )
         preview_data = SmsPreviewService.load_preview_messages(xml_files, phone)
         SmsConversationPreviewDialog(
-            self,  # type: ignore[arg-type]
+            me,
             phone=phone,
             display_name=disp,
             preview_data=preview_data,
-            on_keep=lambda: self._set_sms_row_decision(idx, True),  # type: ignore[attr-defined]
-            on_exclude=lambda: self._set_sms_row_decision(idx, False),  # type: ignore[attr-defined]
+            on_keep=lambda: me._set_sms_row_decision(idx, True),
+            on_exclude=lambda: me._set_sms_row_decision(idx, False),
         )
 
     def _toggle_sms_row_by_id(self, row_id: str) -> None:
         """Inverse l'état sélectionné d'une ligne SMS."""
+        me: Any = self
         items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
         if row_id and row_id.isdigit() and 0 <= int(row_id) < len(items_list):
             idx: int = int(row_id)
             items_list[idx]["selected"] = not bool(items_list[idx].get("selected"))
-            self._render_sms_filter_tree()  # type: ignore[attr-defined]
-            tree = self.sms_filter_tree  # type: ignore[attr-defined]
+            me._render_sms_filter_tree()
+            tree = me.sms_filter_tree
             tree.selection_remove(tree.selection())
-            self._schedule_debounced_save(
-                "_sms_save_after_id", self._persist_sms_filter_now
-            )  # type: ignore[attr-defined]
+            me._schedule_debounced_save(
+                "_sms_save_after_id", me._persist_sms_filter_now
+            )
 
     def _toggle_selected_sms_filter(self, _event: object = None) -> None:
         """Inverse en lot tous les numéros SMS sélectionnés au clavier."""
-        tree = self.sms_filter_tree  # type: ignore[attr-defined]
+        me: Any = self
+        tree = me.sms_filter_tree
         items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
         changed: bool = False
         for iid in tree.selection():
@@ -124,30 +128,32 @@ class GuiSmsActionsMixin:
                 items_list[idx]["selected"] = not bool(items_list[idx].get("selected"))
                 changed = True
         if changed:
-            self._render_sms_filter_tree()  # type: ignore[attr-defined]
+            me._render_sms_filter_tree()
             tree.selection_remove(tree.selection())
-            self._schedule_debounced_save(
-                "_sms_save_after_id", self._persist_sms_filter_now
-            )  # type: ignore[attr-defined]
+            me._schedule_debounced_save(
+                "_sms_save_after_id", me._persist_sms_filter_now
+            )
 
     def _deselect_short_sms_numbers(self) -> None:
         """Désélectionne en masse les numéros SMS courts."""
+        me: Any = self
         items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
         changed: int = 0
         for item in items_list:
-            if self._is_short_sms_item(item) and item.get("selected"):  # type: ignore[attr-defined]
+            if me._is_short_sms_item(item) and item.get("selected"):
                 item["selected"] = False
                 changed += 1
-        self._render_sms_filter_tree()  # type: ignore[attr-defined]
-        tree = self.sms_filter_tree  # type: ignore[attr-defined]
+        me._render_sms_filter_tree()
+        tree = me.sms_filter_tree
         tree.selection_remove(tree.selection())
-        self._persist_sms_filter_now()  # type: ignore[attr-defined]
+        me._persist_sms_filter_now()
         self.status_var.set(f"{changed} numéro(s) court(s) désélectionné(s).")
 
     def _set_all_sms_numbers_selected(
         self, selected: bool, exclusive: bool = False
     ) -> None:
         """Coche ou décoche les numéros SMS sélectionnés (ou tous ceux visibles)."""
+        me: Any = self
         items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
         tree = getattr(self, "sms_filter_tree", None)
         sel = tree.selection() if tree is not None else ()
@@ -160,26 +166,27 @@ class GuiSmsActionsMixin:
             query: str = s_var.get().strip().lower() if s_var is not None else ""
             v_var = getattr(self, "sms_filter_view_var", None)
             view_mode: str = v_var.get() if v_var is not None else "Tous"
-            min_msgs: int = self._get_sms_min_messages()  # type: ignore[attr-defined]
+            min_msgs: int = me._get_sms_min_messages()
             for item in items_list:
-                in_view: bool = (
-                    view_mode != "Numéros courts" or self._is_short_sms_item(item)  # type: ignore[attr-defined]
+                in_view: bool = view_mode != "Numéros courts" or me._is_short_sms_item(
+                    item
                 )
-                matches_q: bool = self._matches_search_query(
+                matches_q: bool = me._matches_search_query(
                     query,
                     str(item.get("phone") or ""),
                     str(item.get("display_name") or ""),
-                )  # type: ignore[attr-defined]
+                )
                 if in_view and int(item.get("count", 0)) >= min_msgs and matches_q:
                     item["selected"] = selected
                 elif exclusive and selected:
                     item["selected"] = False
-        self._render_sms_filter_tree()  # type: ignore[attr-defined]
+        me._render_sms_filter_tree()
         if tree is not None:
             tree.selection_remove(tree.selection())
-        self._persist_sms_filter_now()  # type: ignore[attr-defined]
+        me._persist_sms_filter_now()
 
     def _save_sms_filter_and_continue(self) -> None:
         """Enregistre la sélection SMS et passe à l'étape 4 (Messageries)."""
-        self._persist_sms_filter_now()  # type: ignore[attr-defined]
-        self._show_page("chats")  # type: ignore[attr-defined]
+        me: Any = self
+        me._persist_sms_filter_now()
+        me._show_page("chats")

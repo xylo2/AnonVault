@@ -81,6 +81,7 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
 
     def _refresh_duplicate_filter_list(self) -> None:
         """Charge en arrière-plan les doublons détectés (calcul SHA-256)."""
+        me: Any = self
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
@@ -99,11 +100,12 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
             return
         self._dups_loading_ini = ini_path
         if hasattr(self, "_set_background_task"):
-            self._set_background_task("dups_load", "Analyse des doublons (SHA-256)...")  # type: ignore[attr-defined]
+            me._set_background_task("dups_load", "Analyse des doublons (SHA-256)...")
         self._start_duplicate_bg_loader(ini_path)
 
     def _start_duplicate_bg_loader(self, ini_path: str) -> None:
         """Démarre le thread secondaire de calcul SHA-256 des doublons."""
+        me: Any = self
 
         def _bg() -> None:
             """Calcule les empreintes SHA-256 hors du thread principal."""
@@ -116,12 +118,12 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
                 """Finalise le rendu sur le thread Tkinter."""
                 self._dups_loading_ini = ""
                 if hasattr(self, "_set_background_task"):
-                    self._set_background_task("dups_load", "")  # type: ignore[attr-defined]
+                    me._set_background_task("dups_load", "")
                 self._apply_loaded_duplicates(ini_path, loaded)
 
             if not getattr(self, "_closing", False) and hasattr(self, "after"):
                 try:
-                    self.after(0, _ui)  # type: ignore[attr-defined]
+                    me.after(0, _ui)
                 except (RuntimeError, tk.TclError):
                     pass
 
@@ -140,26 +142,30 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
 
     def _select_all_duplicates(self, _event: object = None) -> str:
         """Sélectionne toutes les lignes de doublons (Ctrl+A)."""
-        children = self.duplicate_filter_tree.get_children()  # type: ignore[attr-defined]
+        me: Any = self
+        tree = me.duplicate_filter_tree
+        children = tree.get_children()
         if children:
-            self.duplicate_filter_tree.selection_set(children)  # type: ignore[attr-defined]
+            tree.selection_set(children)
         return "break"
 
     def _toggle_duplicate_row_by_id(self, row_id: str) -> None:
         """Bascule la sélection d'une ligne de doublon identifiée par son index."""
+        me: Any = self
         items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
         if row_id and row_id.isdigit():
             idx: int = int(row_id)
             if 0 <= idx < len(items_list):
                 items_list[idx]["selected"] = not bool(items_list[idx].get("selected"))
                 self._render_duplicate_filter_tree()
-                self.duplicate_filter_tree.selection_remove(  # type: ignore[attr-defined]
-                    self.duplicate_filter_tree.selection()  # type: ignore[attr-defined]
-                )
+                tree = me.duplicate_filter_tree
+                tree.selection_remove(tree.selection())
 
     def _toggle_selected_duplicate_filter(self, _event: object = None) -> None:
         """Bascule en lot toutes les lignes de doublons sélectionnées au clavier."""
-        sel = self.duplicate_filter_tree.selection()  # type: ignore[attr-defined]
+        me: Any = self
+        tree = me.duplicate_filter_tree
+        sel = tree.selection()
         items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
         changed: bool = False
         for iid in sel:
@@ -169,13 +175,13 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
                 changed = True
         if changed:
             self._render_duplicate_filter_tree()
-            self.duplicate_filter_tree.selection_remove(  # type: ignore[attr-defined]
-                self.duplicate_filter_tree.selection()  # type: ignore[attr-defined]
-            )
+            tree.selection_remove(tree.selection())
 
     def _set_selected_duplicates_state(self, selected: bool) -> None:
         """Applique l'état garder/ignorer aux lignes sélectionnées dans le tableau."""
-        sel = self.duplicate_filter_tree.selection()  # type: ignore[attr-defined]
+        me: Any = self
+        tree = me.duplicate_filter_tree
+        sel = tree.selection()
         items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
         changed: int = 0
         for iid in sel:
@@ -184,9 +190,7 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
                 changed += 1
         if changed > 0:
             self._render_duplicate_filter_tree()
-            self.duplicate_filter_tree.selection_remove(  # type: ignore[attr-defined]
-                self.duplicate_filter_tree.selection()  # type: ignore[attr-defined]
-            )
+            tree.selection_remove(tree.selection())
             lbl: str = "conservé(s)" if selected else "ignoré(s)"
             self.status_var.set(f"{changed} doublon(s) marqué(s) comme {lbl}.")
 
@@ -204,6 +208,7 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
 
     def _save_duplicates_and_continue(self) -> None:
         """Enregistre la sélection des doublons et passe à l'étape Contacts."""
+        me: Any = self
         ini_path: str = self.current_ini_var.get()
         items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
         if ini_path:
@@ -213,4 +218,4 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
             self.status_var.set(
                 f"Doublons enregistrés : {kept} conservé(s), {ignored} ignoré(s)."
             )
-        self._show_page("setup")  # type: ignore[attr-defined]
+        me._show_page("setup")

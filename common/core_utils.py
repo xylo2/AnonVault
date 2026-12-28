@@ -251,9 +251,8 @@ class SharedCoreUtils:
                 else es_continuous
             )
             try:
-                ctypes.windll.kernel32.SetThreadExecutionState(  # type: ignore[attr-defined]
-                    ctypes.c_uint(raw_flags)
-                )
+                k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+                k32.SetThreadExecutionState(ctypes.c_uint(raw_flags))
             except Exception:
                 pass
             return

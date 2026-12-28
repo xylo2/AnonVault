@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 """Module contact_merger.py."""
 
@@ -16,7 +15,7 @@ class ContactCatalogMerger:
     - les contacts principaux extraits des CSV (contacts.txt)
     - les participants découverts dans les chats (discovered_chat_contacts.txt)
     - les adresses/contacts découverts dans les e-mails (discovered_email_contacts.txt)
-    avec résolution automatique des collisions d'alias (Prénom N. -> Prénom Nu. -> Prénom Nu-2).
+    avec résolution des collisions d'alias (Prénom N. -> Prénom Nu. -> Prénom Nu-2).
     """
 
     def __init__(
