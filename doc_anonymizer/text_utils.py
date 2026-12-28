@@ -9,180 +9,23 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Dict, List, Optional, Set, Tuple
 from common.core_utils import SharedCoreUtils
+from doc_anonymizer.text_constants import (
+    FRENCH_MONTHS,
+    MOJIBAKE_MAP,
+    ORG_GENERIC_WORDS,
+    REGEX_EMAIL,
+    REGEX_PHONE,
+)
 
 
 class DocumentTextUtils:
     """Primitives de normalisation, périodes AAAA-MM et nettoyage de textes extraits."""
 
-    MOJIBAKE_MAP: Dict[str, str] = {
-        "Ã©": "é",
-        "Ã¨": "è",
-        "Ãª": "ê",
-        "Ã«": "ë",
-        "Ã ": "à",
-        "Ã¢": "â",
-        "Ã¤": "ä",
-        "Ã®": "î",
-        "Ã¯": "ï",
-        "Ã´": "ô",
-        "Ã¶": "ö",
-        "Ã¹": "ù",
-        "Ã»": "û",
-        "Ã¼": "ü",
-        "Ã§": "ç",
-        "Ã‰": "É",
-        "Ãˆ": "È",
-        "ÃŠ": "Ê",
-        "Ã€": "À",
-        "Ã‡": "Ç",
-        "â€™": "'",
-        "â€œ": '"',
-        "â€\x9d": '"',
-        "â€“": "-",
-        "â€”": "-",
-        "Â ": " ",
-        "Å“": "œ",
-        "Å’": "Œ",
-    }
-
-    ORG_GENERIC_WORDS: Set[str] = {
-        "association",
-        "societe",
-        "entreprise",
-        "cabinet",
-        "groupe",
-        "agence",
-        "institut",
-        "fondation",
-        "syndicat",
-        "federation",
-        "comite",
-        "conseil",
-        "centre",
-        "service",
-        "direction",
-        "departement",
-        "region",
-        "mairie",
-        "prefecture",
-        "tribunal",
-        "cour",
-        "ministere",
-        "universite",
-        "ecole",
-        "college",
-        "lycee",
-        "creche",
-        "hopital",
-        "clinique",
-        "laboratoire",
-        "pharmacie",
-        "banque",
-        "assurance",
-        "mutuelle",
-        "caisse",
-        "urssaf",
-        "acoss",
-        "cpam",
-        "caf",
-        "carsat",
-        "france",
-        "paris",
-        "lyon",
-        "marseille",
-        "sarl",
-        "sas",
-        "sa",
-        "eurl",
-        "sci",
-        "selarl",
-        "scp",
-        "scm",
-        "gie",
-        "gip",
-        "accueil",
-        "contact",
-        "secretariat",
-        "administration",
-        "support",
-        "client",
-        "clients",
-        "presse",
-        "communication",
-        "marketing",
-        "commercial",
-        "recrutement",
-        "rh",
-        "drh",
-        "cse",
-        "comptabilite",
-        "facturation",
-        "commande",
-        "livraison",
-        "atelier",
-        "boutique",
-        "magasin",
-        "restaurant",
-        "brasserie",
-        "boulangerie",
-        "menuiserie",
-        "isolation",
-        "toiture",
-        "batiment",
-        "immobilier",
-        "tourisme",
-        "cuisine",
-        "recettes",
-        "blog",
-        "bio",
-        "marketplace",
-        "amazon",
-    }
-
-    REGEX_EMAIL = re.compile(
-        (
-            r"(?<!\d:)(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z"
-            r"]{2,}\b"  # fmt: skip
-        )
-    )
-    REGEX_PHONE = re.compile(
-        r"(?<![\d.])(?:"
-        r"(?:\+33|0033)\s*[1-9](?:[\s.\-/,]*\d){8}"
-        r"|0\s*[1-9](?:[\s.\-/,]*\d){8}"
-        r"|(?:\+|00)(?!33\b)[1-9]\d{0,2}(?:[\s.\-()/,]*\d){6,12}"
-        r")(?!(?:\s*\d))"
-    )
-    FRENCH_MONTHS: Dict[str, str] = {
-        "janvier": "01",
-        "janv": "01",
-        "jan": "01",
-        "fevrier": "02",
-        "fevr": "02",
-        "feb": "02",
-        "mars": "03",
-        "mar": "03",
-        "avril": "04",
-        "avr": "04",
-        "apr": "04",
-        "mai": "05",
-        "may": "05",
-        "juin": "06",
-        "jun": "06",
-        "juillet": "07",
-        "juil": "07",
-        "jul": "07",
-        "aout": "08",
-        "aug": "08",
-        "septembre": "09",
-        "sept": "09",
-        "sep": "09",
-        "octobre": "10",
-        "oct": "10",
-        "novembre": "11",
-        "nov": "11",
-        "decembre": "12",
-        "dec": "12",
-    }
+    MOJIBAKE_MAP: Dict[str, str] = MOJIBAKE_MAP
+    ORG_GENERIC_WORDS: Set[str] = ORG_GENERIC_WORDS
+    REGEX_EMAIL = REGEX_EMAIL
+    REGEX_PHONE = REGEX_PHONE
+    FRENCH_MONTHS: Dict[str, str] = FRENCH_MONTHS
 
     @classmethod
     def repair_mojibake(cls, text: str) -> str:
@@ -212,9 +55,7 @@ class DocumentTextUtils:
 
     @staticmethod
     def normalize_word(word: str) -> str:
-        """
-        Normalise une expression en minuscules sans accents ni ponctuation externe.
-        """
+        """Normalise une expression en minuscules sans accents ni ponctuation."""
         if not word:
             return ""
         no_acc: str = SharedCoreUtils.strip_accents(word.strip().lower())
@@ -231,17 +72,20 @@ class DocumentTextUtils:
         day2_p: str = r"(?:0[1-9]|1\d|2\d|3[01])"
         patterns = (
             (
-                rf"(?<!\d)(20[0-3]\d|19\d{{2}})[/\-_.](0[1-9]|1[0-2])[/\-_.]{day2_p}(?!\d)",
+                rf"(?<!\d)(20[0-3]\d|19\d{{2}})[/\-_.](0[1-9]|1[0-2])[/\-_.]{day2_p}"
+                r"(?!\d)",
                 1,
                 2,
             ),
             (
-                rf"(?<!\d){day_p}[/.\-](0?[1-9]|1[0-2])[/.\-](20[0-3]\d|19\d{{2}})(?!\d)",
+                rf"(?<!\d){day_p}[/.\-](0?[1-9]|1[0-2])[/.\-](20[0-3]\d|19\d{{2}})"
+                r"(?!\d)",
                 2,
                 1,
             ),
             (
-                rf"(?:^|[_\-.\s/\\:])(20[0-3]\d)(0[1-9]|1[0-2]){day2_p}(?=$|[_\-.\sT/\\])",
+                rf"(?:^|[_\-.\s/\\:])(20[0-3]\d)(0[1-9]|1[0-2]){day2_p}"
+                r"(?=$|[_\-.\sT/\\])",
                 1,
                 2,
             ),
@@ -328,9 +172,7 @@ class DocumentTextUtils:
     def resolve_file_period(
         cls, content: str, filename: str = "", file_path: str = ""
     ) -> str:
-        """
-        Détermine la période AAAA-MM depuis le nom, le chemin, le contenu ou le mtime.
-        """
+        """Détermine la période AAAA-MM depuis le nom, chemin, contenu ou mtime."""
         for cand in (filename, file_path, content):
             period: Optional[str] = cls.detect_period_in_text(cand)
             if period:
@@ -448,19 +290,16 @@ class DocumentTextUtils:
                 if len(parts) == 2:
                     cur_ts = f"00:{next(it_p).zfill(2)}:{next(it_p).zfill(2)}"
                 elif len(parts) == 3:
-                    cur_ts = f"{next(it_p).zfill(2)}:{next(it_p).zfill(2)}:{next(it_p).zfill(2)}"
+                    p0, p1, p2 = next(it_p), next(it_p), next(it_p)
+                    cur_ts = f"{p0.zfill(2)}:{p1.zfill(2)}:{p2.zfill(2)}"
                 else:
                     cur_ts = ""
                 continue
             v_m = re.match(r"^<v\s+([^>]+)>(.*?)(?:</v>)?$", ln)
             prefix: str = f"[{cur_ts}] " if cur_ts else ""
             if v_m:
-                lines.append(
-                    (
-                        f"{prefix}{v_m.group(1).strip()} :"
-                        f" {re.sub(r'<[^>]+>', '', v_m.group(2)).strip()}"  # fmt: skip
-                    )
-                )
+                clean_v = re.sub(r"<[^>]+>", "", v_m.group(2)).strip()
+                lines.append(f"{prefix}{v_m.group(1).strip()} : {clean_v}")
             elif clean_msg := re.sub(r"<[^>]+>", "", ln).strip():
                 lines.append(f"{prefix}{clean_msg}")
         return "\n".join(lines)

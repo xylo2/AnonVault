@@ -1,27 +1,28 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Ordonnanceur parallèle d'extraction et d'anonymisation multi-processus."""
+
+"""Orchestrateur principal d'extraction et d'anonymisation de documents."""
 
 import os
 import shutil
 import threading
 import time
-from typing import Dict, List, Optional, Set, Tuple
+from typing import List, Optional, Tuple
 from common.core_utils import SharedCoreUtils
 from doc_anonymizer.anonymization_runner import DocumentAnonymizationRunner
 from doc_anonymizer.config_manager import PipelineConfig
-from doc_anonymizer.discovered_chats_builder import (
-    DiscoveredChatContactsBuilder,
-)
+from doc_anonymizer.discovered_chats_builder import DiscoveredChatContactsBuilder
 from doc_anonymizer.discovered_contacts_builder import (
     DiscoveredEmailContactsBuilder,
 )
 from doc_anonymizer.extraction_runner import DocumentExtractionRunner
-from doc_anonymizer.filtered_exports_builder import FilteredExportsBuilder
+from doc_anonymizer.pipeline_phases_helper import (
+    run_extraction_phase,
+    run_sequential_anonymization,
+)
 from doc_anonymizer.pipeline_pool_helpers import (
     commit_parallel_worker_item,
     emit_live_stats,
-    extract_sources_parallel,
     register_extracted_mapping,
     run_mp_anonymization_pool,
     run_optional_pdf_redaction,
@@ -31,100 +32,82 @@ from doc_anonymizer.power_manager import SystemSleepInhibitor
 
 
 class DocAnonymizerPipelineRunner:
-    """Ordonnanceur parallèle d'extraction et d'anonymisation multi-cœurs."""
+    """Orchestre les phases d'extraction, d'anonymisation et de seconde passe."""
 
     def __init__(
         self,
-        config: Optional[PipelineConfig] = None,
+        config: PipelineConfig,
         prevent_sleep: bool = True,
-        *,
-        cfg: Optional[PipelineConfig] = None,
+        stop_event: Optional[threading.Event] = None,
     ) -> None:
-        """Initialise l'ordonnanceur avec la configuration et la veille."""
-        resolved_cfg: Optional[PipelineConfig] = config if config is not None else cfg
-        if resolved_cfg is None:
-            raise ValueError("Une instance de PipelineConfig est requise.")
-        self.config: PipelineConfig = resolved_cfg
+        """Initialise la configuration et le mode d'exécution du pipeline."""
+        self.config: PipelineConfig = config
         self.prevent_sleep: bool = prevent_sleep
-        self.stop_event: threading.Event = threading.Event()
+        self.stop_event: threading.Event = stop_event or threading.Event()
 
     @property
     def cfg(self) -> PipelineConfig:
-        """Alias de compatibilité vers la configuration active."""
+        """Retourne l'instance PipelineConfig active."""
         return self.config
 
-    @staticmethod
     def _emit_live_stats(
-        anonymizer: DocumentAnonymizationRunner, extracted_override: int = 0
+        self,
+        anonymizer: DocumentAnonymizationRunner,
+        extracted_override: int = 0,
     ) -> None:
-        """Émet les compteurs de protection en direct sur stdout."""
-        emit_live_stats(anonymizer, extracted_override=extracted_override)
+        """Émet la ligne JSON [STATS_LIVE] vers l'interface graphique."""
+        emit_live_stats(anonymizer, extracted_override=int(extracted_override or 0))
 
     def _save_extraction_dashboard_state(
         self, skipped_zips: List[str], extracted_count: int
     ) -> None:
-        """Enregistre le bilan d'extraction pour l'interface graphique."""
+        """Persiste les statistiques d'extraction pour le tableau de bord."""
         save_extraction_dashboard_state(self.config, skipped_zips, extracted_count)
 
     def _run_optional_pdf_redaction(self) -> None:
-        """Exécute le caviardage PDF visuel si l'option est activée."""
+        """Exécute le caviardage PDF irréversible si l'option est activée."""
         run_optional_pdf_redaction(self.config)
 
-    @staticmethod
     def _commit_parallel_worker_item(
-        anonymizer: DocumentAnonymizationRunner,
-        item: Tuple[
-            str,
-            str,
-            str,
-            str,
-            Dict[str, int],
-            List[str],
-            List[Tuple[str, str, str]],
-        ],
+        self, anonymizer: DocumentAnonymizationRunner, item: Tuple
     ) -> None:
-        """Intègre le résultat d'un worker dans les lots, l'audit et le coffre."""
+        """Intègre le résultat d'un worker parallèle dans le lot courant."""
         commit_parallel_worker_item(anonymizer, item)
 
     def _collect_pending_transcriptions(
         self, anonymizer: DocumentAnonymizationRunner
     ) -> List[str]:
-        """Liste les transcriptions en attente d'anonymisation."""
-        trans_dir: str = self.config.transcriptions_dir
-        if not os.path.isdir(trans_dir):
-            return []
-        pending_files: List[str] = []
-        for root_path, _, existing_files in os.walk(trans_dir):
-            for file_name in sorted(existing_files):
+        """Liste les fichiers extraits pas encore anonymisés."""
+        pending: List[str] = list()
+        if not os.path.isdir(self.config.transcriptions_dir):
+            return pending
+        for root_p, _, files in os.walk(self.config.transcriptions_dir):
+            for fn in sorted(files):
                 if (
-                    file_name in {"rapport_extraction.txt", "extraction_report.txt"}
-                    or file_name.startswith(".")
-                    or not file_name.lower().endswith(".txt")
+                    fn.startswith(".")
+                    or fn in {"rapport_extraction.txt", "extraction_report.txt"}
+                    or not fn.lower().endswith(".txt")
                 ):
                     continue
-                full_trans: str = os.path.normpath(os.path.join(root_path, file_name))
-                if full_trans not in anonymizer.audit.already_processed:
-                    pending_files.append(full_trans)
-        return pending_files
+                full_p: str = os.path.normpath(os.path.join(root_p, fn))
+                if full_p not in anonymizer.audit.already_processed:
+                    pending.append(full_p)
+        return pending
 
     def _anonymize_pending_transcriptions(
         self, anonymizer: DocumentAnonymizationRunner
     ) -> int:
-        """Anonymise les transcriptions en parallèle multi-cœurs ou en séquence."""
+        """Anonymise les transcriptions en attente (multi-processus ou série)."""
         pending_files: List[str] = self._collect_pending_transcriptions(anonymizer)
-        if not pending_files:
-            return 0
         total_pending: int = len(pending_files)
+        if total_pending == 0:
+            return 0
         cpu_workers: int = min(8, max(1, os.cpu_count() or 2), total_pending)
         use_mp: bool = (
             total_pending >= 4
             and not getattr(self.config, "numbered_placeholders", False)
             and os.path.isfile(self.config.config_path)
-        )
-        print(
-            f"Anonymisation : {total_pending} transcription(s) "
-            f"({cpu_workers if use_mp else 1} cœur(s))...",
-            flush=True,
+            and self.config.extraction_workers != 1
         )
         if use_mp:
             return run_mp_anonymization_pool(
@@ -135,22 +118,12 @@ class DocAnonymizerPipelineRunner:
                 self.stop_event,
                 self._emit_live_stats,
             )
-        processed_count: int = 0
-        for idx, trans_path in enumerate(pending_files, start=1):
-            if self.stop_event.is_set():
-                break
-            print(
-                f"    [Anonymisation {idx}/{total_pending}] "
-                f"{os.path.basename(trans_path)}",
-                flush=True,
-            )
-            if anonymizer.anonymize_single_file(trans_path):
-                processed_count += 1
-            self._emit_live_stats(anonymizer)
-        return processed_count
+        return run_sequential_anonymization(
+            pending_files, anonymizer, self.stop_event, self._emit_live_stats
+        )
 
     def _reset_results_for_second_pass(self) -> None:
-        """Nettoie les anciens lots et l'état JSON avant la seconde passe."""
+        """Purge les lots et l'état d'avancement avant la seconde passe."""
         res_dir: str = self.config.results_dir
         if os.path.isdir(res_dir):
             for entry in os.listdir(res_dir):
@@ -166,9 +139,9 @@ class DocAnonymizerPipelineRunner:
             os.remove(self.config.resume_state_file)
 
     def _run_second_pass_with_discovered_emails(
-        self, skipped_zips: List[str] | None = None
-    ) -> bool:
-        """Génère les contacts découverts et relance l'anonymisation si besoin."""
+        self, skipped_zips: Optional[List[str]] = None
+    ) -> None:
+        """Indexe les identités découvertes et ré-anonymise si nécessaire."""
         added_emails, total_emails = DiscoveredEmailContactsBuilder(
             self.config
         ).build_or_update()
@@ -176,91 +149,63 @@ class DocAnonymizerPipelineRunner:
             self.config
         ).build_or_update()
         if added_emails <= 0 and added_chats <= 0:
-            return False
+            return
         pass_start: float = time.time()
         print(
-            (
-                f"\n=== SECONDE PASSE === +{added_emails} mails ({total_emails}),"
-                f" +{added_chats} chats ({total_chats})."
-            ),  # fmt: skip
+            f"\n=== SECONDE PASSE === +{added_emails} mails ({total_emails}), "
+            f"+{added_chats} chats ({total_chats}).",
             flush=True,
         )
         self._reset_results_for_second_pass()
-        second_anonymizer = DocumentAnonymizationRunner(config=self.config)
-        if not second_anonymizer.initialize():
-            return False
-        if skipped_zips:
-            second_anonymizer.set_skipped_zips(skipped_zips)
-        self._anonymize_pending_transcriptions(second_anonymizer)
-        second_anonymizer.finalize(pass_start)
-        self._emit_live_stats(second_anonymizer)
-        return True
+        anonymizer = DocumentAnonymizationRunner(self.config)
+        if not anonymizer.initialize():
+            return
+        self._emit_live_stats(anonymizer)
+        self._anonymize_pending_transcriptions(anonymizer)
+        anonymizer.set_skipped_zips(skipped_zips or list())
+        anonymizer.finalize(pass_start)
+        self._emit_live_stats(anonymizer)
 
     def _register_extracted_mapping(self) -> None:
-        """Met à jour source_files_mapping.json depuis transcriptions_dir."""
+        """Enregistre le mappage source -> extraction sans anonymisation."""
         register_extracted_mapping(self.config)
 
     def run_extract_only(self, force_ocr_and_audio: bool = True) -> int:
-        """Extrait et classe chronologiquement les documents nominatifs."""
+        """Extrait uniquement les pièces en texte clair (Mode Avocat)."""
         start_time: float = time.perf_counter()
         self.stop_event.clear()
         with SystemSleepInhibitor(enabled=self.prevent_sleep):
             extractor = DocumentExtractionRunner(
-                config=self.config,
+                self.config,
                 stop_event=self.stop_event,
                 enable_ocr=True if force_ocr_and_audio else None,
                 enable_audio=True if force_ocr_and_audio else None,
             )
             target_phones, allowed_emails = extractor.load_all_filter_contacts()
-            os.makedirs(self.config.transcriptions_dir, exist_ok=True)
-            already_ext: Set[str] = extractor.load_tracking_set(
-                self.config.extraction_tracking_file
+            total_gen: int = run_extraction_phase(
+                self.config,
+                extractor,
+                target_phones,
+                allowed_emails,
+                self.stop_event,
             )
-            sms_proc: Set[str] = extractor.load_tracking_set(
-                self.config.sms_tracking_file
-            )
-            disc_p, disc_e = set(), set()
-            try:
-                total_gen: int = extract_sources_parallel(
-                    self.config,
-                    extractor,
-                    target_phones,
-                    allowed_emails,
-                    already_ext,
-                    sms_proc,
-                    disc_p,
-                    disc_e,
-                    self.stop_event,
-                )
-            except KeyboardInterrupt:
-                os._exit(130)
-            extractor.save_tracking_set(
-                self.config.extraction_tracking_file, already_ext
-            )
-            extractor.save_tracking_set(self.config.sms_tracking_file, sms_proc)
-            extractor.finalize_reports(disc_p, disc_e)
-            FilteredExportsBuilder(self.config).regenerate_all()
             self._register_extracted_mapping()
             self._save_extraction_dashboard_state(
                 extractor.skipped_zip_files, total_gen
             )
-        print(
-            (
-                "\nExtraction nominative terminée en"
-                f" {SharedCoreUtils.format_duration(time.perf_counter() - start_time)}."
-            ),  # fmt: skip
-            flush=True,
-        )
+        dur: str = SharedCoreUtils.format_duration(time.perf_counter() - start_time)
+        print(f"\nExtraction nominative terminée en {dur}.", flush=True)
         return total_gen
 
     def run_anonymize_only(self, reset_results: bool = False) -> None:
-        """Exécute uniquement l'anonymisation complète depuis transcriptions/."""
-        start_time, wall_start = time.perf_counter(), time.time()
+        """Ré-anonymise uniquement depuis les transcriptions déjà extraites."""
+        start_time: float = time.perf_counter()
+        wall_start: float = time.time()
         self.stop_event.clear()
         with SystemSleepInhibitor(enabled=self.prevent_sleep):
             if reset_results:
                 self._reset_results_for_second_pass()
-            anonymizer = DocumentAnonymizationRunner(config=self.config)
+            anonymizer = DocumentAnonymizationRunner(self.config)
             if not anonymizer.initialize():
                 return
             os.makedirs(self.config.results_dir, exist_ok=True)
@@ -280,78 +225,41 @@ class DocAnonymizerPipelineRunner:
                 self.stop_event.set()
                 anonymizer.flush_batch()
                 os._exit(130)
-        print(
-            (
-                "\nAnonymisation terminée en"
-                f" {SharedCoreUtils.format_duration(time.perf_counter() - start_time)}."
-            ),  # fmt: skip
-            flush=True,
-        )
+        dur: str = SharedCoreUtils.format_duration(time.perf_counter() - start_time)
+        print(f"\nAnonymisation terminée en {dur}.", flush=True)
 
     def run_all(self) -> None:
-        """Exécute l'extraction parallèle puis l'anonymisation multi-cœurs."""
-        start_time, wall_start = time.perf_counter(), time.time()
+        """Exécute le pipeline complet d'extraction et d'anonymisation."""
+        start_time: float = time.perf_counter()
+        wall_start: float = time.time()
         self.stop_event.clear()
         with SystemSleepInhibitor(enabled=self.prevent_sleep):
             extractor = DocumentExtractionRunner(
-                config=self.config, stop_event=self.stop_event
+                self.config, stop_event=self.stop_event
             )
-            anonymizer = DocumentAnonymizationRunner(config=self.config)
+            anonymizer = DocumentAnonymizationRunner(self.config)
             if not anonymizer.initialize():
                 return
             target_phones, allowed_emails = extractor.load_all_filter_contacts()
             if target_phones is None or allowed_emails is None:
                 return
-            os.makedirs(self.config.transcriptions_dir, exist_ok=True)
             os.makedirs(self.config.results_dir, exist_ok=True)
-            already_ext: Set[str] = extractor.load_tracking_set(
-                self.config.extraction_tracking_file
+            self._emit_live_stats(anonymizer)
+            run_extraction_phase(
+                self.config,
+                extractor,
+                target_phones,
+                allowed_emails,
+                self.stop_event,
+                anonymizer=anonymizer,
             )
-            sms_proc: Set[str] = extractor.load_tracking_set(
-                self.config.sms_tracking_file
+            self._anonymize_pending_transcriptions(anonymizer)
+            anonymizer.set_skipped_zips(extractor.skipped_zip_files)
+            anonymizer.finalize(wall_start)
+            self._emit_live_stats(anonymizer)
+            self._run_second_pass_with_discovered_emails(
+                skipped_zips=extractor.skipped_zip_files
             )
-            disc_p, disc_e = set(), set()
-            try:
-                self._emit_live_stats(anonymizer)
-                extract_sources_parallel(
-                    self.config,
-                    extractor,
-                    target_phones,
-                    allowed_emails,
-                    already_ext,
-                    sms_proc,
-                    disc_p,
-                    disc_e,
-                    self.stop_event,
-                    anonymizer=anonymizer,
-                )
-                extractor.save_tracking_set(
-                    self.config.extraction_tracking_file, already_ext
-                )
-                extractor.save_tracking_set(self.config.sms_tracking_file, sms_proc)
-                extractor.finalize_reports(disc_p, disc_e)
-                FilteredExportsBuilder(self.config).regenerate_all()
-                self._anonymize_pending_transcriptions(anonymizer)
-                anonymizer.set_skipped_zips(extractor.skipped_zip_files)
-                anonymizer.finalize(wall_start)
-                self._emit_live_stats(anonymizer)
-                self._run_second_pass_with_discovered_emails(
-                    skipped_zips=extractor.skipped_zip_files
-                )
-                self._run_optional_pdf_redaction()
-            except KeyboardInterrupt:
-                self.stop_event.set()
-                extractor.save_tracking_set(
-                    self.config.extraction_tracking_file, already_ext
-                )
-                extractor.save_tracking_set(self.config.sms_tracking_file, sms_proc)
-                extractor.finalize_reports(disc_p, disc_e)
-                anonymizer.flush_batch()
-                os._exit(130)
-        print(
-            (
-                "\nPipeline parallèle terminé en"
-                f" {SharedCoreUtils.format_duration(time.perf_counter() - start_time)}."
-            ),  # fmt: skip
-            flush=True,
-        )
+            self._run_optional_pdf_redaction()
+        dur: str = SharedCoreUtils.format_duration(time.perf_counter() - start_time)
+        print(f"\nPipeline parallèle terminé en {dur}.", flush=True)

@@ -9,6 +9,10 @@ import xml.etree.ElementTree as ET
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
 from doc_anonymizer.extraction_helpers import ExtractionFilterLoader
+from doc_anonymizer.filtered_exports_helpers import (
+    filter_json_chat_payload,
+    is_identity_allowed,
+)
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
 from doc_anonymizer.text_utils import DocumentTextUtils
 
@@ -97,23 +101,8 @@ class FilteredExportsBuilder:
         allowed_emails: Optional[Set[str]],
         allowed_names: Optional[Set[str]],
     ) -> bool:
-        """Indique si un expéditeur/participant est autorisé par la liste blanche."""
-        if allowed_emails is None and allowed_names is None:
-            return True
-        if raw_email and allowed_emails is not None:
-            if DocumentTextUtils.normalize_identifier(raw_email) in allowed_emails:
-                return True
-        if raw_name and allowed_names is not None:
-            norm_n: str = DocumentTextUtils.normalize_word(raw_name)
-            if norm_n in allowed_names:
-                return True
-            if any(
-                norm_n in allowed or allowed in norm_n
-                for allowed in allowed_names
-                if len(allowed) >= 4
-            ):
-                return True
-        return False
+        """Délègue la vérification d'identité autorisée."""
+        return is_identity_allowed(raw_name, raw_email, allowed_emails, allowed_names)
 
     def _export_filtered_sms_xml(
         self, src_xml: str, allowed_phones: Optional[Set[str]]
@@ -160,48 +149,8 @@ class FilteredExportsBuilder:
         allowed_emails: Optional[Set[str]],
         allowed_names: Optional[Set[str]],
     ) -> tuple[Any, int]:
-        """Filtre les messages JSON (Google Chat, Messenger, Teams, Signal)."""
-        if isinstance(data, dict) and isinstance(data.get("messages"), list):
-            kept_msgs: List[Any] = []
-            for msg in data["messages"]:
-                if not isinstance(msg, dict):
-                    continue
-                creator = (
-                    msg.get("creator") if isinstance(msg.get("creator"), dict) else {}
-                )
-                sender: str = str(
-                    msg.get("sender_name")
-                    or msg.get("sourceName")
-                    or msg.get("author")
-                    or creator.get("name")
-                    or ""
-                ).strip()
-                mail: str = str(msg.get("email") or creator.get("email") or "").strip()
-                if self._is_identity_allowed(
-                    sender, mail, allowed_emails, allowed_names
-                ):
-                    kept_msgs.append(msg)
-            return {**data, "messages": kept_msgs}, len(kept_msgs)
-        if isinstance(data, list):
-            kept_list: List[Any] = []
-            for item in data:
-                if not isinstance(item, dict):
-                    continue
-                from_u = (
-                    (item.get("from") or {}).get("user")
-                    if isinstance(item.get("from"), dict)
-                    else {}
-                )
-                sender = str(
-                    item.get("imdisplayname") or (from_u or {}).get("displayName") or ""
-                ).strip()
-                mail = str((from_u or {}).get("userPrincipalName") or "").strip()
-                if self._is_identity_allowed(
-                    sender, mail, allowed_emails, allowed_names
-                ):
-                    kept_list.append(item)
-            return kept_list, len(kept_list)
-        return data, 0
+        """Délègue le filtrage des messages JSON multi-plateformes."""
+        return filter_json_chat_payload(data, allowed_emails, allowed_names)
 
     def _export_filtered_chat(
         self,

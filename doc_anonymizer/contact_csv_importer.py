@@ -12,9 +12,14 @@ from doc_anonymizer.contact_catalog_parser import (
     normalize_phone_identifier,
     parse_catalog_file_to_mapping,
 )
+from doc_anonymizer.contact_catalog_sync_helper import (
+    compute_contact_activity_counts,
+    list_active_catalog_files,
+    load_json_dict_safe,
+    rewrite_filtered_contacts_txt,
+)
 from doc_anonymizer.contact_discovery_loader import ContactLiveDiscoveryLoader
 from doc_anonymizer.contact_grouping_service import ContactGroupingService
-from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
 
 __all__ = [
     "ContactCatalogImporter",
@@ -75,97 +80,27 @@ class ContactCatalogImporter:
         parse_catalog_file_to_mapping(source_file, self.ini_path, mapping_data)
 
     def _compute_contact_activity_counts(self) -> Dict[str, int]:
-        """Agrège les volumes d'échanges SMS et Chats depuis les caches du dossier."""
-        ws_root: str = self.paths.get("workspace_root") or os.path.dirname(
-            self.paths["contacts_dir"]
-        )
-        audits_dir: str = os.path.join(ws_root, "audits")
-        counts: Dict[str, int] = {}
-        for cache_fn, root_key, sub_key in (
-            (".sms_numbers_cache.json", "stats", None),
-            (".chats_filter_cache.json", "metas", "participants"),
-        ):
-            cp: str = os.path.join(audits_dir, cache_fn)
-            if not os.path.isfile(cp):
-                continue
-            try:
-                with open(cp, "r", encoding="utf-8") as f_c:
-                    raw = json.load(f_c).get(root_key)
-                if isinstance(raw, dict):
-                    for num, info in raw.items():
-                        if isinstance(info, dict):
-                            k: str = normalize_phone_identifier(str(num)).lower()
-                            counts[k] = counts.get(k, 0) + int(info.get("count", 0))
-                elif isinstance(raw, list):
-                    for m in raw:
-                        if isinstance(m, dict):
-                            cnt: int = int(m.get("count", 0))
-                            for p in m.get(sub_key or "", []):
-                                if pk := str(p).strip().lower():
-                                    counts[pk] = counts.get(pk, 0) + cnt
-            except (OSError, json.JSONDecodeError):
-                pass
-        return counts
+        """Délègue l'agrégation des volumes d'échanges SMS et Chats."""
+        return compute_contact_activity_counts(self.paths)
 
     def list_contact_files(self) -> List[str]:
-        """Retourne les fichiers carnets (.csv / .vcf) actifs (internes et liés)."""
-        found: List[str] = []
-        seen: Set[str] = set()
-        for dir_key in ("input_contacts_dir", "sources_dir"):
-            base_d: str = self.paths.get(dir_key, "")
-            if not base_d or not os.path.isdir(base_d):
-                continue
-            for root_p, dirs, files in os.walk(base_d):
-                dirs[:] = [d for d in sorted(dirs) if not d.startswith(".")]
-                for fn in sorted(files):
-                    if fn.startswith(".") or not fn.lower().endswith((".csv", ".vcf")):
-                        continue
-                    fp: str = os.path.normpath(os.path.join(root_p, fn))
-                    nk: str = os.path.normcase(fp)
-                    if nk not in seen and self.is_contact_catalog_file(fp):
-                        seen.add(nk)
-                        found.append(fp)
-        ws_root: str = self.paths.get("workspace_root") or os.path.dirname(
-            self.paths["contacts_dir"]
-        )
-        linked_files, _ = LinkedSourcesManager(ws_root).expand_linked_files(set())
-        for fp in linked_files:
-            nk = os.path.normcase(fp)
-            if (
-                nk not in seen
-                and fp.lower().endswith((".csv", ".vcf"))
-                and self.is_contact_catalog_file(fp)
-            ):
-                seen.add(nk)
-                found.append(fp)
-        return sorted(found)
+        """Délègue le listage des fichiers carnets (.csv / .vcf) actifs."""
+        return list_active_catalog_files(self.paths, self.is_contact_catalog_file)
 
     def _load_decisions_map(self) -> Dict[str, str]:
-        """
-        Charge contacts_decisions.json ({cle_normalisee: 'undecided'|'keep'|'ignore'}).
-        """
+        """Charge contacts_decisions.json ({cle_normalisee: statut})."""
         dec_path: str = os.path.join(
             self.paths["contacts_dir"], "contacts_decisions.json"
         )
-        if not os.path.isfile(dec_path):
-            return {}
-        try:
-            with open(dec_path, "r", encoding="utf-8") as f_d:
-                raw = json.load(f_d)
-            if isinstance(raw, dict):
-                return {
-                    str(k).lower(): str(v)
-                    for k, v in raw.items()
-                    if str(v) in {"undecided", "keep", "ignore"}
-                }
-        except (OSError, json.JSONDecodeError):
-            pass
-        return {}
+        raw = load_json_dict_safe(dec_path)
+        return {
+            str(k).lower(): str(v)
+            for k, v in raw.items()
+            if str(v) in {"undecided", "keep", "ignore"}
+        }
 
     def _collect_recorded_sources(self, old_mapping: Dict[str, Any]) -> Set[str]:
-        """
-        Extrait l'ensemble normalisé des fichiers sources enregistrés dans mapping.
-        """
+        """Extrait l'ensemble normalisé des fichiers sources enregistrés."""
         recorded: Set[str] = set()
         for info in old_mapping.values():
             if not isinstance(info, dict):
@@ -180,27 +115,16 @@ class ContactCatalogImporter:
 
     def sync_active_catalog_sources(self) -> bool:
         """Reconstruit mapping.json et purge les contacts issus de carnets retirés."""
-        mapping_path = self.paths["mapping_file"]
-        contacts_txt = self.paths["contacts_file"]
+        mapping_path: str = self.paths["mapping_file"]
         active_files: List[str] = self.list_contact_files()
         active_set: Set[str] = {
             os.path.normcase(os.path.normpath(os.path.abspath(p))) for p in active_files
         }
-        old_mapping: Dict[str, Any] = {}
-        if os.path.isfile(mapping_path):
-            try:
-                with open(mapping_path, "r", encoding="utf-8") as f_m:
-                    loaded = json.load(f_m)
-                if isinstance(loaded, dict):
-                    old_mapping = loaded
-            except (OSError, json.JSONDecodeError):
-                pass
+        old_mapping = load_json_dict_safe(mapping_path)
         has_sources: bool = any(
             isinstance(v, dict) and "sources" in v for v in old_mapping.values()
         )
-        if (not old_mapping and not active_files) or (
-            old_mapping and not has_sources and not active_files
-        ):
+        if not active_files and (not old_mapping or not has_sources):
             return False
         if has_sources and self._collect_recorded_sources(old_mapping) == active_set:
             return False
@@ -212,28 +136,9 @@ class ContactCatalogImporter:
         with open(mapping_path, "w", encoding="utf-8") as f_out:
             json.dump(rebuilt, f_out, ensure_ascii=False, indent=2)
         removed_keys: Set[str] = {k for k in old_mapping if k not in rebuilt}
-        kept_contacts: Dict[str, str] = {}
-        if os.path.isfile(contacts_txt):
-            try:
-                with open(
-                    contacts_txt, "r", encoding="utf-8", errors="ignore"
-                ) as f_old:
-                    for raw_ln in f_old:
-                        ln: str = raw_ln.strip()
-                        if ln and not ln.startswith("#") and "=" in ln:
-                            lk, rv = [x.strip() for x in ln.split("=", 1)]
-                            if lk and rv and lk not in removed_keys:
-                                kept_contacts[lk] = rv
-            except OSError:
-                pass
-        for ident, info in rebuilt.items():
-            if isinstance(info, dict) and info.get("alias"):
-                kept_contacts[ident] = str(info["alias"]).strip()
-        with open(contacts_txt, "w", encoding="utf-8") as f_ct:
-            for ident, alias_val in sorted(
-                kept_contacts.items(), key=lambda x: next(iter(x)).lower()
-            ):
-                f_ct.write(f"{ident} = {alias_val}\n")
+        rewrite_filtered_contacts_txt(
+            self.paths["contacts_file"], removed_keys, rebuilt
+        )
         items = self._build_items_from_disk(prev_decisions)
         for it in items:
             dec: str = prev_decisions.get(str(it["display_name"]).lower(), "undecided")
