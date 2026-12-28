@@ -14,6 +14,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from doc_anonymizer.chat_prescanner import ChatContactPrescanner
+from doc_anonymizer.config_paths_helper import get_shared_lexicon_path
 from doc_anonymizer.contact_merger import ContactCatalogMerger
 from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 
@@ -53,18 +54,18 @@ def _resolve_sources_dir(ini_path: str) -> str:
         "paths", "sources_dir", fallback="input_documents"
     ).strip()
     return os.path.abspath(os.path.join(base_dir, rel_src))
+
+
 def _ensure_fallback_dictionaries(config: Any) -> None:
-    """Renseigne les dictionnaires par défaut du dépôt si absents."""
-    fallbacks = {
-        "first_names_file": os.path.join(ROOT_DIR, "data", "prenoms.txt"),
-        "locations_file": os.path.join(ROOT_DIR, "data", "villes_masquees.txt"),
-        "surname_collisions_file": os.path.join(
-            ROOT_DIR, "data", "collisions_noms.txt"
-        ),
-        "excluded_words_file": os.path.join(ROOT_DIR, "data", "mots_exclus.txt"),
-    }
-    for attr, default_path in fallbacks.items():
+    """Renseigne les dictionnaires par défaut depuis text_anonymizer si absents."""
+    for attr in (
+        "first_names_file",
+        "locations_file",
+        "surname_collisions_file",
+        "excluded_words_file",
+    ):
         cur_val: str = str(getattr(config, attr, "") or "").strip()
+        default_path: str = get_shared_lexicon_path(attr)
         if (not cur_val or not os.path.isfile(cur_val)) and os.path.isfile(
             default_path
         ):

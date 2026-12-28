@@ -61,6 +61,7 @@ class TestCoverageCoreBoost(unittest.TestCase):
             self.assertEqual(SharedCoreUtils.format_duration(119.96), "2 min 0s")
             self.assertGreaterEqual(len(prompt_tpl.AI_PROMPT_TEMPLATES), 6)
             self.assertIn("gate", page_titles.PAGE_TITLES)
+
     def test_preview_services_deanon_io_and_copier_branches(self) -> None:
         """Exerce ChatPreviewService, SmsPreviewService, DeanonFileIO et Copier."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -105,5 +106,5 @@ class TestCoverageCoreBoost(unittest.TestCase):
                 f_t.write("Contenu brut\n")
             copier = UnmaskedTranscriptionCopier(PipelineConfig(ini_p), output_dir=os.path.join(tmpdir, "out"))
             self.assertEqual(copier.copy_from_targets([]), (0, 0))
-            copied, missing = copier.copy_from_targets(["2026-03/Documents/Camille_Dupont_note.txt"])
+            copied, missing = copier.copy_from_targets(["2026-03/Documents/Camille_D._note.txt"])
             self.assertEqual((copied, missing), (1, 0))

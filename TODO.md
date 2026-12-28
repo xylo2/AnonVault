@@ -17,20 +17,14 @@
 
 ## Reste à faire (Prochaines étapes par lots)
 
-### Lot 3 — Architecture : Rapatriement & suppression des rustines
-* **Commandes d'export (par dépôt cible) :**
-  - Sous-lot B (`TextAnonymizer`) : `export TextAnonymizer -m code` + `export AnonVault -m code -s TODO.md doc_anonymizer/pdf_visual_redactor.py doc_anonymizer/log_sanitizer.py doc_anonymizer/ai_followup_prompt.py doc_anonymizer/sensitive_masker.py`
+### Lot 3 — Architecture : Rapatriement & suppression des rustines (Sous-lot C)
+* **Commande d'export (par dépôt cible) :**
   - Sous-lot C (`TestsRunner`) : `export TestsRunner -m code` + `export AnonVault -m code -s tools/check_code_rules.py tools/fix_docs_and_svg_urls.py tools/run_tests_clip.py doc_anonymizer/extraction_runner.py doc_anonymizer/gui_widgets.py`
-- [ ] Rapatrier les briques métier restantes et supprimer les
-  adaptateurs de compatibilité (`sensitive_masker.py`,
-  `extraction_runner.py`, `gui_widgets.py`) :
-  - `TextAnonymizer` : caviardage visuel PDF
-    (`pdf_visual_redactor.py`), assainissement de journaux
-    (`log_sanitizer.py`) et assistant de relance IA
-    (`ai_followup_prompt.py`).
-  - `TestsRunner` : mutualisation des scripts d'audit et de
-    lancement (`tools/check_code_rules.py`,
-    `tools/fix_docs_and_svg_urls.py`, `tools/run_tests_clip.py`).
+- [ ] Mutualiser dans `TestsRunner` les scripts d'audit et de
+  lancement (`tools/check_code_rules.py`,
+  `tools/fix_docs_and_svg_urls.py`, `tools/run_tests_clip.py`) et
+  supprimer les adaptateurs restants (`extraction_runner.py`,
+  `gui_widgets.py`).
 
 ### Lot 4 — Architecture GUI & Découpage des modules > 250 lignes
 * **Commande d'export (fichier par fichier) :**
@@ -39,12 +33,11 @@
   §2.3]** Remplacer progressivement l'empilement des mixins GUI
   par des composants d'écrans autonomes conservant leur état en
   mémoire tant que le dossier reste ouvert, et découper les
-  modules > 250 lignes (`dossier_exporter.py`,
-  `contact_csv_importer.py`, `contact_discovery_loader.py`,
-  `deanon_catalog_loader.py`, `config_manager.py`,
-  `gui_dialogs.py`, `text_utils.py`,
-  `workspace_manager.py`, `common/core_utils.py`,
-  `pipeline_runner.py`).
+  modules > 250 lignes (`gui_contacts_export_page.py`,
+  `gui_dossier_builder_page.py`, `gui_pages_secondary.py`,
+  `gui_runner_mixin.py`, `gui_deanon_actions_mixin.py`,
+  `text_utils.py`, `tools/copy_unmasked_transcriptions.py`).
+
 ### Lot 5 — Étape 2 : Filtres cumulatifs & Domaines
 * **Commande d'export :**
   `export AnonVault -m code -s doc_anonymizer/gui_pages_filters.py doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_contact_table_helpers.py doc_anonymizer/gui_contact_actions_mixin.py doc_anonymizer/gui_dropdown.py`

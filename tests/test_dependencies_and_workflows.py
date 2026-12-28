@@ -5,27 +5,32 @@
 import os
 import re
 import unittest
+from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ensure_sibling_path("TextAnonymizer")
+from text_anonymizer.config import AnonymizerConfig  # noqa: E402
 
 
 class TestDependenciesAndWorkflows(unittest.TestCase):
     """Vérifie les dépendances, dictionnaires essentiels et workflows CI/Release."""
 
     def test_required_data_dictionaries_and_clean_structure(self) -> None:
-        """Garantit la présence des dictionnaires data/ et l'absence de reliquats."""
-        for fname in (
-            "prenoms.txt",
-            "villes_masquees.txt",
-            "collisions_noms.txt",
-            "mots_exclus.txt",
+        """Garantit les lexiques via text_anonymizer et l'absence de reliquats."""
+        core_cfg = AnonymizerConfig()
+        for fpath in (
+            core_cfg.first_names_file,
+            core_cfg.locations_file,
+            core_cfg.surname_collisions_file,
+            core_cfg.excluded_words_file,
         ):
-            fpath: str = os.path.join(ROOT_DIR, "data", fname)
             self.assertTrue(os.path.isfile(fpath), f"Fichier manquant : {fpath}")
             self.assertGreater(os.path.getsize(fpath), 20, f"Fichier vide : {fpath}")
 
         obsolete_rel_paths = (
             "AnonVault",
+            "data",
+            "doc_anonymizer/ai_followup_prompt.py",
             "tools/check_rules.py",
             "tests/run_all_tests.py",
             "tests/test_links_tree_display.py",

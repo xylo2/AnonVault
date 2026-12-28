@@ -6,6 +6,7 @@ import configparser
 import os
 import shutil
 from typing import Dict, Tuple
+from doc_anonymizer.config_paths_helper import get_shared_lexicon_path
 
 
 def scaffold_workspace_tree(ws_dir: str, root_dir: str) -> Tuple[str, str]:
@@ -30,8 +31,13 @@ def scaffold_workspace_tree(ws_dir: str, root_dir: str) -> Tuple[str, str]:
             open(full_f, "w", encoding="utf-8").close()
     shared_data: str = os.path.join(root_dir, "data")
     ws_locations: str = os.path.join(ws_dir, "contacts", "villes_masquees.txt")
-    default_locations: str = os.path.join(shared_data, "villes_masquees.txt")
-    if os.path.isfile(default_locations):
+    local_loc: str = os.path.join(shared_data, "villes_masquees.txt")
+    default_locations: str = (
+        local_loc
+        if os.path.isfile(local_loc)
+        else get_shared_lexicon_path("locations_file")
+    )
+    if default_locations and os.path.isfile(default_locations):
         shutil.copy2(default_locations, ws_locations)
     elif not os.path.exists(ws_locations):
         open(ws_locations, "w", encoding="utf-8").close()
@@ -78,13 +84,23 @@ def write_initial_workspace_ini(
     ini_path: str, ws_dir: str, shared_data: str, ws_locations: str
 ) -> None:
     """Écrit le fichier config.ini complet d'un nouvel espace de travail."""
+    local_fn: str = os.path.join(shared_data, "prenoms.txt")
+    local_col: str = os.path.join(shared_data, "collisions_noms.txt")
     cfg = configparser.ConfigParser()
     cfg["paths"] = _build_ini_paths_section(ws_dir)
     cfg["files"] = {
         "csv_directory": os.path.join(ws_dir, "input_contacts"),
-        "first_names_file": os.path.join(shared_data, "prenoms.txt"),
+        "first_names_file": (
+            local_fn
+            if os.path.isfile(local_fn)
+            else get_shared_lexicon_path("first_names_file")
+        ),
         "locations_file": ws_locations,
-        "surname_collisions_file": os.path.join(shared_data, "collisions_noms.txt"),
+        "surname_collisions_file": (
+            local_col
+            if os.path.isfile(local_col)
+            else get_shared_lexicon_path("surname_collisions_file")
+        ),
         "excluded_words_file": os.path.join(
             ws_dir, "contacts", "mots_exclus_dossier.txt"
         ),

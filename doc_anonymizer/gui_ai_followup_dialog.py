@@ -5,7 +5,6 @@
 import tkinter as tk
 from tkinter import messagebox
 from typing import Callable, List
-from doc_anonymizer.ai_followup_prompt import AiFollowupPromptBuilder
 from doc_anonymizer.gui_widgets import (
     UI_COLORS,
     make_card,
@@ -13,6 +12,10 @@ from doc_anonymizer.gui_widgets import (
     register_scalable_font,
     scaled_size,
 )
+from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
+
+ensure_sibling_path("TextAnonymizer")
+from text_anonymizer import AiFollowupPromptBuilder  # noqa: E402
 
 
 class AiFollowupPromptDialog(tk.Toplevel):
@@ -40,8 +43,8 @@ class AiFollowupPromptDialog(tk.Toplevel):
         self._regenerate_preview()
         self.bind("<Escape>", lambda _e: self.destroy())
 
-    def _build_ui(self) -> None:
-        """Construit les zones de saisie des précisions et d'aperçu."""
+    def _build_header_and_footer(self) -> tk.Frame:
+        """Construit l'en-tête, la zone centrale et les boutons de pied de page."""
         hdr = tk.Frame(self, bg=UI_COLORS["sidebar"], padx=18, pady=12)
         hdr.pack(fill="x")
         lbl_h = tk.Label(
@@ -53,17 +56,28 @@ class AiFollowupPromptDialog(tk.Toplevel):
         )
         lbl_h.pack(anchor="w")
         register_scalable_font(lbl_h, "Segoe UI", 11, "bold")
-
         body = tk.Frame(self, bg=UI_COLORS["bg"], padx=16, pady=12)
         body.pack(fill="both", expand=True)
+        footer = tk.Frame(self, bg=UI_COLORS["bg"], padx=16, pady=10)
+        footer.pack(fill="x")
+        make_styled_button(
+            footer, text="Fermer", command=self.destroy, variant="secondary"
+        ).pack(side="right")
+        make_styled_button(
+            footer,
+            text="Copier la requête de suivi",
+            command=self._copy_prompt,
+            variant="primary",
+        ).pack(side="left")
+        return body
 
+    def _build_ui(self) -> None:
+        """Construit les zones de saisie des précisions et d'aperçu."""
+        body = self._build_header_and_footer()
         card_in = make_card(
             body,
             title="1. Précisions ou contexte complémentaire à transmettre (optionnel)",
-            subtitle=(
-                "Tout nom ou téléphone saisi ici est automatiquement anonymisé avant"
-                " insertion."
-            ),  # fmt: skip
+            subtitle="Tout nom ou téléphone saisi ici est anonymisé avant insertion.",
             accent_color="#2563eb",
         )
         self.txt_notes = tk.Text(
@@ -80,7 +94,6 @@ class AiFollowupPromptDialog(tk.Toplevel):
         )
         self.txt_notes.pack(fill="x", pady=(0, 6))
         self.txt_notes.bind("<KeyRelease>", lambda _e: self._regenerate_preview())
-
         card_out = make_card(
             body,
             title="2. Requête IA de suivi prête à copier",
@@ -99,18 +112,6 @@ class AiFollowupPromptDialog(tk.Toplevel):
             pady=8,
         )
         self.txt_preview.pack(fill="both", expand=True)
-
-        footer = tk.Frame(self, bg=UI_COLORS["bg"], padx=16, pady=10)
-        footer.pack(fill="x")
-        make_styled_button(
-            footer, text="Fermer", command=self.destroy, variant="secondary"
-        ).pack(side="right")
-        make_styled_button(
-            footer,
-            text="Copier la requête de suivi",
-            command=self._copy_prompt,
-            variant="primary",
-        ).pack(side="left")
 
     def _regenerate_preview(self) -> None:
         """Actualise le texte de relance en anonymisant les précisions saisies."""

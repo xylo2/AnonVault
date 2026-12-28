@@ -5,7 +5,7 @@
 import os
 import tempfile
 import unittest
-from doc_anonymizer.ai_followup_prompt import AiFollowupPromptBuilder
+from text_anonymizer import AiFollowupPromptBuilder
 from doc_anonymizer.clean_contacts_exporter import CleanContactsRosterExporter
 from doc_anonymizer.contact_discovery_loader import ContactLiveDiscoveryLoader
 from doc_anonymizer.contact_grouping_service import ContactGroupingService

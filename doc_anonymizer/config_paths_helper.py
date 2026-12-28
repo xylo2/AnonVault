@@ -7,7 +7,24 @@ import os
 import re
 import secrets
 from typing import Dict, List, Optional, Pattern, Set
+from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 from doc_anonymizer.text_utils import DocumentTextUtils
+
+ensure_sibling_path("TextAnonymizer")
+from text_anonymizer.config import AnonymizerConfig as _CoreAnonConfig  # noqa: E402
+
+_DEFAULT_LEXICONS: Dict[str, str] = {}
+
+
+def get_shared_lexicon_path(key: str) -> str:
+    """Retourne le chemin d'un lexique embarqué dans text_anonymizer."""
+    if not _DEFAULT_LEXICONS:
+        core_cfg = _CoreAnonConfig()
+        _DEFAULT_LEXICONS["first_names_file"] = core_cfg.first_names_file
+        _DEFAULT_LEXICONS["locations_file"] = core_cfg.locations_file
+        _DEFAULT_LEXICONS["surname_collisions_file"] = core_cfg.surname_collisions_file
+        _DEFAULT_LEXICONS["excluded_words_file"] = core_cfg.excluded_words_file
+    return _DEFAULT_LEXICONS.get(key, "")
 
 
 def resolve_ini_path(
@@ -19,9 +36,21 @@ def resolve_ini_path(
 ) -> str:
     """Résout un chemin déclaré dans le fichier INI relativement à base_dir."""
     raw_val: str = parser.get(section, key, fallback=default).strip()
-    if os.path.isabs(raw_val):
-        return os.path.normpath(raw_val)
-    return os.path.normpath(os.path.join(base_dir, raw_val))
+    resolved: str = (
+        os.path.normpath(raw_val)
+        if os.path.isabs(raw_val)
+        else os.path.normpath(os.path.join(base_dir, raw_val))
+    )
+    if key in {
+        "first_names_file",
+        "locations_file",
+        "surname_collisions_file",
+        "excluded_words_file",
+    } and not os.path.exists(resolved):
+        shared_p: str = get_shared_lexicon_path(key)
+        if shared_p and os.path.exists(shared_p):
+            return os.path.normpath(shared_p)
+    return resolved
 
 
 def load_or_create_secret_salt(parser: configparser.ConfigParser, base_dir: str) -> str:

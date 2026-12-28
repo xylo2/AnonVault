@@ -12,6 +12,10 @@ from doc_anonymizer.gui_deanon_table_helpers import (
     render_deanon_treeview,
     sync_deanon_row_selection,
 )
+from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
+
+ensure_sibling_path("TextAnonymizer")
+from text_anonymizer import AiFollowupPromptBuilder  # noqa: E402
 
 
 class GuiDeanonActionsMixin:
@@ -232,7 +236,6 @@ class GuiDeanonActionsMixin:
 
     def _open_ai_followup_dialog(self) -> None:
         """Ouvre l'assistant de requête IA de suivi à l'étape 9."""
-        from doc_anonymizer.ai_followup_prompt import AiFollowupPromptBuilder
         from doc_anonymizer.deanonymizer import DocumentDeanonymizer
         from doc_anonymizer.gui_ai_followup_dialog import AiFollowupPromptDialog
 
