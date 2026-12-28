@@ -119,7 +119,7 @@ class GuiWindowLifecycleMixin:
                 pass
         if hasattr(self, "sidebar"):
             try:
-                self.sidebar.configure(width=int(round(236 * max(1.0, scale))))  # type: ignore[attr-defined]
+                self.sidebar.configure(width=int(round(212 * max(1.0, scale))))  # type: ignore[attr-defined]
             except tk.TclError:
                 pass
         if hasattr(self, "_sync_header_and_sidebar"):

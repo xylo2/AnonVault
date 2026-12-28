@@ -14,6 +14,8 @@ from doc_anonymizer.log_sanitizer import TechnicalLogSanitizer
 class GuiRunnerProgressMixin:
     """Gère la barre de progression, les tuiles statistiques et le journal."""
 
+    INVENTORY_LINE_RE = re.compile(r"^Inventaire\s*:\s*(\d+)\s*fichier\(s\)")
+    READING_LINE_RE = re.compile(r"^\[(\d+)/(\d+)\]\s*Lecture en cours\s*:\s*(.+)$")
     PROGRESS_LINE_RE = re.compile(r"^\[(\d+)/(\d+)\]\s*Extrait\s*:\s*(.+)$")
     ANON_PROGRESS_RE = re.compile(r"^\[Anonymisation\s+(\d+)/(\d+)\]\s*(.+)$")
     STATS_LIVE_PREFIX = "[STATS_LIVE]"
@@ -115,13 +117,19 @@ class GuiRunnerProgressMixin:
         self._set_background_task("pipeline_run", "" if on_run_page else summary)  # type: ignore[attr-defined]
 
     def _update_phase_progress_ui(
-        self, phase_label: str, cur_i: int, tot_i: int, item_name: str
+        self,
+        phase_label: str,
+        cur_i: int,
+        tot_i: int,
+        item_name: str,
+        in_flight: bool = False,
     ) -> None:
         """Synchronise la barre de progression, le libellé et la bannière."""
         self._ensure_run_page_ready()
         self._cancel_startup_progress_timer()
         safe_item: str = self._sanitize_technical_log(item_name)
-        pct: float = min(100.0, max(1.0, (cur_i / max(1, tot_i)) * 100.0))
+        done_i: int = max(0, cur_i - 1) if in_flight else cur_i
+        pct: float = min(100.0, max(1.0, (done_i / max(1, tot_i)) * 100.0))
         if hasattr(self, "progress"):
             self.progress.stop()  # type: ignore[attr-defined]
             self.progress.configure(mode="determinate", maximum=100.0, value=pct)  # type: ignore[attr-defined]
@@ -146,6 +154,23 @@ class GuiRunnerProgressMixin:
             self.log_text.insert("end", safe_line + "\n")  # type: ignore[attr-defined]
             self.log_text.see("end")  # type: ignore[attr-defined]
             self.log_text.configure(state="disabled")  # type: ignore[attr-defined]
+        m_inv = self.INVENTORY_LINE_RE.match(stripped)
+        if m_inv and hasattr(self, "run_progress_label_var"):
+            self._cancel_startup_progress_timer()
+            self.run_progress_label_var.set(  # type: ignore[attr-defined]
+                f"Inventaire terminé : {m_inv.group(1)} fichier(s) à analyser..."
+            )
+            return
+        m_read = self.READING_LINE_RE.match(stripped)
+        if m_read:
+            self._update_phase_progress_ui(
+                "Lecture",
+                int(m_read.group(1)),
+                int(m_read.group(2)),
+                m_read.group(3).strip(),
+                in_flight=True,
+            )
+            return
         m_ext = self.PROGRESS_LINE_RE.match(stripped)
         if m_ext:
             self._update_phase_progress_ui(

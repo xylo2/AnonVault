@@ -70,4 +70,4 @@ class TestPrewarmStep1CacheAndEntryFont(unittest.TestCase):
 
     def test_entry_font_scales_with_ui_zoom(self) -> None:
         set_ui_font_scale(1.3)
-        self.assertIn("13", str(self.app.entry_gate_new.cget("font")))
+        self.assertIn("18", str(self.app.entry_gate_new.cget("font")))

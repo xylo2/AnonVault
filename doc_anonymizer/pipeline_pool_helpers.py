@@ -169,6 +169,60 @@ def run_mp_anonymization_pool(
     return processed_count
 
 
+def _format_size_mb(file_path: str) -> str:
+    """Retourne la taille lisible en Mo d'un fichier source."""
+    try:
+        size_mb: float = os.path.getsize(file_path) / (1024.0 * 1024.0)
+        if size_mb >= 1.0:
+            return f" ({size_mb:.0f} Mo)"
+    except OSError:
+        pass
+    return ""
+
+
+def _extract_single_with_notice(
+    extractor: DocumentExtractionRunner,
+    file_path: str,
+    idx_hint: int,
+    total_f: int,
+    target_phones: Dict[str, str],
+    allowed_emails: Set[str],
+    already_ext: Set[str],
+    sms_proc: Set[str],
+    disc_p: Set[str],
+    disc_e: Set[str],
+) -> List[str]:
+    """Annonce la lecture d'une archive/pièce avant de lancer l'extraction."""
+    label: str = f"{os.path.basename(file_path)}{_format_size_mb(file_path)}"
+    print(f"[{idx_hint}/{total_f}] Lecture en cours : {label}", flush=True)
+    return extractor.process_single_file(
+        file_path,
+        target_phones,
+        allowed_emails,
+        already_ext,
+        sms_proc,
+        disc_p,
+        disc_e,
+    )
+
+
+def _emit_extraction_live_counter(
+    anonymizer: Optional[DocumentAnonymizationRunner], total_gen: int
+) -> None:
+    """Actualise en direct le compteur des documents traités."""
+    if anonymizer is not None:
+        emit_live_stats(anonymizer, extracted_override=total_gen)
+        return
+    stats_empty: Dict[str, int] = {
+        "docs": total_gen,
+        "names": 0,
+        "coords": 0,
+        "ids": 0,
+        "locs": 0,
+    }
+    print(f"[STATS_LIVE] {json.dumps(stats_empty)}", flush=True)
+
+
 def extract_sources_parallel(
     config: PipelineConfig,
     extractor: DocumentExtractionRunner,
@@ -191,8 +245,11 @@ def extract_sources_parallel(
         print(f"Inventaire : {total_f} fichier(s) ({workers} thread(s)).", flush=True)
         futs = {
             executor.submit(
-                extractor.process_single_file,
+                _extract_single_with_notice,
+                extractor,
                 fp,
+                idx_pos,
+                total_f,
                 target_phones,
                 allowed_emails,
                 already_ext,
@@ -200,7 +257,7 @@ def extract_sources_parallel(
                 disc_p,
                 disc_e,
             ): fp
-            for fp in files
+            for idx_pos, fp in enumerate(files, start=1)
         }
         pending = set(futs.keys())
         while pending:
@@ -210,23 +267,15 @@ def extract_sources_parallel(
                 continue
             for f in done_b:
                 pending.remove(f)
-                total_gen += len(f.result())
+                added_docs: int = len(f.result())
+                total_gen += added_docs
                 idx: int = total_f - len(pending)
                 print(
-                    f"[{idx}/{total_f}] Extrait : {os.path.basename(futs[f])}",
+                    f"[{idx}/{total_f}] Extrait : {os.path.basename(futs[f])} "
+                    f"(+{added_docs} pièce(s), total {total_gen})",
                     flush=True,
                 )
-                if anonymizer is not None:
-                    emit_live_stats(anonymizer, extracted_override=total_gen)
-                else:
-                    stats_empty: Dict[str, int] = {
-                        "docs": total_gen,
-                        "names": 0,
-                        "coords": 0,
-                        "ids": 0,
-                        "locs": 0,
-                    }
-                    print(f"[STATS_LIVE] {json.dumps(stats_empty)}", flush=True)
+                _emit_extraction_live_counter(anonymizer, total_gen)
         executor.shutdown(wait=True)
     except KeyboardInterrupt:
         stop_event.set()

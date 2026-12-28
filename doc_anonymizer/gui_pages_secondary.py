@@ -44,8 +44,8 @@ class GuiSecondaryPagesMixin(
         parent = self.pages["mode"]
         grid = tk.Frame(parent, bg=UI_COLORS["bg"])
         grid.pack(fill="both", expand=True, pady=(0, 8))
-        grid.columnconfigure(0, weight=1)
-        grid.columnconfigure(1, weight=1)
+        grid.columnconfigure(0, weight=1, uniform="mode")
+        grid.columnconfigure(1, weight=1, uniform="mode")
         ia_desc: str = (
             "• Masque identités, téléphones, e-mails, NIR et IBAN.\n"
             "• Audit humain Avant/Après inclus.\n"
@@ -83,7 +83,7 @@ class GuiSecondaryPagesMixin(
                 text_color="#334155",
                 font=("Segoe UI", 10),
                 justify="left",
-                wraplength=350,
+                wraplength=310,
             ).pack(anchor="w", padx=18, pady=(0, 14))
             make_styled_button(
                 left,
@@ -117,7 +117,7 @@ class GuiSecondaryPagesMixin(
                 text_color="#334155",
                 font=("Segoe UI", 10),
                 justify="left",
-                wraplength=350,
+                wraplength=310,
             ).pack(anchor="w", padx=18, pady=(0, 14))
             make_styled_button(
                 right,
@@ -209,33 +209,35 @@ class GuiSecondaryPagesMixin(
             variant="secondary",
         ).pack(side="left")
 
-    def _build_page_run(self) -> None:
-        """Construit l'écran de lancement et de suivi du traitement."""
-        parent = self.pages["run"]
-        card = make_card(
-            parent,
-            title="Lancer le traitement et suivre la protection en temps réel",
-            subtitle="Cliquez sur le bouton principal. Les compteurs évoluent en direct.",
-            accent_color="#2563eb",
-        )
-        btn_row = tk.Frame(card, bg=UI_COLORS["card"])
-        btn_row.pack(fill="x", pady=(0, 8))
+    def _build_run_action_rows(self, card: tk.Frame) -> None:
+        """Construit les boutons d'action sur 2 lignes pour éviter tout débordement."""
+        row_main = tk.Frame(card, bg=UI_COLORS["card"])
+        row_main.pack(fill="x", pady=(0, 6))
         self.btn_main_run = make_styled_button(
-            btn_row,
+            row_main,
             text="Lancer l'extraction et l'anonymisation",
             command=self._start_primary_workflow_job,  # type: ignore[attr-defined]
             variant="primary",
         )
         self.btn_main_run.pack(side="left", padx=(0, 8))
+        self.btn_stop = make_styled_button(
+            row_main,
+            text="Arrêter",
+            command=self._stop_current_job,
+            variant="secondary",  # type: ignore[attr-defined]
+        )
+        self.btn_stop.pack(side="left")
+        row_sec = tk.Frame(card, bg=UI_COLORS["card"])
+        row_sec.pack(fill="x", pady=(0, 8))
         self.btn_fast_reanon = make_styled_button(
-            btn_row,
+            row_sec,
             text="Ré-anonymiser uniquement",
             command=lambda: self._start_job("reset_anonymize_only"),  # type: ignore[attr-defined]
             variant="secondary",
         )
         self.btn_fast_reanon.pack(side="left", padx=(0, 8))
         self.btn_reset_processing = make_styled_button(
-            btn_row,
+            row_sec,
             text="Réinitialiser le traitement...",
             command=self._confirm_and_reset_processing,  # type: ignore[attr-defined]
             variant="danger_soft",
@@ -245,19 +247,23 @@ class GuiSecondaryPagesMixin(
             ),  # fmt: skip
         )
         self.btn_reset_processing.pack(side="left", padx=(0, 8))
-        self.btn_stop = make_styled_button(
-            btn_row,
-            text="Arrêter",
-            command=self._stop_current_job,
-            variant="secondary",  # type: ignore[attr-defined]
-        )
-        self.btn_stop.pack(side="left")
         make_styled_button(
-            btn_row,
+            row_sec,
             text="Journal technique",
             command=self._toggle_log_panel,  # type: ignore[attr-defined]
             variant="secondary",
-        ).pack(side="right")
+        ).pack(side="left")
+
+    def _build_page_run(self) -> None:
+        """Construit l'écran de lancement et de suivi du traitement."""
+        parent = self.pages["run"]
+        card = make_card(
+            parent,
+            title="Lancer le traitement et suivre la protection en temps réel",
+            subtitle="Cliquez sur le bouton principal. Les compteurs évoluent en direct.",
+            accent_color="#2563eb",
+        )
+        self._build_run_action_rows(card)
         self.run_progress_label_var = tk.StringVar(value="Prêt à démarrer (0 %).")
         self.lbl_run_progress = tk.Label(
             card,
@@ -265,9 +271,21 @@ class GuiSecondaryPagesMixin(
             bg=UI_COLORS["card"],
             fg="#1e40af",
             font=("Segoe UI", scaled_size(10), "bold"),
+            anchor="w",
+            justify="left",
+            wraplength=680,
         )
-        self.lbl_run_progress.pack(anchor="w", pady=(0, 6))
+        self.lbl_run_progress.pack(anchor="w", fill="x", pady=(0, 6))
         register_scalable_font(self.lbl_run_progress, "Segoe UI", 10, "bold")
+        card.bind(
+            "<Configure>",
+            lambda e: (
+                self.lbl_run_progress.configure(wraplength=max(280, e.width - 40))
+                if getattr(e, "width", 0) > 100
+                else None
+            ),
+            add="+",
+        )
         self.progress = ttk.Progressbar(
             card, mode="determinate", maximum=100.0, value=0.0
         )
@@ -282,7 +300,7 @@ class GuiSecondaryPagesMixin(
             padx=12,
             pady=8,
             justify="left",
-            wraplength=780,
+            wraplength=680,
         )
         self.btn_review_discovered = make_styled_button(
             card,
@@ -293,7 +311,7 @@ class GuiSecondaryPagesMixin(
         tiles_grid = tk.Frame(parent, bg=UI_COLORS["bg"])
         tiles_grid.pack(fill="x", pady=(0, 10))
         for i in range(5):
-            tiles_grid.columnconfigure(i, weight=1)
+            tiles_grid.columnconfigure(i, weight=1, uniform="stats")
         keys = ("docs", "names", "coords", "ids", "locs")
         self.stat_vars = {k: tk.StringVar(value="0") for k in keys}
         tiles_meta = [
@@ -309,7 +327,7 @@ class GuiSecondaryPagesMixin(
                 row=0,
                 column=idx,
                 sticky="nsew",
-                padx=(0 if idx == 0 else 4, 0 if idx == 4 else 4),
+                padx=(0 if idx == 0 else 3, 0 if idx == 4 else 3),
             )
         self.log_text = tk.Text(
             parent,
