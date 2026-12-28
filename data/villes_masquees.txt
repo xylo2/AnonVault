@@ -27,6 +27,9 @@ Saint André sur Orne
 Hérouville
 Herouville
 Hérouville-Saint-Clair
+Herouville St Clair
+Saint-Clair
+St Clair
 Louvigny
 Carpiquet
 Bavent
@@ -102,3 +105,9 @@ Chaville
 Saint-Cloud
 Saint Cloud
 Becon-les-Bruyeres
+La Bouilladisse
+Biot
+Cannes
+Mandelieu
+Cannes-la-Bocca
+Montreuil

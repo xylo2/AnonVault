@@ -19,7 +19,7 @@
 
 ### Lot 3 — Architecture : Rapatriement & suppression des rustines
 * **Commandes d'export (par dépôt cible) :**
-  - Sous-lot B (`TextAnonymizer`) : `export TextAnonymizer -m code` + `export AnonVault -m code -s doc_anonymizer/pdf_visual_redactor.py doc_anonymizer/log_sanitizer.py doc_anonymizer/ai_followup_prompt.py doc_anonymizer/sensitive_masker.py`
+  - Sous-lot B (`TextAnonymizer`) : `export TextAnonymizer -m code` + `export AnonVault -m code -s TODO.md doc_anonymizer/pdf_visual_redactor.py doc_anonymizer/log_sanitizer.py doc_anonymizer/ai_followup_prompt.py doc_anonymizer/sensitive_masker.py`
   - Sous-lot C (`TestsRunner`) : `export TestsRunner -m code` + `export AnonVault -m code -s tools/check_code_rules.py tools/fix_docs_and_svg_urls.py tools/run_tests_clip.py doc_anonymizer/extraction_runner.py doc_anonymizer/gui_widgets.py`
 - [ ] Rapatrier les briques métier restantes et supprimer les
   adaptateurs de compatibilité (`sensitive_masker.py`,
