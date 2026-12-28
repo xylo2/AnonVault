@@ -120,8 +120,40 @@ ne doit plus être remise en question lors des sessions suivantes.
 
 ---
 
-## 5. Fonctionnalités explicitement abandonnées
+## 5. Découpage des lots de sortie IA (Étapes 6 & 8)
 
-### 5.1 Journal d'audit horodaté des actions utilisateur
+### 5.1 Sélecteur de volume de lot à l'Étape 6 (Option B)
+* **Règle validée (Option B)** :
+  * Sur l'écran **Étape 6 — Extraction et traitement** (uniquement
+    en **Mode IA**), un menu déroulant propose 3 gabarits fixes :
+    **`Lot léger (~25 000 tokens)`**, **`Lot standard (~60 000 tokens)`**
+    *(par défaut)* et **`Grand contexte (~150 000 tokens)`**.
+  * La saisie d'un plafond personnalisé en tokens reste réservée à
+    la fenêtre **Paramètres du dossier**.
+
+### 5.2 Budget par dossier `batch_XX/` et scission propre (Option A)
+* **Règle validée (Option A)** :
+  * Chaque répertoire `batch_XX/` cumule des fichiers anonymisés
+    jusqu'à atteindre le budget global en tokens sélectionné, puis
+    bascule sur le répertoire suivant.
+  * Lorsqu'une pièce unique dépasse le budget d'un lot, elle est
+    scindée automatiquement en parties numérotées (`_partie_01.txt`,
+    `_partie_02.txt`...) en coupant uniquement entre deux messages,
+    e-mails ou paragraphes (jamais au milieu d'un échange), avec
+    répétition de l'en-tête source en tête de chaque partie.
+
+### 5.3 Exploitation des lots par dossier à l'Étape 8 (Option A)
+* **Règle validée (Option A)** :
+  * L'Étape 8 liste chaque répertoire `batch_XX/` généré avec son
+    nombre de fichiers et son **poids estimé en tokens**, ainsi que
+    deux actions directes : **« Ouvrir le dossier »** et **« Copier
+    la requête IA avec ce lot »** (pré-remplissant le modèle de
+    requête choisi avec la référence exacte du lot).
+
+---
+
+## 6. Fonctionnalités explicitement abandonnées
+
+### 6.1 Journal d'audit horodaté des actions utilisateur
 * **Statut : Abandonné** — Ne pas implémenter de journal
   d'historique des actions utilisateur (`audits/user_actions.log`).

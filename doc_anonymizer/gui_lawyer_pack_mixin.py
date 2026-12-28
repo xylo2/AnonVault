@@ -8,7 +8,8 @@ import sys
 import threading
 import tkinter as tk
 from tkinter import messagebox
-from typing import Any, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
+from doc_anonymizer.batch_splitter import summarize_batch_folders
 from doc_anonymizer.config_manager import PipelineConfig
 
 
@@ -20,17 +21,91 @@ class GuiLawyerPackMixin:
     status_var: tk.StringVar
     workflow_mode: str
 
+    def _refresh_export_ia_batches(self) -> None:
+        """Actualise le sélecteur des répertoires batch_XX et leur poids en tokens."""
+        if not hasattr(self, "export_batch_dropdown"):
+            return
+        ini_path: str = self.current_ini_var.get()
+        results_dir: str = (
+            self.controller.resolve_workspace_paths(ini_path)["results_dir"]
+            if ini_path
+            else ""
+        )
+        batches: List[Dict[str, Any]] = summarize_batch_folders(results_dir)
+        self._export_batches_map: Dict[str, Dict[str, Any]] = {}
+        options: List[str] = []
+        for idx, info in enumerate(batches, start=1):
+            tok_fmt: str = f"{int(info['tokens']):,}".replace(",", " ")
+            label: str = (
+                f"{info['name']} ({idx}/{len(batches)}) — "
+                f"{info['file_count']} fichier(s) (~{tok_fmt} tokens)"
+            )
+            self._export_batches_map[label] = info
+            options.append(label)
+        if not options:
+            options = ["Aucun lot généré pour l'instant"]
+        dd = self.export_batch_dropdown  # type: ignore[attr-defined]
+        if hasattr(dd, "set_values"):
+            dd.set_values(options)
+        elif hasattr(dd, "configure"):
+            try:
+                dd.configure(values=options)
+            except tk.TclError:
+                pass
+        choice_var = self.export_batch_choice_var  # type: ignore[attr-defined]
+        if choice_var.get() not in options:
+            choice_var.set(options[0])
+
+    def _open_selected_export_batch(self) -> None:
+        """Ouvre le répertoire batch_XX sélectionné à l'Étape 8."""
+        self._refresh_export_ia_batches()
+        choice: str = self.export_batch_choice_var.get()  # type: ignore[attr-defined]
+        info = getattr(self, "_export_batches_map", {}).get(choice)
+        if not info:
+            self._open_workspace_folder("results_dir")  # type: ignore[attr-defined]
+            return
+        self._open_path_in_os(info["path"])  # type: ignore[attr-defined]
+
+    def _copy_prompt_with_selected_batch(self) -> None:
+        """Copie la requête IA pré-remplie avec l'identifiant du lot choisi."""
+        if hasattr(self, "_ensure_page_built"):
+            self._ensure_page_built("export")  # type: ignore[attr-defined]
+        self._refresh_export_ia_batches()
+        preview = self.txt_prompt_preview  # type: ignore[attr-defined]
+        base_txt: str = preview.get("1.0", "end-1c").strip()
+        if not base_txt:
+            return
+        choice: str = self.export_batch_choice_var.get()  # type: ignore[attr-defined]
+        batches_map: Dict[str, Dict[str, Any]] = getattr(
+            self, "_export_batches_map", {}
+        )
+        info = batches_map.get(choice)
+        total_lots: int = max(1, len(batches_map))
+        if info:
+            lot_idx: int = list(batches_map.keys()).index(choice) + 1
+            header: str = (
+                f"[TRANSMISSION DU LOT {info['name']} ({lot_idx}/{total_lots}) — "
+                f"{info['file_count']} fichier(s), ~{info['tokens']} tokens]\n\n"
+            )
+            final_txt: str = f"{header}{base_txt}"
+        else:
+            final_txt = base_txt
+        self.clipboard_clear()  # type: ignore[attr-defined]
+        self.clipboard_append(final_txt)  # type: ignore[attr-defined]
+        self.status_var.set("Requête IA pré-remplie avec le lot copiée !")
+        messagebox.showinfo("Copié", "La requête IA avec le lot a été copiée.")
+
     def _update_export_mode_visibility(self) -> None:
         """Affiche le panneau d'export correspondant au mode actif."""
         if hasattr(self, "_ensure_page_built"):
             self._ensure_page_built("export")  # type: ignore[attr-defined]
         self.frame_export_ia.pack_forget()  # type: ignore[attr-defined]
         self.frame_export_lawyer.pack_forget()  # type: ignore[attr-defined]
-        target = (
-            self.frame_export_lawyer  # type: ignore[attr-defined]
-            if self.workflow_mode == "lawyer"
-            else self.frame_export_ia  # type: ignore[attr-defined]
-        )
+        if self.workflow_mode == "lawyer":
+            target = self.frame_export_lawyer  # type: ignore[attr-defined]
+        else:
+            self._refresh_export_ia_batches()
+            target = self.frame_export_ia  # type: ignore[attr-defined]
         target.pack(fill="both", expand=True)
 
     def _on_prompt_selected(self, _event: object = None) -> None:
@@ -42,14 +117,16 @@ class GuiLawyerPackMixin:
         idx: int = next((i for i, (lbl, _) in enumerate(templates) if lbl == choice), 0)
         if 0 <= idx < len(templates):
             _, body = templates[idx]
-            self.txt_prompt_preview.delete("1.0", "end")  # type: ignore[attr-defined]
-            self.txt_prompt_preview.insert("1.0", body)  # type: ignore[attr-defined]
+            preview = self.txt_prompt_preview  # type: ignore[attr-defined]
+            preview.delete("1.0", "end")
+            preview.insert("1.0", body)
 
     def _copy_selected_prompt(self) -> None:
         """Copie la requête IA affichée dans le presse-papiers."""
         if hasattr(self, "_ensure_page_built"):
             self._ensure_page_built("export")  # type: ignore[attr-defined]
-        txt: str = self.txt_prompt_preview.get("1.0", "end-1c").strip()  # type: ignore[attr-defined]
+        preview = self.txt_prompt_preview  # type: ignore[attr-defined]
+        txt: str = preview.get("1.0", "end-1c").strip()
         if txt:
             self.clipboard_clear()  # type: ignore[attr-defined]
             self.clipboard_append(txt)  # type: ignore[attr-defined]
@@ -98,7 +175,8 @@ class GuiLawyerPackMixin:
         """Résout la liste des pièces filtrées par l'IA pour le Pack Avocat."""
         if self.lawyer_filter_mode_var.get() != "ai_list":  # type: ignore[attr-defined]
             return None
-        raw_list: str = self.txt_ai_pieces_list.get("1.0", "end-1c").strip()  # type: ignore[attr-defined]
+        pieces_box = self.txt_ai_pieces_list  # type: ignore[attr-defined]
+        raw_list: str = pieces_box.get("1.0", "end-1c").strip()
         selected_set = self.controller.resolve_ai_selected_extracted_files(
             ini_path, raw_list
         )

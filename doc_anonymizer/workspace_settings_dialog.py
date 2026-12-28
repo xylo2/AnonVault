@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Gestion et dialogue de configuration d'un dossier de travail."""
+"""Fenêtre modale de configuration d'un dossier de travail."""
 
-import configparser
-import os
 import tkinter as tk
 from typing import Any, Callable, Dict, Optional, Tuple
 from doc_anonymizer import gui_widgets as _gw
@@ -16,129 +14,7 @@ from doc_anonymizer.gui_widgets import (
     register_scalable_font,
     scaled_size,
 )
-
-
-class WorkspaceSettingsManager:
-    """Lit et sauvegarde les paramètres d'extraction et d'anonymisation."""
-
-    WHISPER_MODELS = ["tiny", "base", "small", "medium"]
-
-    @staticmethod
-    def load_settings(ini_path: str) -> Dict[str, Any]:
-        """Charge les paramètres d'anonymisation et d'extraction depuis config.ini."""
-        cfg = configparser.ConfigParser()
-        if ini_path and os.path.isfile(ini_path):
-            cfg.read(ini_path, encoding="utf-8")
-        return {
-            "masked_birth_dates": cfg.get(
-                "anonymization", "masked_birth_dates", fallback=""
-            ).strip(),
-            "numbered_placeholders": cfg.getboolean(
-                "anonymization", "numbered_placeholders", fallback=False
-            ),
-            "mask_ssn": cfg.getboolean("anonymization", "mask_ssn", fallback=True),
-            "mask_addresses": cfg.getboolean(
-                "anonymization", "mask_addresses", fallback=True
-            ),
-            "mask_financial_and_admin_ids": cfg.getboolean(
-                "anonymization", "mask_financial_and_admin_ids", fallback=True
-            ),
-            "mask_urls": cfg.getboolean("anonymization", "mask_urls", fallback=True),
-            "visual_pdf_redaction": cfg.getboolean(
-                "anonymization", "visual_pdf_redaction", fallback=False
-            ),
-            "clean_metadata_before_export": cfg.getboolean(
-                "anonymization", "clean_metadata_before_export", fallback=True
-            ),
-            "extra_locations": cfg.get(
-                "anonymizer", "extra_locations", fallback=""
-            ).strip(),
-            "enable_ocr": cfg.getboolean("extraction", "enable_ocr", fallback=True),
-            "enable_audio": cfg.getboolean("extraction", "enable_audio", fallback=True),
-            "enable_diarization": cfg.getboolean(
-                "extraction", "enable_diarization", fallback=True
-            ),
-            "whisper_model": cfg.get(
-                "extraction", "whisper_model", fallback="base"
-            ).strip()
-            or "base",
-            "date_from": cfg.get("extraction", "date_from", fallback="").strip(),
-            "date_to": cfg.get("extraction", "date_to", fallback="").strip(),
-        }
-
-    @staticmethod
-    def save_settings(ini_path: str, values: Dict[str, Any]) -> None:
-        """Sauvegarde les paramètres d'anonymisation et d'extraction dans config.ini."""
-        cfg = configparser.ConfigParser()
-        if ini_path and os.path.isfile(ini_path):
-            cfg.read(ini_path, encoding="utf-8")
-        for sec in ("anonymization", "anonymizer", "extraction"):
-            if not cfg.has_section(sec):
-                cfg.add_section(sec)
-        cfg.set(
-            "anonymization",
-            "masked_birth_dates",
-            str(values.get("masked_birth_dates") or "").strip(),
-        )
-        cfg.set(
-            "anonymization",
-            "numbered_placeholders",
-            "true" if values.get("numbered_placeholders") else "false",
-        )
-        cfg.set(
-            "anonymization", "mask_ssn", "true" if values.get("mask_ssn") else "false"
-        )
-        cfg.set(
-            "anonymization",
-            "mask_addresses",
-            "true" if values.get("mask_addresses") else "false",
-        )
-        cfg.set(
-            "anonymization",
-            "mask_financial_and_admin_ids",
-            "true" if values.get("mask_financial_and_admin_ids") else "false",
-        )
-        cfg.set(
-            "anonymization", "mask_urls", "true" if values.get("mask_urls") else "false"
-        )
-        cfg.set(
-            "anonymization",
-            "visual_pdf_redaction",
-            "true" if values.get("visual_pdf_redaction") else "false",
-        )
-        cfg.set(
-            "anonymization",
-            "clean_metadata_before_export",
-            "true" if values.get("clean_metadata_before_export", True) else "false",
-        )
-        cfg.set(
-            "anonymizer",
-            "extra_locations",
-            str(values.get("extra_locations") or "").strip(),
-        )
-        cfg.set(
-            "extraction", "enable_ocr", "true" if values.get("enable_ocr") else "false"
-        )
-        cfg.set(
-            "extraction",
-            "enable_audio",
-            "true" if values.get("enable_audio") else "false",
-        )
-        cfg.set(
-            "extraction",
-            "enable_diarization",
-            "true" if values.get("enable_diarization", True) else "false",
-        )
-        cfg.set("extraction", "date_from", str(values.get("date_from") or "").strip())
-        cfg.set("extraction", "date_to", str(values.get("date_to") or "").strip())
-        wm: str = str(values.get("whisper_model") or "base").strip()
-        cfg.set(
-            "extraction",
-            "whisper_model",
-            wm if wm in WorkspaceSettingsManager.WHISPER_MODELS else "base",
-        )
-        with open(ini_path, "w", encoding="utf-8") as f_out:
-            cfg.write(f_out)
+from doc_anonymizer.workspace_settings_store import WorkspaceSettingsManager
 
 
 class WorkspaceSettingsDialog(tk.Toplevel):
@@ -200,6 +76,50 @@ class WorkspaceSettingsDialog(tk.Toplevel):
             variant="primary",
         ).pack(side="right", padx=(0, 8))
 
+    def _build_anon_checkboxes(self, card_anon: tk.Frame, data: Dict[str, Any]) -> None:
+        """Ajoute les cases à cocher de protection et de réversibilité."""
+        self.numbered_var = tk.BooleanVar(value=bool(data["numbered_placeholders"]))
+        self.ssn_var = tk.BooleanVar(value=bool(data["mask_ssn"]))
+        self.addr_var = tk.BooleanVar(value=bool(data["mask_addresses"]))
+        self.fin_var = tk.BooleanVar(value=bool(data["mask_financial_and_admin_ids"]))
+        self.url_var = tk.BooleanVar(value=bool(data["mask_urls"]))
+        self.visual_pdf_var = tk.BooleanVar(value=bool(data["visual_pdf_redaction"]))
+        self.clean_meta_var = tk.BooleanVar(
+            value=bool(data.get("clean_metadata_before_export", True))
+        )
+        items = (
+            (
+                self.numbered_var,
+                "Balises numérotées ([LIEU_01], [DATE_01]) pour désanonymisation"
+                " exacte",
+            ),
+            (self.ssn_var, "Masquer les numéros de Sécurité sociale (NIR)"),
+            (self.addr_var, "Masquer les adresses postales et établissements"),
+            (
+                self.fin_var,
+                "Masquer IBAN, références bancaires, CNI, plaques et dossiers",
+            ),
+            (self.url_var, "Masquer les liens web (URLs)"),
+            (
+                self.visual_pdf_var,
+                "Caviardage PDF visuel irréversible (rectangles noirs sur copies PDF)",
+            ),
+            (
+                self.clean_meta_var,
+                "Nettoyer les métadonnées cachées avant export (EXIF/GPS, auteur"
+                " Word/PDF)",
+            ),
+        )
+        for var, txt in items:
+            tk.Checkbutton(
+                card_anon,
+                text=txt,
+                variable=var,
+                bg=UI_COLORS["card"],
+                fg=UI_COLORS["text"],
+                font=("Segoe UI", 9),
+            ).pack(anchor="w")
+
     def _build_anon_card(self, body: tk.Frame, data: Dict[str, Any]) -> None:
         """Construit la carte des options d'anonymisation et de réversibilité."""
         card_anon = make_card(
@@ -233,50 +153,22 @@ class WorkspaceSettingsDialog(tk.Toplevel):
             width=460,
             placeholder="Ex. Ville-Alpha, Bourg-Beta",
         ).pack(anchor="w", pady=(3, 8))
-        self.numbered_var = tk.BooleanVar(value=bool(data["numbered_placeholders"]))
-        self.ssn_var = tk.BooleanVar(value=bool(data["mask_ssn"]))
-        self.addr_var = tk.BooleanVar(value=bool(data["mask_addresses"]))
-        self.fin_var = tk.BooleanVar(value=bool(data["mask_financial_and_admin_ids"]))
-        self.url_var = tk.BooleanVar(value=bool(data["mask_urls"]))
-        self.visual_pdf_var = tk.BooleanVar(value=bool(data["visual_pdf_redaction"]))
-        self.clean_meta_var = tk.BooleanVar(
-            value=bool(data.get("clean_metadata_before_export", True))
+        row_tok = tk.Frame(card_anon, bg=UI_COLORS["card"])
+        row_tok.pack(fill="x", pady=(0, 6))
+        tk.Label(
+            row_tok,
+            text="Volume maximal par dossier batch IA (en tokens) :",
+            bg=UI_COLORS["card"],
+            fg=UI_COLORS["text"],
+            font=("Segoe UI", 9, "bold"),
+        ).pack(side="left")
+        self.max_tokens_var = tk.StringVar(
+            value=str(data.get("max_batch_tokens", 60000))
         )
-        for var, txt in (
-            (
-                self.numbered_var,
-                (
-                    "Balises numérotées ([LIEU_01], [DATE_01]) pour désanonymisation"
-                    " exacte"
-                ),  # fmt: skip
-            ),
-            (self.ssn_var, "Masquer les numéros de Sécurité sociale (NIR)"),
-            (self.addr_var, "Masquer les adresses postales et établissements"),
-            (
-                self.fin_var,
-                "Masquer IBAN, références bancaires, CNI, plaques et dossiers",
-            ),
-            (self.url_var, "Masquer les liens web (URLs)"),
-            (
-                self.visual_pdf_var,
-                "Caviardage PDF visuel irréversible (rectangles noirs sur copies PDF)",
-            ),
-            (
-                self.clean_meta_var,
-                (
-                    "Nettoyer les métadonnées cachées avant export (EXIF/GPS, auteur"
-                    " Word/PDF)"
-                ),  # fmt: skip
-            ),
-        ):
-            tk.Checkbutton(
-                card_anon,
-                text=txt,
-                variable=var,
-                bg=UI_COLORS["card"],
-                fg=UI_COLORS["text"],
-                font=("Segoe UI", 9),
-            ).pack(anchor="w")
+        make_modern_entry(
+            row_tok, self.max_tokens_var, width=110, placeholder="60000"
+        ).pack(side="left", padx=(8, 0))
+        self._build_anon_checkboxes(card_anon, data)
 
     def _build_extraction_card(self, body: tk.Frame, data: Dict[str, Any]) -> None:
         """Construit la carte des options OCR, transcription vocale et période."""
@@ -336,10 +228,8 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         ).pack(side="left", padx=(8, 0))
         tk.Checkbutton(
             card_ext,
-            text=(
-                "Distinguer automatiquement les interlocuteurs (Interlocuteur_1,"
-                " Interlocuteur_2...)"
-            ),  # fmt: skip
+            text="Distinguer automatiquement les interlocuteurs (Interlocuteur_1,"
+            " Interlocuteur_2...)",
             variable=self.diarization_var,
             bg=UI_COLORS["card"],
             fg=UI_COLORS["text"],
@@ -353,6 +243,7 @@ class WorkspaceSettingsDialog(tk.Toplevel):
             {
                 "masked_birth_dates": self.birth_dates_var.get(),
                 "extra_locations": self.extra_locs_var.get(),
+                "max_batch_tokens": self.max_tokens_var.get(),
                 "numbered_placeholders": self.numbered_var.get(),
                 "mask_ssn": self.ssn_var.get(),
                 "mask_addresses": self.addr_var.get(),

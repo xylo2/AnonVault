@@ -74,8 +74,7 @@
 ### Lot 7 — Ergonomie UI : Tokens, Barre latérale, Tri & Zoom
 * **Commande d'export :**
   `export AnonVault -m code -s doc_anonymizer/gui_sidebar_mixin.py doc_anonymizer/gui_navigation_mixin.py doc_anonymizer/gui_export_page_mixin.py doc_anonymizer/gui_audit_export_mixin.py doc_anonymizer/gui_tables_mixin.py`
-- [ ] Afficher le nombre estimé de tokens IA par lot à l'Étape 8,
-  cocher `✓` les étapes complétées dans la barre latérale,
+- [ ] Cocher `✓` les étapes complétées dans la barre latérale,
   persister le tri des tableaux dans `.ui_preferences.json`,
   adapter le libellé en Mode Avocat et rendre le `wraplength`
   dynamique au zoom.

@@ -12,11 +12,16 @@ from doc_anonymizer.gui_deanon_page_mixin import GuiDeanonPageMixin
 from doc_anonymizer.gui_dossier_builder_page import GuiDossierBuilderPageMixin
 from doc_anonymizer.gui_duplicates_page import GuiDuplicatesPageMixin
 from doc_anonymizer.gui_export_page_mixin import GuiExportPageMixin
+from doc_anonymizer.gui_mode_cards_helper import (
+    build_ctk_mode_card,
+    build_tk_mode_card,
+)
 from doc_anonymizer.gui_widgets import (
     HAS_CTK,
     UI_COLORS,
     ctk,
     make_card,
+    make_modern_dropdown,
     make_stat_tile,
     make_styled_button,
     register_scalable_font,
@@ -34,6 +39,12 @@ class GuiSecondaryPagesMixin(
     """
     Écrans doublons, mode, traitement, audit, export, désanonymisation et dossier IA.
     """
+
+    BATCH_PRESET_TOKENS: Dict[str, int] = {
+        "Lot léger (~25 000 tokens — idéal IA gratuites)": 25000,
+        "Lot standard (~60 000 tokens — recommandé)": 60000,
+        "Grand contexte (~150 000 tokens — Gemini Pro / Claude)": 150000,
+    }
 
     pages: Dict[str, Any]
     controller: Any
@@ -56,161 +67,68 @@ class GuiSecondaryPagesMixin(
             "• OCR sur les images + transcription des audios.\n"
             "• Génère un recueil chronologique numéroté."
         )
-        if use_ctk and ctk is not None:
-            left = ctk.CTkFrame(
-                grid,
-                fg_color="#ffffff",
-                border_width=2,
-                border_color="#2563eb",
-                corner_radius=14,
-            )
-            left.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
-            ctk.CTkLabel(
-                left,
-                text="OPTION A — PRÉ-ANALYSE PAR UNE IA",
-                text_color="#2563eb",
-                font=("Segoe UI", 10, "bold"),
-            ).pack(anchor="w", padx=18, pady=(14, 0))
-            ctk.CTkLabel(
-                left,
-                text="Mode Anonymisé (Protégé)",
-                text_color="#0f172a",
-                font=("Segoe UI", 14, "bold"),
-            ).pack(anchor="w", padx=18, pady=(2, 8))
-            ctk.CTkLabel(
-                left,
-                text=ia_desc,
-                text_color="#334155",
-                font=("Segoe UI", 10),
-                justify="left",
-                wraplength=310,
-            ).pack(anchor="w", padx=18, pady=(0, 14))
-            make_styled_button(
-                left,
-                text="Choisir le Mode IA (Anonymisé) ->",
-                command=lambda: self._set_workflow_mode("ia", navigate=True),  # type: ignore[attr-defined]
-                variant="primary",
-            ).pack(anchor="w", padx=18, pady=(0, 16))
-            right = ctk.CTkFrame(
-                grid,
-                fg_color="#ffffff",
-                border_width=2,
-                border_color="#059669",
-                corner_radius=14,
-            )
-            right.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
-            ctk.CTkLabel(
-                right,
-                text="OPTION B — TRANSMETTRE À MON AVOCAT",
-                text_color="#059669",
-                font=("Segoe UI", 10, "bold"),
-            ).pack(anchor="w", padx=18, pady=(14, 0))
-            ctk.CTkLabel(
-                right,
-                text="Mode Nominatif (Vrais noms)",
-                text_color="#0f172a",
-                font=("Segoe UI", 14, "bold"),
-            ).pack(anchor="w", padx=18, pady=(2, 8))
-            ctk.CTkLabel(
-                right,
-                text=law_desc,
-                text_color="#334155",
-                font=("Segoe UI", 10),
-                justify="left",
-                wraplength=310,
-            ).pack(anchor="w", padx=18, pady=(0, 14))
-            make_styled_button(
-                right,
-                text="Choisir le Mode Avocat (Nominatif) ->",
-                command=lambda: self._set_workflow_mode("lawyer", navigate=True),  # type: ignore[attr-defined]
-                variant="success",
-            ).pack(anchor="w", padx=18, pady=(0, 16))
-        else:
-            left_tk = tk.Frame(
-                grid,
-                bg=UI_COLORS["card"],
-                highlightbackground="#2563eb",
-                highlightthickness=2,
-                padx=16,
-                pady=14,
-            )
-            left_tk.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
-            tk.Label(
-                left_tk,
-                text="OPTION A — PRÉ-ANALYSE PAR UNE IA",
-                bg=UI_COLORS["card"],
-                fg="#2563eb",
-                font=("Segoe UI", 9, "bold"),
-            ).pack(anchor="w")
-            tk.Label(
-                left_tk,
-                text="Mode Anonymisé (Protégé)",
-                bg=UI_COLORS["card"],
-                fg="#0f172a",
-                font=("Segoe UI", 12, "bold"),
-            ).pack(anchor="w", pady=(2, 6))
-            tk.Label(
-                left_tk,
-                text=ia_desc,
-                bg=UI_COLORS["card"],
-                fg="#334155",
-                font=("Segoe UI", 9),
-                justify="left",
-            ).pack(anchor="w", pady=(0, 12))
-            make_styled_button(
-                left_tk,
-                text="Choisir le Mode IA (Anonymisé) ->",
-                command=lambda: self._set_workflow_mode("ia", navigate=True),  # type: ignore[attr-defined]
-                variant="primary",
-            ).pack(anchor="w")
-            right_tk = tk.Frame(
-                grid,
-                bg=UI_COLORS["card"],
-                highlightbackground="#059669",
-                highlightthickness=2,
-                padx=16,
-                pady=14,
-            )
-            right_tk.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
-            tk.Label(
-                right_tk,
-                text="OPTION B — TRANSMETTRE À MON AVOCAT",
-                bg=UI_COLORS["card"],
-                fg="#059669",
-                font=("Segoe UI", 9, "bold"),
-            ).pack(anchor="w")
-            tk.Label(
-                right_tk,
-                text="Mode Nominatif (Vrais noms)",
-                bg=UI_COLORS["card"],
-                fg="#0f172a",
-                font=("Segoe UI", 12, "bold"),
-            ).pack(anchor="w", pady=(2, 6))
-            tk.Label(
-                right_tk,
-                text=law_desc,
-                bg=UI_COLORS["card"],
-                fg="#334155",
-                font=("Segoe UI", 9),
-                justify="left",
-            ).pack(anchor="w", pady=(0, 12))
-            make_styled_button(
-                right_tk,
-                text="Choisir le Mode Avocat (Nominatif) ->",
-                command=lambda: self._set_workflow_mode("lawyer", navigate=True),  # type: ignore[attr-defined]
-                variant="success",
-            ).pack(anchor="w")
+        builder = build_ctk_mode_card if use_ctk else build_tk_mode_card
+        builder(
+            grid,
+            0,
+            (0, 8),
+            "#2563eb",
+            "OPTION A — PRÉ-ANALYSE PAR UNE IA",
+            "Mode Anonymisé (Protégé)",
+            ia_desc,
+            "Choisir le Mode IA (Anonymisé) ->",
+            "primary",
+            lambda: self._set_workflow_mode("ia", navigate=True),  # type: ignore[attr-defined]
+        )
+        builder(
+            grid,
+            1,
+            (8, 0),
+            "#059669",
+            "OPTION B — TRANSMETTRE À MON AVOCAT",
+            "Mode Nominatif (Vrais noms)",
+            law_desc,
+            "Choisir le Mode Avocat (Nominatif) ->",
+            "success",
+            lambda: self._set_workflow_mode("lawyer", navigate=True),  # type: ignore[attr-defined]
+        )
         nav_mode = tk.Frame(parent, bg=UI_COLORS["bg"])
         nav_mode.pack(fill="x", pady=(2, 0))
-        make_styled_button(
+        btn_back = make_styled_button(
             nav_mode,
             text="<- Retour (Messageries & Chats)",
             command=lambda: self._show_page("chats"),  # type: ignore[attr-defined]
             variant="secondary",
-        ).pack(side="left")
+        )
+        btn_back.pack(side="left")
+
+    def _build_batch_preset_row(self, card: tk.Frame) -> None:
+        """Construit le menu de choix rapide du volume de lot IA à l'Étape 6."""
+        self.row_batch_preset = tk.Frame(card, bg=UI_COLORS["card"])
+        self.row_batch_preset.pack(fill="x", pady=(0, 8))
+        lbl_preset = tk.Label(
+            self.row_batch_preset,
+            text="Taille maximale d'un lot IA :",
+            bg=UI_COLORS["card"],
+            fg=UI_COLORS["text"],
+            font=("Segoe UI", 9, "bold"),
+        )
+        lbl_preset.pack(side="left", padx=(0, 8))
+        register_scalable_font(lbl_preset, "Segoe UI", 9, "bold")
+        preset_labels = list(self.BATCH_PRESET_TOKENS.keys())
+        self.batch_preset_var = tk.StringVar(value=preset_labels[1])
+        dd = make_modern_dropdown(
+            self.row_batch_preset,
+            self.batch_preset_var,
+            preset_labels,
+            width=410,
+            command=self._on_batch_preset_selected,  # type: ignore[attr-defined]
+        )
+        dd.pack(side="left")
 
     def _build_run_action_rows(self, card: tk.Frame) -> None:
-        """Construit les boutons d'action sur 2 lignes pour éviter tout débordement."""
+        """Construit les contrôles de gabarit IA et les boutons d'action."""
+        self._build_batch_preset_row(card)
         row_main = tk.Frame(card, bg=UI_COLORS["card"])
         row_main.pack(fill="x", pady=(0, 6))
         self.btn_main_run = make_styled_button(
@@ -223,8 +141,8 @@ class GuiSecondaryPagesMixin(
         self.btn_stop = make_styled_button(
             row_main,
             text="Arrêter",
-            command=self._stop_current_job,
-            variant="secondary",  # type: ignore[attr-defined]
+            command=self._stop_current_job,  # type: ignore[attr-defined]
+            variant="secondary",
         )
         self.btn_stop.pack(side="left")
         row_sec = tk.Frame(card, bg=UI_COLORS["card"])
@@ -244,15 +162,40 @@ class GuiSecondaryPagesMixin(
             tooltip=(
                 "Supprime les textes extraits, lots anonymisés et caches techniques en"
                 " conservant vos réglages et contacts."
-            ),  # fmt: skip
+            ),
         )
         self.btn_reset_processing.pack(side="left", padx=(0, 8))
-        make_styled_button(
+        btn_log = make_styled_button(
             row_sec,
             text="Journal technique",
             command=self._toggle_log_panel,  # type: ignore[attr-defined]
             variant="secondary",
-        ).pack(side="left")
+        )
+        btn_log.pack(side="left")
+
+    def _build_run_stats_grid(self, parent: tk.Frame) -> None:
+        """Construit la grille des 5 compteurs temps réel de l'Étape 6."""
+        tiles_grid = tk.Frame(parent, bg=UI_COLORS["bg"])
+        tiles_grid.pack(fill="x", pady=(0, 10))
+        for i in range(5):
+            tiles_grid.columnconfigure(i, weight=1, uniform="stats")
+        keys = ("docs", "names", "coords", "ids", "locs")
+        self.stat_vars = {k: tk.StringVar(value="0") for k in keys}
+        tiles_meta = [
+            ("docs", "Documents traités", "#1d4ed8", "#eff6ff"),
+            ("names", "Identités protégées", "#047857", "#ecfdf5"),
+            ("coords", "Tél. / E-mails", "#6d28d9", "#f5f3ff"),
+            ("ids", "NIR / IBAN / Réf.", "#b45309", "#fffbeb"),
+            ("locs", "Lieux / Dates", "#0f766e", "#f0fdfa"),
+        ]
+        for idx, (k, lbl, acc, bg_c) in enumerate(tiles_meta):
+            tile = make_stat_tile(tiles_grid, self.stat_vars[k], lbl, acc, bg_c)
+            tile.grid(
+                row=0,
+                column=idx,
+                sticky="nsew",
+                padx=(0 if idx == 0 else 3, 0 if idx == 4 else 3),
+            )
 
     def _build_page_run(self) -> None:
         """Construit l'écran de lancement et de suivi du traitement."""
@@ -308,27 +251,7 @@ class GuiSecondaryPagesMixin(
             command=self._open_discovered_contacts_review,  # type: ignore[attr-defined]
             variant="secondary",
         )
-        tiles_grid = tk.Frame(parent, bg=UI_COLORS["bg"])
-        tiles_grid.pack(fill="x", pady=(0, 10))
-        for i in range(5):
-            tiles_grid.columnconfigure(i, weight=1, uniform="stats")
-        keys = ("docs", "names", "coords", "ids", "locs")
-        self.stat_vars = {k: tk.StringVar(value="0") for k in keys}
-        tiles_meta = [
-            ("docs", "Documents traités", "#1d4ed8", "#eff6ff"),
-            ("names", "Identités protégées", "#047857", "#ecfdf5"),
-            ("coords", "Tél. / E-mails", "#6d28d9", "#f5f3ff"),
-            ("ids", "NIR / IBAN / Réf.", "#b45309", "#fffbeb"),
-            ("locs", "Lieux / Dates", "#0f766e", "#f0fdfa"),
-        ]
-        for idx, (k, lbl, acc, bg_c) in enumerate(tiles_meta):
-            tile = make_stat_tile(tiles_grid, self.stat_vars[k], lbl, acc, bg_c)
-            tile.grid(
-                row=0,
-                column=idx,
-                sticky="nsew",
-                padx=(0 if idx == 0 else 3, 0 if idx == 4 else 3),
-            )
+        self._build_run_stats_grid(parent)
         self.log_text = tk.Text(
             parent,
             height=7,

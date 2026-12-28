@@ -6,6 +6,10 @@ import json
 import os
 import shutil
 from typing import Any, Dict, List, Optional, Set
+from doc_anonymizer.chat_filter_helpers import (
+    build_raw_conversation_items,
+    inspect_chat_metadata,
+)
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
 from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
 from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
@@ -47,11 +51,7 @@ class ChatFilterManager:
     @staticmethod
     def _inspect_chat_metadata(file_path: str) -> Dict[str, Any]:
         """Extrait plateforme, titre, participants et volume via DocumentExtractor."""
-        meta = DocumentExtractor.inspect_chat_file(file_path)
-        if meta is not None:
-            return meta
-        stem, _ = os.path.splitext(os.path.basename(file_path))
-        return {"platform": "Messagerie", "title": stem, "participants": [], "count": 0}
+        return inspect_chat_metadata(file_path)
 
     def find_all_chat_files(self) -> List[str]:
         """Liste tous les exports de messageries et courriels (internes et liés)."""
@@ -160,57 +160,7 @@ class ChatFilterManager:
     def _build_raw_items(self, chat_files: List[str]) -> List[Dict[str, Any]]:
         """Construit les entrées brutes pour chats instantanés et fils e-mails."""
         ws_root: str = os.path.dirname(os.path.abspath(self.audits_dir))
-        mail_files = [
-            fp for fp in chat_files if EmailArchiveIndexCache.is_email_archive(fp)
-        ]
-        mail_metas = EmailArchiveIndexCache.inspect_many_cached(ws_root, mail_files)
-        items: List[Dict[str, Any]] = []
-        for fp in chat_files:
-            norm_k: str = os.path.normpath(fp)
-            if fp in mail_metas:
-                for th in mail_metas[fp].get("threads", []):
-                    parts = list(th.get("participants", []))
-                    title_e: str = str(th.get("title") or "(Sans objet)")
-                    cnt_e: int = int(th.get("count", 0))
-                    items.append(
-                        {
-                            "file_path": norm_k,
-                            "path": norm_k,
-                            "platform": "Email",
-                            "title": title_e,
-                            "conversation": title_e,
-                            "participants": parts,
-                            "emails": list(th.get("emails", [])),
-                            "participants_display": ", ".join(parts)
-                            if parts
-                            else "Correspondants non nommés",
-                            "count": cnt_e,
-                            "messages_count": cnt_e,
-                            "selected": True,
-                        }
-                    )
-                continue
-            meta = self._inspect_chat_metadata(fp)
-            parts_c = list(meta["participants"])
-            cnt_c: int = int(meta["count"])
-            items.append(
-                {
-                    "file_path": norm_k,
-                    "path": norm_k,
-                    "platform": meta["platform"],
-                    "title": meta["title"],
-                    "conversation": meta["title"],
-                    "participants": parts_c,
-                    "participants_display": ", ".join(parts_c)
-                    if parts_c
-                    else "Interlocuteurs non nommés",
-                    "count": cnt_c,
-                    "messages_count": cnt_c,
-                    "selected": True,
-                }
-            )
-        items.sort(key=lambda it: (-int(it["count"]), str(it["conversation"]).lower()))
-        return items
+        return build_raw_conversation_items(ws_root, chat_files)
 
     def _apply_filters_and_decisions(
         self, raw_items: List[Dict[str, Any]]

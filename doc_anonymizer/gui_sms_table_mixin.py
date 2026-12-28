@@ -9,6 +9,12 @@ import sys
 import threading
 import tkinter as tk
 from typing import Any, Dict, List, Tuple
+from doc_anonymizer.gui_comm_tree_helpers import (
+    configure_comm_tree_headers,
+    get_tree_yview_top,
+    restore_tree_scroll,
+    sms_sort_key,
+)
 from doc_anonymizer.gui_sms_actions_mixin import GuiSmsActionsMixin
 
 
@@ -31,7 +37,8 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
             if xml_list
             else "Exports SMS (.xml) détectés : aucun."
         )
-        self.sms_files_summary_var.set(summary_txt)  # type: ignore[attr-defined]
+        sum_var = self.sms_files_summary_var  # type: ignore[attr-defined]
+        sum_var.set(summary_txt)
         self.sms_page_index: int = 0
         self.sms_filter_items = items
         self._render_sms_filter_tree(reset_scroll=True)
@@ -55,9 +62,11 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
             return
         self._sms_loading_ini = ini_path
         if hasattr(self, "sms_files_summary_var"):
-            self.sms_files_summary_var.set("Analyse des exports SMS en cours...")  # type: ignore[attr-defined]
-        if hasattr(self, "_set_background_task"):
-            self._set_background_task("sms_load", "Analyse des exports SMS...")  # type: ignore[attr-defined]
+            sum_var = self.sms_files_summary_var  # type: ignore[attr-defined]
+            sum_var.set("Analyse des exports SMS en cours...")
+        bg_fn = getattr(self, "_set_background_task", None)
+        if bg_fn is not None:
+            bg_fn("sms_load", "Analyse des exports SMS...")
 
         def _bg() -> None:
             """Inspecte les exports SMS hors du thread principal."""
@@ -70,8 +79,9 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
             def _ui() -> None:
                 """Finalise le chargement SMS sur le thread Tkinter."""
                 self._sms_loading_ini = ""
-                if hasattr(self, "_set_background_task"):
-                    self._set_background_task("sms_load", "")  # type: ignore[attr-defined]
+                bg_ui = getattr(self, "_set_background_task", None)
+                if bg_ui is not None:
+                    bg_ui("sms_load", "")
                 self._apply_loaded_sms_data(ini_path, s_files, s_items)
 
             if not getattr(self, "_closing", False) and hasattr(self, "after"):
@@ -114,7 +124,8 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
     def _on_sms_search_typed(self, _event: object = None) -> None:
         """Filtre la liste des numéros SMS lors de la saisie et remonte en haut."""
         if hasattr(self, "ent_sms_search"):
-            self.sms_filter_search_var.set(self.ent_sms_search.get())  # type: ignore[attr-defined]
+            s_var = self.sms_filter_search_var  # type: ignore[attr-defined]
+            s_var.set(self.ent_sms_search.get())  # type: ignore[attr-defined]
         self.sms_page_index = 0
         self._render_sms_filter_tree(reset_scroll=True)
 
@@ -131,20 +142,7 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
 
     def _sms_sort_key(self, item: Dict[str, Any]) -> Tuple[Any, ...]:
         """Calcule la clé de tri d'une ligne SMS."""
-        phone_low: str = str(item.get("phone") or "").lower()
-        name_low: str = str(item.get("display_name") or "").lower()
-        cnt: int = int(item.get("count", 0))
-        sort_c: str = getattr(self, "sms_sort_col", "count")
-        if sort_c == "keep":
-            return (0 if item.get("selected") else 1, -cnt, phone_low)
-        if sort_c == "phone":
-            return (phone_low, -cnt)
-        if sort_c == "name":
-            is_generic: bool = name_low.startswith(
-                ("[numéro court]", "correspondant sms")
-            )
-            return (is_generic, name_low, -cnt)
-        return (cnt, phone_low)
+        return sms_sort_key(item, getattr(self, "sms_sort_col", "count"))
 
     @staticmethod
     def _is_short_sms_item(item: Dict[str, Any]) -> bool:
@@ -155,56 +153,20 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
             return bool(item["is_short"])
         return SmsFilterManager.is_short_number(str(item.get("phone") or ""))
 
-    def _render_sms_filter_tree(self, reset_scroll: bool = False) -> None:
-        """Affiche la page courante des numéros SMS en conservant le défilement."""
-        if not hasattr(self, "sms_filter_tree"):
-            return
-        tree = self.sms_filter_tree  # type: ignore[attr-defined]
-        saved_y: float = 0.0
-        if not reset_scroll and hasattr(tree, "yview"):
-            try:
-                y_pos = tree.yview()
-                if y_pos:
-                    saved_y = float(next(iter(y_pos)))
-            except (tk.TclError, ValueError, TypeError):
-                saved_y = 0.0
-        for iid in tree.get_children():
-            tree.delete(iid)
-        tree.tag_configure("kept", background="#ecfdf5", foreground="#065f46")
-        tree.tag_configure("ignored", background="#fef2f2", foreground="#991b1b")
-        cols_lbl = {
-            "keep": "STATUT",
-            "phone": "NUMÉRO DE TÉLÉPHONE",
-            "name": "CONTACT ASSOCIÉ",
-            "count": "MESSAGES",
-        }
-        cur_col: str = getattr(self, "sms_sort_col", "count")
-        cur_rev: bool = getattr(self, "sms_sort_reverse", True)
-        for col_id, base_lbl in cols_lbl.items():
-            arrow: str = (" ▼" if cur_rev else " ▲") if cur_col == col_id else ""
-            tree.heading(
-                col_id,
-                text=f"{base_lbl}{arrow}",
-                command=lambda c=col_id: self._sort_sms_by_column(c),
-            )
-        query: str = (
-            self.sms_filter_search_var.get().strip().lower()
-            if hasattr(self, "sms_filter_search_var")
-            else ""
-        )  # type: ignore[attr-defined]
-        view_mode: str = (
-            self.sms_filter_view_var.get()
-            if hasattr(self, "sms_filter_view_var")
-            else "Tous"
-        )  # type: ignore[attr-defined]
+    def _filter_and_sort_sms(
+        self, items_list: List[Dict[str, Any]], cur_rev: bool
+    ) -> List[Tuple[int, Dict[str, Any]]]:
+        """Applique le tri, l'onglet actif, le volume et la recherche SMS."""
+        s_var = getattr(self, "sms_filter_search_var", None)
+        query: str = s_var.get().strip().lower() if s_var is not None else ""
+        v_var = getattr(self, "sms_filter_view_var", None)
+        view_mode: str = v_var.get() if v_var is not None else "Tous"
         min_msgs: int = self._get_sms_min_messages()
-        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
-        kept_total: int = sum(1 for it in items_list if it.get("selected"))
-        short_total: int = sum(1 for it in items_list if self._is_short_sms_item(it))
-        ignored_total: int = len(items_list) - kept_total
         indexed = sorted(
             enumerate(items_list),
-            key=lambda pair: self._sms_sort_key(next(reversed(pair))),
+            key=lambda p: sms_sort_key(
+                next(reversed(p)), getattr(self, "sms_sort_col", "count")
+            ),
             reverse=cur_rev,
         )
         filtered: List[Tuple[int, Dict[str, Any]]] = []
@@ -222,6 +184,50 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
             ):  # type: ignore[attr-defined]
                 continue
             filtered.append((orig_idx, item))
+        return filtered
+
+    def _update_sms_summary_widgets(
+        self, total_cnt: int, kept_cnt: int, ignored_cnt: int, short_cnt: int
+    ) -> None:
+        """Met à jour le résumé et les compteurs d'onglets des SMS."""
+        if hasattr(self, "sms_filter_summary_var"):
+            sum_var = self.sms_filter_summary_var  # type: ignore[attr-defined]
+            sum_var.set(
+                f"{kept_cnt} conservé(s) (vert) • {ignored_cnt} supprimé(s)"
+                f" (rouge) • {short_cnt} numéro(s) court(s) — Total : {total_cnt}."
+            )
+        tabs = getattr(self, "tabs_sms_view", None)
+        if tabs is not None:
+            tabs.set_option_labels(
+                {
+                    "Tous": f"Tous ({total_cnt})",
+                    "Gardés": f"Gardés ({kept_cnt})",
+                    "Mis de côté": f"Mis de côté ({ignored_cnt})",
+                    "Numéros courts": f"Numéros courts ({short_cnt})",
+                }
+            )
+
+    def _render_sms_filter_tree(self, reset_scroll: bool = False) -> None:
+        """Affiche la page courante des numéros SMS en conservant le défilement."""
+        if not hasattr(self, "sms_filter_tree"):
+            return
+        tree = self.sms_filter_tree  # type: ignore[attr-defined]
+        saved_y: float = get_tree_yview_top(tree, reset_scroll)
+        cols_lbl = {
+            "keep": "STATUT",
+            "phone": "NUMÉRO DE TÉLÉPHONE",
+            "name": "CONTACT ASSOCIÉ",
+            "count": "MESSAGES",
+        }
+        cur_col: str = getattr(self, "sms_sort_col", "count")
+        cur_rev: bool = getattr(self, "sms_sort_reverse", True)
+        configure_comm_tree_headers(
+            tree, cols_lbl, cur_col, cur_rev, self._sort_sms_by_column
+        )
+        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
+        kept_total: int = sum(1 for it in items_list if it.get("selected"))
+        short_total: int = sum(1 for it in items_list if self._is_short_sms_item(it))
+        filtered = self._filter_and_sort_sms(items_list, cur_rev)
         for orig_idx, item in self._paginate_and_update_controls(
             filtered,
             "sms_page_index",
@@ -229,7 +235,7 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
             "btn_sms_prev_page",
             "btn_sms_next_page",
         ):  # type: ignore[attr-defined]
-            is_kept = bool(item.get("selected"))
+            is_kept: bool = bool(item.get("selected"))
             tree.insert(
                 "",
                 "end",
@@ -242,30 +248,15 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
                 ),
                 tags=("kept" if is_kept else "ignored",),
             )
-        if reset_scroll:
-            self._scroll_tree_to_top(tree)  # type: ignore[attr-defined]
-        elif saved_y > 0.0 and hasattr(tree, "yview_moveto"):
-            try:
-                tree.yview_moveto(saved_y)
-            except tk.TclError:
-                pass
-        if hasattr(self, "sms_filter_summary_var"):
-            self.sms_filter_summary_var.set(
-                (
-                    f"{kept_total} conservé(s) (vert) • {ignored_total} supprimé(s)"
-                    f" (rouge) • {short_total} numéro(s) court(s) — Total :"
-                    f" {len(items_list)}."  # fmt: skip
-                )
-            )  # type: ignore[attr-defined]
-        if hasattr(self, "tabs_sms_view"):
-            self.tabs_sms_view.set_option_labels(
-                {
-                    "Tous": f"Tous ({len(items_list)})",
-                    "Gardés": f"Gardés ({kept_total})",
-                    "Mis de côté": f"Mis de côté ({ignored_total})",
-                    "Numéros courts": f"Numéros courts ({short_total})",
-                }
-            )  # type: ignore[attr-defined]
+        restore_tree_scroll(
+            tree,
+            saved_y,
+            reset_scroll,
+            self._scroll_tree_to_top,  # type: ignore[attr-defined]
+        )
+        self._update_sms_summary_widgets(
+            len(items_list), kept_total, len(items_list) - kept_total, short_total
+        )
 
     def _set_sms_row_decision(self, idx: int, selected: bool) -> None:
         """Applique la décision garder/exclure en préservant sélection et défilement."""

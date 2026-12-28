@@ -48,13 +48,14 @@ class GuiRunnerProgressMixin:
     def _toggle_log_panel(self) -> None:
         """Affiche ou masque le journal détaillé d'exécution."""
         self._ensure_run_page_ready()
-        if not hasattr(self, "log_text"):
+        log_widget = getattr(self, "log_text", None)
+        if log_widget is None:
             return
         self.log_visible = not self.log_visible
         if self.log_visible:
-            self.log_text.pack(fill="both", expand=True, pady=(0, 8))  # type: ignore[attr-defined]
+            log_widget.pack(fill="both", expand=True, pady=(0, 8))
         else:
-            self.log_text.pack_forget()  # type: ignore[attr-defined]
+            log_widget.pack_forget()
 
     def _apply_live_stats_line(self, stripped: str) -> bool:
         """Met à jour en direct les 5 tuiles depuis [STATS_LIVE]."""
@@ -66,10 +67,11 @@ class GuiRunnerProgressMixin:
             data = json.loads(raw_json)
         except (ValueError, json.JSONDecodeError):
             return True
-        if isinstance(data, dict) and hasattr(self, "stat_vars"):
+        stat_map = getattr(self, "stat_vars", None)
+        if isinstance(data, dict) and isinstance(stat_map, dict):
             for k in ("docs", "names", "coords", "ids", "locs"):
-                if k in data and k in self.stat_vars:  # type: ignore[attr-defined]
-                    self.stat_vars[k].set(str(int(data[k])))  # type: ignore[attr-defined]
+                if k in data and k in stat_map:
+                    stat_map[k].set(str(int(data[k])))
         return True
 
     def _cancel_startup_progress_timer(self) -> None:
@@ -92,16 +94,12 @@ class GuiRunnerProgressMixin:
         if cur_pct < 8:
             cur_pct += 1
             self._startup_pct = cur_pct
-            if hasattr(self, "progress"):
-                self.progress.configure(
-                    mode="determinate",
-                    maximum=100.0,
-                    value=float(cur_pct),  # type: ignore[attr-defined]
-                )
-            if hasattr(self, "run_progress_label_var"):
-                self.run_progress_label_var.set(  # type: ignore[attr-defined]
-                    f"Initialisation et inventaire des pièces : {cur_pct} %"
-                )
+            prog = getattr(self, "progress", None)
+            if prog is not None:
+                prog.configure(mode="determinate", maximum=100.0, value=float(cur_pct))
+            lbl_var = getattr(self, "run_progress_label_var", None)
+            if lbl_var is not None:
+                lbl_var.set(f"Initialisation et inventaire des pièces : {cur_pct} %")
             if hasattr(self, "after"):
                 self._startup_prog_after_id = self.after(
                     180, self._tick_startup_progress
@@ -111,10 +109,11 @@ class GuiRunnerProgressMixin:
 
     def _sync_pipeline_bg_banner(self, summary: str) -> None:
         """N'affiche la bannière haute que si l'utilisateur a quitté l'écran Étape 6."""
-        if not hasattr(self, "_set_background_task"):
+        bg_fn = getattr(self, "_set_background_task", None)
+        if bg_fn is None:
             return
         on_run_page: bool = getattr(self, "active_page_key", "") == "run"
-        self._set_background_task("pipeline_run", "" if on_run_page else summary)  # type: ignore[attr-defined]
+        bg_fn("pipeline_run", "" if on_run_page else summary)
 
     def _update_phase_progress_ui(
         self,
@@ -130,11 +129,13 @@ class GuiRunnerProgressMixin:
         safe_item: str = self._sanitize_technical_log(item_name)
         done_i: int = max(0, cur_i - 1) if in_flight else cur_i
         pct: float = min(100.0, max(1.0, (done_i / max(1, tot_i)) * 100.0))
-        if hasattr(self, "progress"):
-            self.progress.stop()  # type: ignore[attr-defined]
-            self.progress.configure(mode="determinate", maximum=100.0, value=pct)  # type: ignore[attr-defined]
-        if hasattr(self, "run_progress_label_var"):
-            self.run_progress_label_var.set(  # type: ignore[attr-defined]
+        prog = getattr(self, "progress", None)
+        if prog is not None:
+            prog.stop()
+            prog.configure(mode="determinate", maximum=100.0, value=pct)
+        lbl_var = getattr(self, "run_progress_label_var", None)
+        if lbl_var is not None:
+            lbl_var.set(
                 f"{phase_label} : {int(round(pct))} % ({cur_i}/{tot_i}) — {safe_item}"
             )
         if getattr(self, "is_running", False):
@@ -142,63 +143,53 @@ class GuiRunnerProgressMixin:
                 f"{phase_label} : {int(round(pct))} % ({cur_i}/{tot_i})"
             )
 
+    def _append_log_to_widget(self, safe_line: str) -> None:
+        """Écrit une ligne anonymisée dans la zone de journal défilante."""
+        log_widget = getattr(self, "log_text", None)
+        if log_widget is not None:
+            log_widget.configure(state="normal")
+            log_widget.insert("end", safe_line + "\n")
+            log_widget.see("end")
+            log_widget.configure(state="disabled")
+
     def _append_log(self, line: str) -> None:
         """Ajoute une ligne anonymisée au journal et met à jour l'état."""
         self._ensure_run_page_ready()
         stripped: str = line.strip()
         if self._apply_live_stats_line(stripped):
             return
-        safe_line: str = self._sanitize_technical_log(line)
-        if hasattr(self, "log_text"):
-            self.log_text.configure(state="normal")  # type: ignore[attr-defined]
-            self.log_text.insert("end", safe_line + "\n")  # type: ignore[attr-defined]
-            self.log_text.see("end")  # type: ignore[attr-defined]
-            self.log_text.configure(state="disabled")  # type: ignore[attr-defined]
+        self._append_log_to_widget(self._sanitize_technical_log(line))
+        lbl_var = getattr(self, "run_progress_label_var", None)
         m_inv = self.INVENTORY_LINE_RE.match(stripped)
-        if m_inv and hasattr(self, "run_progress_label_var"):
+        if m_inv and lbl_var is not None:
             self._cancel_startup_progress_timer()
-            self.run_progress_label_var.set(  # type: ignore[attr-defined]
+            lbl_var.set(
                 f"Inventaire terminé : {m_inv.group(1)} fichier(s) à analyser..."
             )
             return
-        m_read = self.READING_LINE_RE.match(stripped)
-        if m_read:
-            self._update_phase_progress_ui(
-                "Lecture",
-                int(m_read.group(1)),
-                int(m_read.group(2)),
-                m_read.group(3).strip(),
-                in_flight=True,
-            )
-            return
-        m_ext = self.PROGRESS_LINE_RE.match(stripped)
-        if m_ext:
-            self._update_phase_progress_ui(
-                "Extraction",
-                int(m_ext.group(1)),
-                int(m_ext.group(2)),
-                m_ext.group(3).strip(),
-            )
-            return
-        m_anon = self.ANON_PROGRESS_RE.match(stripped)
-        if m_anon:
-            self._update_phase_progress_ui(
-                "Anonymisation",
-                int(m_anon.group(1)),
-                int(m_anon.group(2)),
-                m_anon.group(3).strip(),
-            )
-            return
+        for regex, label, flight in (
+            (self.READING_LINE_RE, "Lecture", True),
+            (self.PROGRESS_LINE_RE, "Extraction", False),
+            (self.ANON_PROGRESS_RE, "Anonymisation", False),
+        ):
+            match = regex.match(stripped)
+            if match:
+                self._update_phase_progress_ui(
+                    label,
+                    int(match.group(1)),
+                    int(match.group(2)),
+                    match.group(3).strip(),
+                    in_flight=flight,
+                )
+                return
         if (
             stripped
             and getattr(self, "is_running", False)
             and "SECONDE PASSE" in stripped
         ):
             self._log_sanitizer = None
-            if hasattr(self, "run_progress_label_var"):
-                self.run_progress_label_var.set(  # type: ignore[attr-defined]
-                    "Seconde passe d'anonymisation (contacts découverts)..."
-                )
+            if lbl_var is not None:
+                lbl_var.set("Seconde passe d'anonymisation (contacts découverts)...")
             self._sync_pipeline_bg_banner("Seconde passe d'anonymisation...")
 
     def _refresh_dashboard_cards(self) -> None:
@@ -219,21 +210,22 @@ class GuiRunnerProgressMixin:
             ("ids", "identifiants_masques"),
             ("locs", "lieux_dates_masques"),
         )
-        if hasattr(self, "stat_vars"):
+        stat_map = getattr(self, "stat_vars", None)
+        if isinstance(stat_map, dict):
             for k_ui, k_st in pairs:
-                if k_ui in self.stat_vars:  # type: ignore[attr-defined]
+                if k_ui in stat_map:
                     val_str: str = str(
                         docs_val if k_st is None else int(stats.get(k_st, 0))
                     )
-                    self.stat_vars[k_ui].set(val_str)  # type: ignore[attr-defined]
+                    stat_map[k_ui].set(val_str)
         zips = self.controller.detect_zip_files(ini_path)
-        if zips and hasattr(self, "dash_zip_var") and hasattr(self, "lbl_dash_zip"):
+        zip_var = getattr(self, "dash_zip_var", None)
+        lbl_zip = getattr(self, "lbl_dash_zip", None)
+        if zips and zip_var is not None and lbl_zip is not None:
             names_z: str = ", ".join(os.path.basename(z) for z in zips[:3])
-            self.dash_zip_var.set(
-                f"ATTENTION : {len(zips)} archive(s) .zip ({names_z})."
-            )  # type: ignore[attr-defined]
-            self.lbl_dash_zip.pack(anchor="w", fill="x", pady=(0, 6))  # type: ignore[attr-defined]
-        elif hasattr(self, "lbl_dash_zip"):
-            self.lbl_dash_zip.pack_forget()  # type: ignore[attr-defined]
+            zip_var.set(f"ATTENTION : {len(zips)} archive(s) .zip ({names_z}).")
+            lbl_zip.pack(anchor="w", fill="x", pady=(0, 6))
+        elif lbl_zip is not None:
+            lbl_zip.pack_forget()
         if hasattr(self, "_refresh_dashboard_buttons"):
             self._refresh_dashboard_buttons(ini_path, running)  # type: ignore[attr-defined]

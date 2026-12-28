@@ -39,22 +39,19 @@ class GuiContactActionsMixin:
         """Fait cycler l'état d'un contact : À trier -> Garder -> Mis de côté."""
         if row_id and row_id.isdigit() and self._cycle_contact_indices([int(row_id)]):
             self._render_contact_filter_tree()  # type: ignore[attr-defined]
-            self.contacts_filter_tree.selection_remove(
-                self.contacts_filter_tree.selection()
-            )  # type: ignore[attr-defined]
+            tree = self.contacts_filter_tree  # type: ignore[attr-defined]
+            tree.selection_remove(tree.selection())
             self._schedule_debounced_save(
                 "_contact_save_after_id", self._persist_contact_filter_now
             )  # type: ignore[attr-defined]
 
     def _toggle_selected_contact_filter(self, _event: object = None) -> None:
         """Fait cycler l'état des contacts sélectionnés via la barre d'espace."""
-        sel = self.contacts_filter_tree.selection()  # type: ignore[attr-defined]
-        indices: List[int] = [int(i) for i in sel if str(i).isdigit()]
+        tree = self.contacts_filter_tree  # type: ignore[attr-defined]
+        indices: List[int] = [int(i) for i in tree.selection() if str(i).isdigit()]
         if self._cycle_contact_indices(indices):
             self._render_contact_filter_tree()  # type: ignore[attr-defined]
-            self.contacts_filter_tree.selection_remove(
-                self.contacts_filter_tree.selection()
-            )  # type: ignore[attr-defined]
+            tree.selection_remove(tree.selection())
             self._schedule_debounced_save(
                 "_contact_save_after_id", self._persist_contact_filter_now
             )  # type: ignore[attr-defined]
@@ -62,24 +59,22 @@ class GuiContactActionsMixin:
     def _apply_contact_decision_batch(self, decision: str) -> None:
         """Applique une décision aux lignes sélectionnées (ou à tout le filtre)."""
         items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
-        sel = (
-            self.contacts_filter_tree.selection()
-            if hasattr(self, "contacts_filter_tree")
-            else ()
-        )  # type: ignore[attr-defined]
-        targets: List[int] = (
-            [int(i) for i in sel if str(i).isdigit() and 0 <= int(i) < len(items_list)]
-            if sel
-            else [orig_idx for orig_idx, _ in self._iter_filtered_contacts()]  # type: ignore[attr-defined]
-        )
+        tree = getattr(self, "contacts_filter_tree", None)
+        sel = tree.selection() if tree is not None else ()
+        if sel:
+            targets: List[int] = [
+                int(i)
+                for i in sel
+                if str(i).isdigit() and 0 <= int(i) < len(items_list)
+            ]
+        else:
+            targets = [orig_idx for orig_idx, _ in self._iter_filtered_contacts()]  # type: ignore[attr-defined]
         for idx in targets:
             items_list[idx]["decision"] = decision
             items_list[idx]["selected"] = decision != "ignore"
         self._render_contact_filter_tree()  # type: ignore[attr-defined]
-        if hasattr(self, "contacts_filter_tree"):
-            self.contacts_filter_tree.selection_remove(
-                self.contacts_filter_tree.selection()
-            )  # type: ignore[attr-defined]
+        if tree is not None:
+            tree.selection_remove(tree.selection())
         self._persist_contact_filter_now()  # type: ignore[attr-defined]
 
     def _set_all_contacts_selected(
@@ -97,21 +92,17 @@ class GuiContactActionsMixin:
                 item["decision"] = "ignore"
                 item["selected"] = False
         self._render_contact_filter_tree()  # type: ignore[attr-defined]
-        if hasattr(self, "contacts_filter_tree"):
-            self.contacts_filter_tree.selection_remove(
-                self.contacts_filter_tree.selection()
-            )  # type: ignore[attr-defined]
+        tree = getattr(self, "contacts_filter_tree", None)
+        if tree is not None:
+            tree.selection_remove(tree.selection())
         self._persist_contact_filter_now()  # type: ignore[attr-defined]
 
     def _rename_selected_contact_ui(self) -> None:
         """Renomme le contact sélectionné et met à jour son alias."""
         ini_path: str = self.current_ini_var.get()
         items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
-        sel = (
-            self.contacts_filter_tree.selection()
-            if hasattr(self, "contacts_filter_tree")
-            else ()
-        )  # type: ignore[attr-defined]
+        tree = getattr(self, "contacts_filter_tree", None)
+        sel = tree.selection() if tree is not None else ()
         chosen = [
             items_list[int(i)]
             for i in sel
@@ -141,11 +132,8 @@ class GuiContactActionsMixin:
         """Fusionne les contacts sélectionnés sous un même nom unifié."""
         ini_path: str = self.current_ini_var.get()
         items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
-        sel = (
-            self.contacts_filter_tree.selection()
-            if hasattr(self, "contacts_filter_tree")
-            else ()
-        )  # type: ignore[attr-defined]
+        tree = getattr(self, "contacts_filter_tree", None)
+        sel = tree.selection() if tree is not None else ()
         chosen = [
             items_list[int(i)]
             for i in sel
@@ -178,11 +166,8 @@ class GuiContactActionsMixin:
         """Défusionne le contact sélectionné en fiches distinctes par coordonnée."""
         ini_path: str = self.current_ini_var.get()
         items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
-        sel = (
-            self.contacts_filter_tree.selection()
-            if hasattr(self, "contacts_filter_tree")
-            else ()
-        )  # type: ignore[attr-defined]
+        tree = getattr(self, "contacts_filter_tree", None)
+        sel = tree.selection() if tree is not None else ()
         chosen = [
             items_list[int(i)]
             for i in sel
@@ -209,10 +194,11 @@ class GuiContactActionsMixin:
 
     def _select_all_visible_contacts(self, _event: object = None) -> str:
         """Sélectionne toutes les lignes affichées sur la page courante (Ctrl+A)."""
-        if hasattr(self, "contacts_filter_tree"):
-            children = self.contacts_filter_tree.get_children()  # type: ignore[attr-defined]
+        tree = getattr(self, "contacts_filter_tree", None)
+        if tree is not None:
+            children = tree.get_children()
             if children:
-                self.contacts_filter_tree.selection_set(children)  # type: ignore[attr-defined]
+                tree.selection_set(children)
         return "break"
 
     def _save_contact_filter_and_continue(self) -> None:

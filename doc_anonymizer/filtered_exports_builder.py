@@ -32,9 +32,7 @@ class FilteredExportsBuilder:
     ) -> tuple[
         Optional[Set[str]], Optional[Set[str]], Optional[Set[str]], Optional[Set[str]]
     ]:
-        """
-        Charge (phones, emails, names, chat_titles) autorisés ou None si non filtré.
-        """
+        """Charge (phones, emails, names, chat_titles) autorisés ou None."""
         contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
         wl_contacts: str = os.path.join(contacts_dir, "whitelist_contacts.json")
         allowed_titles: Optional[Set[str]] = (
@@ -123,23 +121,24 @@ class FilteredExportsBuilder:
         """Régénère un export SMS XML sans les numéros mis de côté."""
         try:
             with open(src_xml, "r", encoding="utf-8", errors="ignore") as f_in:
-                raw_xml: str = f_in.read()
-            root: ET.Element = DocumentTextUtils.safe_parse_xml_fromstring(raw_xml)
+                root: ET.Element = DocumentTextUtils.safe_parse_xml_fromstring(
+                    f_in.read()
+                )
         except Exception:
             return None
         if root.tag.lower() != "smses":
             return None
         kept_nodes: List[ET.Element] = []
         for child in list(root):
-            addr: str = child.attrib.get("address", "")
-            addrs: List[str] = DocumentTextUtils.split_sms_addresses(addr)
+            addrs: List[str] = DocumentTextUtils.split_sms_addresses(
+                child.attrib.get("address", "")
+            )
             norm_addrs: List[str] = [
                 ExtractionFilterLoader.normalize_any_phone(a) or a for a in addrs
             ]
-            is_ok: bool = allowed_phones is None or any(
+            if allowed_phones is None or any(
                 na in allowed_phones for na in norm_addrs if na
-            )
-            if is_ok:
+            ):
                 kept_nodes.append(child)
             else:
                 root.remove(child)

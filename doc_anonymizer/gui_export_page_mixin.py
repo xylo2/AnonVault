@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Écran final d'export IA (requêtes) et de génération du Pack Avocat."""
+"""Écran final d'export IA (requêtes, lots) et de génération du Pack Avocat."""
 
 import tkinter as tk
 from typing import Any, Dict
@@ -20,6 +20,42 @@ class GuiExportPageMixin:
     pages: Dict[str, Any]
     controller: Any
 
+    def _build_export_ia_batches_box(self, card_ia: tk.Frame) -> None:
+        """Construit la zone d'inventaire des lots batch_XX et de sélection."""
+        lot_bar = tk.Frame(card_ia, bg=UI_COLORS["card"])
+        lot_bar.pack(fill="x", pady=(0, 8))
+        lbl_lot = tk.Label(
+            lot_bar,
+            text="Lot à transmettre à l'IA :",
+            bg=UI_COLORS["card"],
+            fg=UI_COLORS["text"],
+            font=("Segoe UI", 10, "bold"),
+        )
+        lbl_lot.pack(side="left", padx=(0, 8))
+        register_scalable_font(lbl_lot, "Segoe UI", 10, "bold")
+        self.export_batch_choice_var = tk.StringVar(
+            value="Aucun lot généré pour l'instant"
+        )
+        self.export_batch_dropdown = make_modern_dropdown(
+            lot_bar,
+            self.export_batch_choice_var,
+            ["Aucun lot généré pour l'instant"],
+            width=360,
+        )
+        self.export_batch_dropdown.pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
+        make_styled_button(
+            lot_bar,
+            text="Ouvrir le dossier",
+            command=self._open_selected_export_batch,  # type: ignore[attr-defined]
+            variant="secondary",
+        ).pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
+        make_styled_button(
+            lot_bar,
+            text="Copier la requête IA avec ce lot",
+            command=self._copy_prompt_with_selected_batch,  # type: ignore[attr-defined]
+            variant="primary",
+        ).pack(side="left")  # type: ignore[attr-defined]
+
     def _build_page_export(self) -> None:
         """Construit les panneaux d'export IA et Pack Avocat Nominatif."""
         parent = self.pages["export"]
@@ -28,13 +64,13 @@ class GuiExportPageMixin:
             self.frame_export_ia,
             title="Récupérer vos fichiers anonymisés & Requêtes IA prêtes à copier",
             subtitle=(
-                "1) Ouvrez le dossier des résultats.\n2) Copiez une requête pour"
-                " ChatGPT, Claude ou Mistral."
-            ),  # fmt: skip
+                "1) Choisissez un dossier batch_XX calibré pour votre IA.\n"
+                "2) Copiez la requête pré-remplie avec la référence du lot."
+            ),
             accent_color="#2563eb",
         )
         row_ia = tk.Frame(card_ia, bg=UI_COLORS["card"])
-        row_ia.pack(fill="x", pady=(0, 10))
+        row_ia.pack(fill="x", pady=(0, 8))
         make_styled_button(
             row_ia,
             text="Ouvrir mes fichiers anonymisés",
@@ -53,7 +89,7 @@ class GuiExportPageMixin:
             command=lambda: self._set_workflow_mode("lawyer", navigate=True),
             variant="secondary",
         ).pack(side="right")  # type: ignore[attr-defined]
-
+        self._build_export_ia_batches_box(card_ia)
         prompt_bar = tk.Frame(card_ia, bg=UI_COLORS["card"])
         prompt_bar.pack(fill="x", pady=(0, 8))
         lbl_mod = tk.Label(

@@ -8,6 +8,7 @@ import os
 import time
 from typing import Dict, List, Optional, Tuple
 from doc_anonymizer.audit_state_manager import AuditAndStateManager
+from doc_anonymizer.batch_splitter import split_document_into_blocks
 from doc_anonymizer.batch_writer import AnonymizedBatchWriter
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_rules_loader import ContactRulesLoader
@@ -89,8 +90,9 @@ class DocumentAnonymizationRunner:
         self.vault.load()
         self.masker.sync_dynamic_counters()
         self.masker.compile_patterns()
+        nb_done = len(self.audit.already_processed)
         print(
-            f"[INIT ANONYMIZER] État chargé : {len(self.audit.already_processed)} "
+            f"[INIT ANONYMIZER] État chargé : {nb_done} "
             f"fichier(s) déjà traité(s), prochain index de lot = {self.audit.file_idx}.",
             flush=True,
         )
@@ -145,10 +147,11 @@ class DocumentAnonymizationRunner:
             "lieux_dates_masques",
         ):
             ds[k] = int(ds.get(k, 0)) + file_stats.get(k, 0)
-        header: str = (
-            f"\n{'#' * 72}\n# SOURCE TRANSCRIPTION : {anon_header_path}\n{'#' * 72}\n"
+        blocks: List[str] = split_document_into_blocks(
+            anon_text, anon_header_path, self.config.max_batch_tokens
         )
-        self.batch_writer.add_block(f"{header}{anon_text}\n", anon_header_path)
+        for blk in blocks:
+            self.batch_writer.add_block(blk, anon_header_path)
         self.audit.already_processed.add(norm_path)
         self.processed_in_session += 1
 

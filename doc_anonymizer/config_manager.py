@@ -129,9 +129,28 @@ class PipelineConfig:
         self.file_prefix: str = self._parser.get(
             "anonymization", "file_prefix", fallback="anonymized_"
         ).strip()
-        self.max_batch_bytes: int = self._parser.getint(
-            "anonymization", "max_batch_bytes", fallback=184320
+        has_custom_bytes: bool = self._parser.has_option(
+            "anonymization", "max_batch_bytes"
         )
+        raw_tokens: int = self._parser.getint(
+            "anonymization", "max_batch_tokens", fallback=0
+        )
+        if raw_tokens > 0:
+            self.max_batch_tokens: int = max(4000, raw_tokens)
+            self.max_batch_bytes: int = (
+                self._parser.getint(
+                    "anonymization",
+                    "max_batch_bytes",
+                    fallback=self.max_batch_tokens * 4,
+                )
+                if has_custom_bytes
+                else self.max_batch_tokens * 4
+            )
+        else:
+            self.max_batch_bytes = self._parser.getint(
+                "anonymization", "max_batch_bytes", fallback=184320
+            )
+            self.max_batch_tokens = max(4000, self.max_batch_bytes // 4)
         self.max_batch_files: int = self._parser.getint(
             "anonymization", "max_batch_files", fallback=50
         )

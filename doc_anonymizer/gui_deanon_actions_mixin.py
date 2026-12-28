@@ -8,6 +8,10 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from typing import Any, Dict, List
+from doc_anonymizer.gui_deanon_table_helpers import (
+    render_deanon_treeview,
+    sync_deanon_row_selection,
+)
 
 
 class GuiDeanonActionsMixin:
@@ -22,11 +26,11 @@ class GuiDeanonActionsMixin:
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
-        archived: List[str] = self.controller.list_archived_ai_files(ini_path)
-        for p in archived:
-            if p not in self.deanon_files:  # type: ignore[attr-defined]
-                self.deanon_files.append(p)  # type: ignore[attr-defined]
-        if self.deanon_files and not self.deanon_proposals:  # type: ignore[attr-defined]
+        files_list: List[str] = self.deanon_files  # type: ignore[attr-defined]
+        for p in self.controller.list_archived_ai_files(ini_path):
+            if p not in files_list:
+                files_list.append(p)
+        if files_list and not self.deanon_proposals:  # type: ignore[attr-defined]
             self._run_deanon_analysis()
 
     def _select_deanon_files(self) -> None:
@@ -48,18 +52,21 @@ class GuiDeanonActionsMixin:
         )
         if not picked:
             return
+        files_list: List[str] = self.deanon_files  # type: ignore[attr-defined]
         for p in picked:
             norm_p: str = os.path.normpath(p)
-            if norm_p not in self.deanon_files:  # type: ignore[attr-defined]
-                self.deanon_files.append(norm_p)  # type: ignore[attr-defined]
+            if norm_p not in files_list:
+                files_list.append(norm_p)
         self._run_deanon_analysis()
 
     def _clear_deanon_files(self) -> None:
         """Vide la liste des fichiers IA sélectionnés."""
         self.deanon_files = []  # type: ignore[attr-defined]
         self.deanon_proposals = []  # type: ignore[attr-defined]
-        self.deanon_files_var.set("Aucun document IA sélectionné pour le moment.")  # type: ignore[attr-defined]
-        self.deanon_edit_val_var.set("")  # type: ignore[attr-defined]
+        f_var = self.deanon_files_var  # type: ignore[attr-defined]
+        f_var.set("Aucun document IA sélectionné pour le moment.")
+        edit_var = self.deanon_edit_val_var  # type: ignore[attr-defined]
+        edit_var.set("")
         self._render_deanon_tree()
 
     def _apply_deanon_analysis_result(
@@ -71,8 +78,9 @@ class GuiDeanonActionsMixin:
     ) -> None:
         """Applique les propositions de désanonymisation sur le thread UI."""
         self._deanon_analyzing = False
-        if hasattr(self, "_set_background_task"):
-            self._set_background_task("deanon_scan", "")  # type: ignore[attr-defined]
+        bg_fn = getattr(self, "_set_background_task", None)
+        if bg_fn is not None:
+            bg_fn("deanon_scan", "")
         if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
             return
         if err_msg:
@@ -83,17 +91,11 @@ class GuiDeanonActionsMixin:
             return
         self.deanon_files = archived_paths  # type: ignore[attr-defined]
         self.deanon_proposals = proposals  # type: ignore[attr-defined]
-        names_preview: str = ", ".join(
-            os.path.basename(p) for p in self.deanon_files[:4]
-        )  # type: ignore[attr-defined]
-        extra: str = (
-            f" (+{len(self.deanon_files) - 4})" if len(self.deanon_files) > 4 else ""
-        )  # type: ignore[attr-defined]
-        self.deanon_files_var.set(  # type: ignore[attr-defined]
-            (
-                f"{len(self.deanon_files)} fichier(s) archivé(s) :"
-                f" {names_preview}{extra}"  # type: ignore[attr-defined]  # fmt: skip
-            )
+        names_preview: str = ", ".join(os.path.basename(p) for p in archived_paths[:4])
+        extra: str = f" (+{len(archived_paths) - 4})" if len(archived_paths) > 4 else ""
+        f_var = self.deanon_files_var  # type: ignore[attr-defined]
+        f_var.set(
+            f"{len(archived_paths)} fichier(s) archivé(s) : {names_preview}{extra}"
         )
         self._render_deanon_tree()
         self.status_var.set(f"Analyse terminée : {len(proposals)} terme(s) détecté(s).")
@@ -101,13 +103,10 @@ class GuiDeanonActionsMixin:
     def _run_deanon_analysis(self) -> None:
         """Analyse les fichiers IA en arrière-plan et remplit le tableau."""
         ini_path: str = self.current_ini_var.get()
-        if (
-            not ini_path
-            or not self.deanon_files
-            or getattr(self, "_deanon_analyzing", False)
-        ):  # type: ignore[attr-defined]
+        files_list: List[str] = getattr(self, "deanon_files", [])
+        if not ini_path or not files_list or getattr(self, "_deanon_analyzing", False):
             return
-        files_snap: List[str] = list(self.deanon_files)  # type: ignore[attr-defined]
+        files_snap: List[str] = list(files_list)
         is_sync: bool = (
             getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
         ) and not getattr(self, "_force_async_bg", False)
@@ -122,8 +121,9 @@ class GuiDeanonActionsMixin:
             return
         self._deanon_analyzing = True
         self.status_var.set("Analyse des documents IA en cours...")
-        if hasattr(self, "_set_background_task"):
-            self._set_background_task("deanon_scan", "Analyse des documents IA...")  # type: ignore[attr-defined]
+        bg_fn = getattr(self, "_set_background_task", None)
+        if bg_fn is not None:
+            bg_fn("deanon_scan", "Analyse des documents IA...")
         threading.Thread(
             target=lambda: self._run_deanon_bg_worker(ini_path, files_snap), daemon=True
         ).start()
@@ -150,100 +150,75 @@ class GuiDeanonActionsMixin:
 
     def _render_deanon_tree(self) -> None:
         """Affiche les propositions de désanonymisation dans le tableau."""
-        if not hasattr(self, "deanon_tree"):
-            return
-        tree = self.deanon_tree  # type: ignore[attr-defined]
-        for iid in tree.get_children():
-            tree.delete(iid)
-        for idx, item in enumerate(self.deanon_proposals):  # type: ignore[attr-defined]
-            is_on: bool = bool(item.get("apply")) and bool(
-                str(item.get("proposed") or "").strip()
-            )
-            tree.insert(
-                "",
-                "end",
-                iid=str(idx),
-                values=(
-                    "✓ Oui" if is_on else "✕ Non",
-                    item.get("token", ""),
-                    item.get("proposed", ""),
-                    item.get("status", ""),
-                    item.get("count", 1),
-                    item.get("context", ""),
-                ),
-                tags=("kept" if is_on else "ignored",),
-            )
+        tree = getattr(self, "deanon_tree", None)
+        if tree is not None:
+            props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", [])
+            render_deanon_treeview(tree, props)
 
     def _on_deanon_row_selected(self, _event: object = None) -> None:
         """Met à jour les choix probables de la ligne sélectionnée."""
-        sel = self.deanon_tree.selection()  # type: ignore[attr-defined]
-        if not sel:
-            return
-        idx_s: str = next(iter(sel))
-        if idx_s.isdigit() and 0 <= int(idx_s) < len(self.deanon_proposals):  # type: ignore[attr-defined]
-            item = self.deanon_proposals[int(idx_s)]  # type: ignore[attr-defined]
-            self.deanon_edit_val_var.set(str(item.get("proposed") or ""))  # type: ignore[attr-defined]
-            alts: List[str] = [
-                str(a) for a in item.get("alternatives", []) if str(a).strip()
-            ]
-            if hasattr(self, "combo_deanon_alts"):
-                hdr: str = (
-                    f"Choix probables ({len(alts)})..."
-                    if alts
-                    else "Aucun choix probable"
-                )
-                self.combo_deanon_alts.configure(values=[hdr] + alts if alts else [hdr])  # type: ignore[attr-defined]
-                self.deanon_alt_var.set(hdr)  # type: ignore[attr-defined]
+        tree = self.deanon_tree  # type: ignore[attr-defined]
+        props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", [])
+        edit_var = self.deanon_edit_val_var  # type: ignore[attr-defined]
+        alt_var = self.deanon_alt_var  # type: ignore[attr-defined]
+        combo = getattr(self, "combo_deanon_alts", None)
+        sync_deanon_row_selection(tree, props, edit_var, alt_var, combo)
 
     def _on_deanon_alt_picked(self) -> None:
         """Applique le choix probable sélectionné dans le menu déroulant."""
-        picked: str = self.deanon_alt_var.get().strip()  # type: ignore[attr-defined]
+        alt_var = self.deanon_alt_var  # type: ignore[attr-defined]
+        picked: str = alt_var.get().strip()
         if picked and not picked.startswith(("Choix probables", "Aucun choix")):
-            self.deanon_edit_val_var.set(picked)  # type: ignore[attr-defined]
+            edit_var = self.deanon_edit_val_var  # type: ignore[attr-defined]
+            edit_var.set(picked)
             self._apply_deanon_row_edit()
 
     def _apply_deanon_row_edit(self) -> None:
         """Applique la modification saisie sur la ligne sélectionnée."""
-        sel = self.deanon_tree.selection()  # type: ignore[attr-defined]
+        tree = self.deanon_tree  # type: ignore[attr-defined]
+        sel = tree.selection()
         if not sel:
             messagebox.showinfo("Sélection requise", "Sélectionnez d'abord une ligne.")
             return
         idx: int = int(next(iter(sel)))
-        new_val: str = self.deanon_edit_val_var.get().strip()  # type: ignore[attr-defined]
-        if 0 <= idx < len(self.deanon_proposals):  # type: ignore[attr-defined]
-            self.deanon_proposals[idx]["proposed"] = new_val  # type: ignore[attr-defined]
-            self.deanon_proposals[idx]["apply"] = bool(new_val)  # type: ignore[attr-defined]
+        edit_var = self.deanon_edit_val_var  # type: ignore[attr-defined]
+        new_val: str = edit_var.get().strip()
+        props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", [])
+        if 0 <= idx < len(props):
+            props[idx]["proposed"] = new_val
+            props[idx]["apply"] = bool(new_val)
             if new_val:
-                self.deanon_proposals[idx]["status"] = "Validé manuellement"  # type: ignore[attr-defined]
+                props[idx]["status"] = "Validé manuellement"
             self._render_deanon_tree()
-            self.deanon_tree.selection_set(str(idx))  # type: ignore[attr-defined]
+            tree.selection_set(str(idx))
 
     def _toggle_deanon_row_apply(self) -> None:
         """Active ou désactive en lot toutes les lignes sélectionnées."""
-        sel = self.deanon_tree.selection()  # type: ignore[attr-defined]
+        tree = self.deanon_tree  # type: ignore[attr-defined]
+        props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", [])
         valid: List[int] = [
             int(s)
-            for s in sel
-            if str(s).isdigit() and 0 <= int(s) < len(self.deanon_proposals)
-        ]  # type: ignore[attr-defined]
+            for s in tree.selection()
+            if str(s).isdigit() and 0 <= int(s) < len(props)
+        ]
         for idx in valid:
-            self.deanon_proposals[idx]["apply"] = not bool(
-                self.deanon_proposals[idx].get("apply")
-            )  # type: ignore[attr-defined]
+            props[idx]["apply"] = not bool(props[idx].get("apply"))
         if valid:
             self._render_deanon_tree()
-            self.deanon_tree.selection_set([str(i) for i in valid])  # type: ignore[attr-defined]
+            tree.selection_set([str(i) for i in valid])
 
     def _export_deanonymized_files(self) -> None:
         """Génère les documents restitués suffixés '_nominatif'."""
         ini_path: str = self.current_ini_var.get()
-        if not ini_path or not self.deanon_files:  # type: ignore[attr-defined]
+        files_list: List[str] = getattr(self, "deanon_files", [])
+        if not ini_path or not files_list:
             messagebox.showwarning("Aucun fichier", "Ajoutez d'abord un document IA.")
             return
         try:
+            props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", [])
             exported, out_dir = self.controller.export_deanonymized_ai_files(
-                ini_path, self.deanon_files, self.deanon_proposals
-            )  # type: ignore[attr-defined]
+                ini_path, files_list, props
+            )
         except Exception as exc:
             messagebox.showerror(
                 "Erreur d'export", f"Impossible de générer les documents :\n{exc}"
@@ -288,8 +263,8 @@ class GuiDeanonActionsMixin:
             )
 
         AiFollowupPromptDialog(
-            self,
+            self,  # type: ignore[arg-type]
             raw_ai_text=raw_ai,
             recent_batches=batches,
             on_anonymize_notes=_anon_notes,
-        )  # type: ignore[arg-type]
+        )
