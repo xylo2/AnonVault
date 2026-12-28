@@ -8,9 +8,16 @@ import subprocess
 import time
 import tkinter as tk
 from tkinter import messagebox
-from typing import Any, List, Optional
+from typing import Any, Optional
 from doc_anonymizer import gui_widgets as _gw
 from doc_anonymizer.gui_dialogs import ExportGuideDialog
+from doc_anonymizer.gui_shortcuts_helper import (
+    bind_global_window_shortcuts,
+    clear_active_page_search,
+    focus_active_page_search,
+    maximize_window_once,
+    step_workflow_page,
+)
 from doc_anonymizer.gui_widgets import set_ui_font_scale
 from doc_anonymizer.workspace_settings_dialog import WorkspaceSettingsDialog
 
@@ -29,43 +36,16 @@ class GuiWindowLifecycleMixin:
     _ui_prefs_file: str
 
     def _maximize_main_window(self) -> None:
-        """Passe la fenêtre principale en mode maximisé une seule fois au démarrage."""
-        if self._closing or getattr(self, "_maximized_once", False):
-            return
-        self._maximized_once = True
-        try:
-            self.wm_state("zoomed")  # type: ignore[attr-defined]
-            return
-        except tk.TclError:
-            pass
-        try:
-            self.wm_attributes("-zoomed", True)  # type: ignore[attr-defined]
-            return
-        except tk.TclError:
-            pass
-        try:
-            screen_w: int = max(960, int(self.winfo_screenwidth()))  # type: ignore[attr-defined]
-            screen_h: int = max(660, int(self.winfo_screenheight()))  # type: ignore[attr-defined]
-            self.geometry(f"{screen_w}x{screen_h}+0+0")  # type: ignore[attr-defined]
-        except tk.TclError:
-            pass
+        """Passe la fenêtre principale en mode maximisé une seule fois."""
+        maximize_window_once(self)
 
     def _bind_global_shortcuts(self) -> None:
         """Associe les raccourcis clavier globaux de l'application."""
-        self.protocol("WM_DELETE_WINDOW", self._on_close_requested)  # type: ignore[attr-defined]
-        self.bind("<FocusIn>", self._on_window_focus_in)  # type: ignore[attr-defined]
-        self.bind_all("<Control-f>", self._focus_contact_search)  # type: ignore[attr-defined]
-        self.bind_all("<Control-F>", self._focus_contact_search)  # type: ignore[attr-defined]
-        self.bind_all("<Control-plus>", lambda _e: self._adjust_font_scale(0.1))  # type: ignore[attr-defined]
-        self.bind_all("<Control-equal>", lambda _e: self._adjust_font_scale(0.1))  # type: ignore[attr-defined]
-        self.bind_all("<Control-minus>", lambda _e: self._adjust_font_scale(-0.1))  # type: ignore[attr-defined]
-        self.bind_all("<Control-0>", lambda _e: self._reset_font_scale())  # type: ignore[attr-defined]
-        self.bind_all("<Escape>", self._clear_active_search)  # type: ignore[attr-defined]
-        self.bind_all("<Alt-Left>", lambda _e: self._step_page(-1))  # type: ignore[attr-defined]
-        self.bind_all("<Alt-Right>", lambda _e: self._step_page(1))  # type: ignore[attr-defined]
+        bind_global_window_shortcuts(self)
 
     def _bind_gate_return_keys(self) -> None:
         """Permet de valider l'écran d'accueil avec la touche Entrée."""
+        on_ok = self._confirm_gate_and_workspace  # type: ignore[attr-defined]
         for attr_name in (
             "entry_gate_new",
             "ent_gate_new",
@@ -74,80 +54,61 @@ class GuiWindowLifecycleMixin:
         ):
             widget = getattr(self, attr_name, None)
             if widget is not None:
-                widget.bind("<Return>", lambda _e: self._confirm_gate_and_workspace())  # type: ignore[attr-defined]
+                widget.bind("<Return>", lambda _e: on_ok())
 
     def _clear_active_search(self, _event: object = None) -> None:
         """Efface le champ de recherche actif lors de l'appui sur Échap."""
-        mapping = {
-            "setup": ("ent_contact_search", self._on_contact_search_typed),  # type: ignore[attr-defined]
-            "sms": ("ent_sms_search", self._on_sms_search_typed),  # type: ignore[attr-defined]
-            "chats": ("ent_chat_search", self._on_chat_search_typed),  # type: ignore[attr-defined]
-        }
-        pair = mapping.get(self.active_page_key)
-        if pair and hasattr(self, next(iter(pair))):
-            ent_name, refresh_cb = pair
-            getattr(self, ent_name).delete(0, "end")
-            refresh_cb()
+        clear_active_page_search(self)
 
     def _step_page(self, delta: int) -> None:
         """Navigue vers l'étape précédente ou suivante via Alt+Flèches."""
-        ini_p: str = self.current_ini_var.get()
-        if not ini_p:
-            return
-        if self.active_page_key == "documents" and delta > 0:
-            self._advance_from_documents()  # type: ignore[attr-defined]
-            return
-        if self.active_page_key == "duplicates":
-            self._show_page("setup" if delta > 0 else "documents")  # type: ignore[attr-defined]
-            return
-        if self.active_page_key == "setup" and delta < 0:
-            self._go_back_from_setup()  # type: ignore[attr-defined]
-            return
-        order: List[str] = list(self.nav_buttons.keys())
-        if self.active_page_key in order:
-            idx: int = order.index(self.active_page_key) + delta
-            if 0 <= idx < len(order):
-                self._show_page(order[idx])  # type: ignore[attr-defined]
+        step_workflow_page(self, delta)
+
+    def _has_workspace_sources_changed_on_focus(self, ini_path: str) -> bool:
+        """Indique si la signature des sources a évolué depuis le dernier focus."""
+        if not hasattr(self, "_current_workspace_sig"):
+            return True
+        cur_sig: str = self._current_workspace_sig(ini_path)  # type: ignore[attr-defined]
+        prev_sig = getattr(self, "_last_focus_sources_sig", None)
+        if prev_sig == (ini_path, cur_sig):
+            return False
+        self._last_focus_sources_sig = (ini_path, cur_sig)
+        return True
 
     def _on_window_focus_in(self, event: Any = None) -> None:
-        """Rafraîchit les listes lorsque la fenêtre reprend le focus."""
+        """Rafraîchit les listes uniquement si les sources du dossier ont changé."""
+        ini_path: str = self.current_ini_var.get()
         if (
             event is not None
             and event.widget is not self
             or self._closing
             or self.is_running
-            or not self.current_ini_var.get()
+            or not ini_path
         ):
             return
         now: float = time.monotonic()
         if (now - self._last_focus_refresh_ts) < 1.5:  # type: ignore[attr-defined]
             return
         self._last_focus_refresh_ts = now
+        if not self._has_workspace_sources_changed_on_focus(ini_path):
+            return
         if self.active_page_key in {"documents", "setup"}:
             self._refresh_workspace_counters()  # type: ignore[attr-defined]
         if self.active_page_key == "setup":
             self._refresh_contact_filter_list()  # type: ignore[attr-defined]
         elif self.active_page_key == "sms":
-            self.controller.auto_organize_dropped_files(self.current_ini_var.get())
+            self.controller.auto_organize_dropped_files(ini_path)
             self._refresh_sms_number_list()  # type: ignore[attr-defined]
         elif self.active_page_key == "chats":
-            self.controller.auto_organize_dropped_files(self.current_ini_var.get())
+            self.controller.auto_organize_dropped_files(ini_path)
             self._refresh_chat_filter_list()  # type: ignore[attr-defined]
 
     def _focus_contact_search(self, _event: object = None) -> str:
         """Place le curseur dans la barre de recherche de l'écran actif."""
-        targets = {
-            "setup": "ent_contact_search",
-            "sms": "ent_sms_search",
-            "chats": "ent_chat_search",
-        }
-        attr: str = targets.get(self.active_page_key, "")
-        if attr and hasattr(self, attr):
-            getattr(self, attr).focus_set()
-        return "break"
+        return focus_active_page_search(self)
 
     def _sync_sidebar_width_for_scale(self, scale: float) -> None:
-        """Adapte la largeur du menu latéral et le libellé 100 % au facteur de zoom."""
+        """Adapte la largeur du menu latéral et le libellé 100 % au zoom."""
         pct_lbl: str = f"{int(round(scale * 100))} %"
         if hasattr(self, "zoom_pct_var"):
             self.zoom_pct_var.set(pct_lbl)
@@ -224,11 +185,12 @@ class GuiWindowLifecycleMixin:
 
     def _flush_and_cancel_pending_timers(self) -> None:
         """Sauvegarde les sélections en attente et annule les timers Tkinter."""
-        for timer_attr, flush_fn in (
+        timers = (
             ("_contact_save_after_id", self._persist_contact_filter_now),  # type: ignore[attr-defined]
             ("_sms_save_after_id", self._persist_sms_filter_now),  # type: ignore[attr-defined]
             ("_chat_save_after_id", self._persist_chat_filter_now),  # type: ignore[attr-defined]
-        ):
+        )
+        for timer_attr, flush_fn in timers:
             tid = getattr(self, timer_attr, None)
             if tid is not None:
                 try:

@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 import hashlib
 import json
 import os
-from typing import Any, DefaultDict, Dict, List, Optional, Set, Tuple
+from typing import Any, DefaultDict, Dict, List, Set, Tuple
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_rules_loader import ContactRulesLoader
 from doc_anonymizer.residual_name_scanner import ResidualNameScanner
@@ -160,6 +160,15 @@ class AuditAndStateManager:
         _, display_name, count = entry
         return (-count, display_name.lower())
 
+    @staticmethod
+    def build_default_audit_alias(display_name: str) -> str:
+        """Calcule l'alias initial par défaut pour un nom candidat."""
+        clean_cand: str = display_name.strip()
+        tokens: List[str] = [t for t in clean_cand.split() if t]
+        if len(tokens) >= 2:
+            return f"{tokens[0]} {tokens[-1][:1].upper()}."
+        return f"{clean_cand[:1].upper()}." if clean_cand else ""
+
     def _format_audit_entry(
         self, norm_id: str, display_name: str, count: int, pad_width: int
     ) -> Tuple[str, str]:
@@ -182,9 +191,10 @@ class AuditAndStateManager:
             copy_line: str = f"{display_name} = {suggested_alias}\n"
             return detailed, copy_line
 
-        rule_col = f"{display_name:<{pad_width}} = A_MASQUER"
+        default_alias: str = self.build_default_audit_alias(display_name)
+        rule_col = f"{display_name:<{pad_width}} = {default_alias or 'A_MASQUER'}"
         detailed = f"{rule_col}   # [{count:>3}x] {preview}\n"
-        copy_line = f"{display_name} = \n"
+        copy_line = f"{display_name} = {default_alias}\n"
         return detailed, copy_line
 
     def write_report(self) -> int:
@@ -212,10 +222,10 @@ class AuditAndStateManager:
             f"# {sep_main}\n# MODE D'EMPLOI :\n",
             (
                 f"#   1. Ouvrez '{copy_name}' pour récupérer directement les lignes"
-                " 'Prénom Nom = ' sans texte superflu.\n"
+                " 'Prénom Nom = Alias' pré-remplies.\n"
             ),  # fmt: skip
             (
-                "#   2. Complétez l'alias (ex: Prénom I.) et collez-les dans"
+                "#   2. Ajustez l'alias si besoin (ex: Prénom I.) et collez-les dans"
                 f" '{manual_name}' (jamais écrasé).\n"
             ),  # fmt: skip
             (

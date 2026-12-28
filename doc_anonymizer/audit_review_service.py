@@ -6,9 +6,12 @@
 import json
 import os
 import re
-from typing import Any, Dict, List, Pattern, Set, Tuple
+from typing import Any, Dict, Iterable, List, Pattern, Set, Tuple
 from common.core_utils import SharedCoreUtils
-from doc_anonymizer.text_utils import DocumentTextUtils
+from doc_anonymizer.audit_ai_resolver import (
+    load_mapping_lookup,
+    resolve_ai_cited_pieces_details as _resolve_pieces,
+)
 
 
 class AuditReviewService:
@@ -186,11 +189,13 @@ class AuditReviewService:
         return occurrences
 
     @staticmethod
-    def remove_candidate_from_audit_files(
-        paths: Dict[str, str], candidate: str
+    def remove_candidates_from_audit_files(
+        paths: Dict[str, str], candidates: Iterable[str]
     ) -> None:
-        """Supprime un candidat traité des fichiers d'audit."""
-        target_low: str = candidate.strip().lower()
+        """Supprime en une passe un lot de candidats des fichiers d'audit."""
+        targets: Set[str] = {c.strip().lower() for c in candidates if c.strip()}
+        if not targets:
+            return
         for key in ("audit_copy_file", "audit_report_file"):
             fpath: str = paths.get(key, "")
             if not fpath or not os.path.isfile(fpath):
@@ -204,13 +209,20 @@ class AuditReviewService:
                     if not (
                         "=" in ln
                         and not ln.lstrip().startswith("#")
-                        and ln.split("=", 1)[0].strip().lower() == target_low
+                        and ln.split("=", 1)[0].strip().lower() in targets
                     )
                 ]
                 with open(fpath, "w", encoding="utf-8") as f_out:
                     f_out.writelines(kept)
             except OSError:
                 pass
+
+    @classmethod
+    def remove_candidate_from_audit_files(
+        cls, paths: Dict[str, str], candidate: str
+    ) -> None:
+        """Supprime un candidat traité des fichiers d'audit."""
+        cls.remove_candidates_from_audit_files(paths, [candidate])
 
     @classmethod
     def approve_audit_mask(
@@ -251,108 +263,14 @@ class AuditReviewService:
     @staticmethod
     def _load_mapping_lookup(paths: Dict[str, str]) -> Dict[str, Dict[str, str]]:
         """Charge l'index des fichiers extraits et sources originales."""
-        lookup: Dict[str, Dict[str, str]] = {}
-        for map_path in (
-            paths.get("mapping_file", ""),
-            os.path.join(
-                os.path.dirname(paths["audit_report_file"]), "source_files_mapping.json"
-            ),
-        ):
-            if not map_path or not os.path.isfile(map_path):
-                continue
-            try:
-                with open(map_path, "r", encoding="utf-8") as f_m:
-                    payload = json.load(f_m)
-                files_map = (
-                    payload.get("files", payload) if isinstance(payload, dict) else {}
-                )
-                if isinstance(files_map, dict):
-                    for k, meta in files_map.items():
-                        if isinstance(meta, dict) and meta.get("extracted_file"):
-                            lookup[str(k).strip().replace("\\", "/").lower()] = {
-                                "extracted_file": str(meta.get("extracted_file") or ""),
-                                "original_source_file": str(
-                                    meta.get("original_source_file") or ""
-                                ),
-                            }
-            except (OSError, json.JSONDecodeError):
-                pass
-        return lookup
+        return load_mapping_lookup(paths)
 
     @classmethod
     def resolve_ai_cited_pieces_details(
         cls, paths: Dict[str, str], raw_ai_text: str
     ) -> List[Dict[str, Any]]:
         """Résout chaque référence anonymisée citée par l'IA."""
-        ws_root, trans_dir, lookup = (
-            paths["workspace_root"],
-            paths["transcriptions_dir"],
-            cls._load_mapping_lookup(paths),
-        )
-        items, seen_ext = [], set()
-        for raw_ln in (raw_ai_text or "").splitlines():
-            for m in re.finditer(r"([^\s`\"':#<>|;*?]+\.txt)\b", raw_ln.strip(), re.I):
-                rel_cand: str = m.group(1).replace("\\", "/").lstrip("./")
-                hit = lookup.get(rel_cand.lower()) or next(
-                    (v for k_l, v in lookup.items() if k_l.endswith(rel_cand.lower())),
-                    None,
-                )
-                ext_p, orig_p = (
-                    (hit.get("extracted_file", ""), hit.get("original_source_file", ""))
-                    if hit
-                    else ("", "")
-                )
-                if not ext_p or not os.path.isfile(ext_p):
-                    trimmed = re.sub(r"^extracted_texts/", "", rel_cand, flags=re.I)
-                    for base, r_o in (
-                        (ws_root, rel_cand),
-                        (trans_dir, rel_cand),
-                        (trans_dir, trimmed),
-                    ):
-                        cand_p = os.path.normpath(os.path.join(base, r_o))
-                        if os.path.isfile(cand_p):
-                            ext_p = cand_p
-                            break
-                if (
-                    not ext_p
-                    or not os.path.isfile(ext_p)
-                    or os.path.normpath(ext_p).lower() in seen_ext
-                ):
-                    continue
-                norm_ext = os.path.normpath(ext_p)
-                seen_ext.add(norm_ext.lower())
-                parent_per = os.path.basename(
-                    os.path.dirname(os.path.dirname(norm_ext))
-                )
-                period = (
-                    parent_per
-                    if re.fullmatch(r"20\d{2}-(?:0[1-9]|1[0-2])", parent_per)
-                    else (
-                        DocumentTextUtils.detect_period_in_text(
-                            os.path.basename(norm_ext)
-                        )
-                        or "Date non précisée"
-                    )
-                )
-                has_orig = bool(orig_p and os.path.isfile(orig_p))
-                items.append(
-                    {
-                        "anon_ref": rel_cand,
-                        "extracted_file": norm_ext,
-                        "original_source_file": os.path.normpath(orig_p)
-                        if orig_p
-                        else "",
-                        "real_label": os.path.basename(orig_p)
-                        if has_orig
-                        else os.path.basename(norm_ext),
-                        "period": period,
-                        "status": "Original disponible"
-                        if has_orig
-                        else "Transcription seule",
-                        "selected": True,
-                    }
-                )
-        return items
+        return _resolve_pieces(paths, raw_ai_text)
 
     @classmethod
     def resolve_ai_selected_extracted_files(

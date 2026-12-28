@@ -29,7 +29,7 @@ class TestAuditOccurrencesSync(unittest.TestCase):
                 )
 
             with open(paths["audit_copy_file"], "w", encoding="utf-8") as f_aud:
-                f_aud.write("Elodie Valmont = Elodie V.\nAncien Fantome = Ancien F.\n")
+                f_aud.write("Elodie Valmont = \nAncien Fantome = Ancien F.\n")
 
             self.assertEqual(
                 AuditReviewService.count_candidate_occurrences(paths, "Elodie Valmont"),
@@ -39,7 +39,6 @@ class TestAuditOccurrencesSync(unittest.TestCase):
                 AuditReviewService.count_candidate_occurrences(paths, "Ancien Fantome"),
                 0,
             )
-
             occs = AuditReviewService.load_audit_occurrences(
                 paths, "Elodie Valmont", alias="Elodie V."
             )
@@ -58,5 +57,19 @@ class TestAuditOccurrencesSync(unittest.TestCase):
                 ]
                 self.assertEqual(rows[0], ("2x", "Elodie Valmont", "Elodie V."))
                 self.assertEqual(rows[1], ("0x (obsolète)", "Ancien Fantome", "Ancien F."))
+                self.assertEqual(app.audit_alias_edit_var.get(), "Elodie V.")
+
+                first_iid = app.audit_tree.get_children()[0]
+                app.audit_tree.selection_set(first_iid)
+                app._exclude_selected_audit()
+                rem_rows = [
+                    tuple(app.audit_tree.item(iid, "values"))
+                    for iid in app.audit_tree.get_children()
+                ]
+                self.assertEqual(rem_rows, [("0x (obsolète)", "Ancien Fantome", "Ancien F.")])
+                with open(paths["excluded_words_file"], "r", encoding="utf-8") as f_ex:
+                    ex_txt = f_ex.read()
+                self.assertIn("elodie", ex_txt)
+                self.assertIn("valmont", ex_txt)
             finally:
                 release_shared_gui_app(app)

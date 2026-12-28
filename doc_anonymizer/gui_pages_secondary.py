@@ -1,23 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Écrans secondaires : objectif (5), traitement (6), audit (7) et export (8)."""
+"""Écrans secondaires : doublons, objectif (5), traitement (6) et relais."""
 
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict
 from doc_anonymizer import gui_widgets as _gw
+from doc_anonymizer.gui_audit_page import GuiAuditPageMixin
 from doc_anonymizer.gui_deanon_page_mixin import GuiDeanonPageMixin
 from doc_anonymizer.gui_dossier_builder_page import GuiDossierBuilderPageMixin
 from doc_anonymizer.gui_duplicates_page import GuiDuplicatesPageMixin
 from doc_anonymizer.gui_export_page_mixin import GuiExportPageMixin
-from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from doc_anonymizer.gui_widgets import (
     HAS_CTK,
     UI_COLORS,
     ctk,
     make_card,
-    make_modern_entry,
     make_stat_tile,
     make_styled_button,
     register_scalable_font,
@@ -27,6 +26,7 @@ from doc_anonymizer.gui_widgets import (
 
 class GuiSecondaryPagesMixin(
     GuiDuplicatesPageMixin,
+    GuiAuditPageMixin,
     GuiExportPageMixin,
     GuiDeanonPageMixin,
     GuiDossierBuilderPageMixin,
@@ -88,9 +88,9 @@ class GuiSecondaryPagesMixin(
             make_styled_button(
                 left,
                 text="Choisir le Mode IA (Anonymisé) ->",
-                command=lambda: self._set_workflow_mode("ia", navigate=True),
+                command=lambda: self._set_workflow_mode("ia", navigate=True),  # type: ignore[attr-defined]
                 variant="primary",
-            ).pack(anchor="w", padx=18, pady=(0, 16))  # type: ignore[attr-defined]
+            ).pack(anchor="w", padx=18, pady=(0, 16))
             right = ctk.CTkFrame(
                 grid,
                 fg_color="#ffffff",
@@ -122,9 +122,9 @@ class GuiSecondaryPagesMixin(
             make_styled_button(
                 right,
                 text="Choisir le Mode Avocat (Nominatif) ->",
-                command=lambda: self._set_workflow_mode("lawyer", navigate=True),
+                command=lambda: self._set_workflow_mode("lawyer", navigate=True),  # type: ignore[attr-defined]
                 variant="success",
-            ).pack(anchor="w", padx=18, pady=(0, 16))  # type: ignore[attr-defined]
+            ).pack(anchor="w", padx=18, pady=(0, 16))
         else:
             left_tk = tk.Frame(
                 grid,
@@ -160,9 +160,9 @@ class GuiSecondaryPagesMixin(
             make_styled_button(
                 left_tk,
                 text="Choisir le Mode IA (Anonymisé) ->",
-                command=lambda: self._set_workflow_mode("ia", navigate=True),
+                command=lambda: self._set_workflow_mode("ia", navigate=True),  # type: ignore[attr-defined]
                 variant="primary",
-            ).pack(anchor="w")  # type: ignore[attr-defined]
+            ).pack(anchor="w")
             right_tk = tk.Frame(
                 grid,
                 bg=UI_COLORS["card"],
@@ -197,17 +197,17 @@ class GuiSecondaryPagesMixin(
             make_styled_button(
                 right_tk,
                 text="Choisir le Mode Avocat (Nominatif) ->",
-                command=lambda: self._set_workflow_mode("lawyer", navigate=True),
+                command=lambda: self._set_workflow_mode("lawyer", navigate=True),  # type: ignore[attr-defined]
                 variant="success",
-            ).pack(anchor="w")  # type: ignore[attr-defined]
+            ).pack(anchor="w")
         nav_mode = tk.Frame(parent, bg=UI_COLORS["bg"])
         nav_mode.pack(fill="x", pady=(2, 0))
         make_styled_button(
             nav_mode,
             text="<- Retour (Messageries & Chats)",
-            command=lambda: self._show_page("chats"),
+            command=lambda: self._show_page("chats"),  # type: ignore[attr-defined]
             variant="secondary",
-        ).pack(side="left")  # type: ignore[attr-defined]
+        ).pack(side="left")
 
     def _build_page_run(self) -> None:
         """Construit l'écran de lancement et de suivi du traitement."""
@@ -223,16 +223,16 @@ class GuiSecondaryPagesMixin(
         self.btn_main_run = make_styled_button(
             btn_row,
             text="Lancer l'extraction et l'anonymisation",
-            command=self._start_primary_workflow_job,
+            command=self._start_primary_workflow_job,  # type: ignore[attr-defined]
             variant="primary",
-        )  # type: ignore[attr-defined]
+        )
         self.btn_main_run.pack(side="left", padx=(0, 8))
         self.btn_fast_reanon = make_styled_button(
             btn_row,
             text="Ré-anonymiser uniquement",
-            command=lambda: self._start_job("reset_anonymize_only"),
+            command=lambda: self._start_job("reset_anonymize_only"),  # type: ignore[attr-defined]
             variant="secondary",
-        )  # type: ignore[attr-defined]
+        )
         self.btn_fast_reanon.pack(side="left", padx=(0, 8))
         self.btn_reset_processing = make_styled_button(
             btn_row,
@@ -246,15 +246,18 @@ class GuiSecondaryPagesMixin(
         )
         self.btn_reset_processing.pack(side="left", padx=(0, 8))
         self.btn_stop = make_styled_button(
-            btn_row, text="Arrêter", command=self._stop_current_job, variant="secondary"
-        )  # type: ignore[attr-defined]
+            btn_row,
+            text="Arrêter",
+            command=self._stop_current_job,
+            variant="secondary",  # type: ignore[attr-defined]
+        )
         self.btn_stop.pack(side="left")
         make_styled_button(
             btn_row,
             text="Journal technique",
-            command=self._toggle_log_panel,
+            command=self._toggle_log_panel,  # type: ignore[attr-defined]
             variant="secondary",
-        ).pack(side="right")  # type: ignore[attr-defined]
+        ).pack(side="right")
         self.run_progress_label_var = tk.StringVar(value="Prêt à démarrer (0 %).")
         self.lbl_run_progress = tk.Label(
             card,
@@ -324,151 +327,13 @@ class GuiSecondaryPagesMixin(
         make_styled_button(
             nav_row,
             text="<- Retour (Choisir l'objectif)",
-            command=lambda: self._show_page("mode"),
+            command=lambda: self._show_page("mode"),  # type: ignore[attr-defined]
             variant="secondary",
-        ).pack(side="left")  # type: ignore[attr-defined]
+        ).pack(side="left")
         self.btn_after_run_next = make_styled_button(
             nav_row,
             text="Étape suivante ->",
-            command=self._go_to_step_after_run,
+            command=self._go_to_step_after_run,  # type: ignore[attr-defined]
             variant="primary",
-        )  # type: ignore[attr-defined]
+        )
         self.btn_after_run_next.pack(side="right")
-
-    def _build_page_audit(self) -> None:
-        """Construit l'écran de contrôle qualité humain des noms résiduels."""
-        parent = self.pages["audit"]
-        top = make_card(
-            parent,
-            title="Contrôle qualité humain — Vérifier les noms propres restants",
-            subtitle=(
-                "Entrée = Avant/Après, M = Masquer, I = Ignorer (Maj/Ctrl+Clic,"
-                " Espace+Flèches, Ctrl+A ou clic droit)."
-            ),  # fmt: skip
-            accent_color="#2563eb",
-        )
-        bar = tk.Frame(top, bg=UI_COLORS["card"])
-        bar.pack(fill="x")
-        self.audit_count_var = tk.StringVar(value="0 élément(s) à vérifier.")
-        tk.Label(
-            bar,
-            textvariable=self.audit_count_var,
-            bg=UI_COLORS["card"],
-            fg="#1d4ed8",
-            font=("Segoe UI", 9, "bold"),
-        ).pack(side="left")
-        make_styled_button(
-            bar,
-            text="Voir dans le document (Avant / Après)",
-            command=self._open_before_after_preview,
-            variant="primary",
-        ).pack(side="right", padx=(6, 0))  # type: ignore[attr-defined]
-        make_styled_button(
-            bar,
-            text="Actualiser",
-            command=self._refresh_audit_list,
-            variant="secondary",
-        ).pack(side="right")  # type: ignore[attr-defined]
-        table_card = tk.Frame(
-            parent,
-            bg=UI_COLORS["card"],
-            highlightbackground=UI_COLORS["border"],
-            highlightthickness=1,
-            padx=4,
-            pady=4,
-        )
-        table_card.pack(fill="both", expand=True, pady=(0, 10))
-        self.audit_tree = ttk.Treeview(
-            table_card,
-            columns=("occ", "candidate", "alias"),
-            show="headings",
-            selectmode="extended",
-            style="Modern.Treeview",
-            height=7,
-        )
-        for cid, lbl, w, anc in (
-            ("occ", "OCC.", 70, "center"),
-            ("candidate", "NOM DÉTECTÉ DANS LES TEXTES", 310, "w"),
-            ("alias", "REMPLACEMENT PROPOSÉ", 310, "w"),
-        ):
-            self.audit_tree.heading(cid, text=lbl)
-            self.audit_tree.column(cid, width=w, anchor=anc)  # type: ignore[arg-type]
-        sb = ttk.Scrollbar(table_card, orient="vertical", command=self.audit_tree.yview)
-        self.audit_tree.configure(yscrollcommand=sb.set)
-        self.audit_tree.pack(side="left", fill="both", expand=True)
-        sb.pack(side="right", fill="y")
-        TreeviewTableHelper.enable_selection_checkboxes(self.audit_tree)
-        self.audit_tree.bind("<<TreeviewSelect>>", self._on_audit_row_selected)  # type: ignore[attr-defined]
-        self.audit_tree.bind("<Double-1>", lambda _e: self._open_before_after_preview())  # type: ignore[attr-defined]
-        self.audit_tree.bind("<Return>", lambda _e: self._open_before_after_preview())  # type: ignore[attr-defined]
-        for key_seq, cb in (
-            ("m", self._approve_selected_audit),
-            ("M", self._approve_selected_audit),
-            ("i", self._exclude_selected_audit),
-            ("I", self._exclude_selected_audit),
-            ("<Delete>", self._exclude_selected_audit),
-        ):  # type: ignore[attr-defined]
-            self.audit_tree.bind(key_seq, lambda _e, fn=cb: fn())
-        self.audit_tree.bind("<Control-a>", self._select_all_audit_rows)  # type: ignore[attr-defined]
-        self.audit_tree.bind("<Control-A>", self._select_all_audit_rows)  # type: ignore[attr-defined]
-        TreeviewTableHelper.bind_row_context_menu(
-            self.audit_tree,
-            lambda sel: [
-                (
-                    "Voir dans le document (Avant / Après)",
-                    self._open_before_after_preview,
-                ),
-                None,
-                (f"Masquer la sélection ({len(sel)})", self._approve_selected_audit),
-                (
-                    f"Ignorer comme faux positif ({len(sel)})",
-                    self._exclude_selected_audit,
-                ),
-            ],
-        )  # type: ignore[attr-defined]
-        act_card = make_card(parent, title="Décision rapide sur la sélection")
-        act_row = tk.Frame(act_card, bg=UI_COLORS["card"])
-        act_row.pack(fill="x")
-        tk.Label(
-            act_row,
-            text="Remplacer par :",
-            bg=UI_COLORS["card"],
-            fg=UI_COLORS["text"],
-            font=("Segoe UI", 9, "bold"),
-        ).pack(side="left", padx=(0, 8))
-        self.audit_alias_edit_var = tk.StringVar()
-        make_modern_entry(act_row, self.audit_alias_edit_var, width=220).pack(
-            side="left", padx=(0, 10)
-        )
-        make_styled_button(
-            act_row,
-            text="Masquer la sélection",
-            command=self._approve_selected_audit,
-            variant="primary",
-        ).pack(side="left", padx=(0, 8))  # type: ignore[attr-defined]
-        make_styled_button(
-            act_row,
-            text="Ignorer (faux positifs)",
-            command=self._exclude_selected_audit,
-            variant="secondary",
-        ).pack(side="left")  # type: ignore[attr-defined]
-        nav_row = tk.Frame(parent, bg=UI_COLORS["bg"])
-        nav_row.pack(fill="x", pady=(2, 0))
-        make_styled_button(
-            nav_row,
-            text="<- Retour (Traitement)",
-            command=lambda: self._show_page("run"),
-            variant="secondary",
-        ).pack(side="left")  # type: ignore[attr-defined]
-        make_styled_button(
-            nav_row,
-            text="Export carnet (facultatif) ->",
-            command=lambda: self._show_page("contacts_export"),
-            variant="secondary",
-        ).pack(side="right", padx=(8, 0))  # type: ignore[attr-defined]
-        make_styled_button(
-            nav_row,
-            text="Appliquer et passer aux résultats ->",
-            command=self._apply_audit_and_go_export,
-            variant="success",
-        ).pack(side="right")  # type: ignore[attr-defined]

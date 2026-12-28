@@ -12,7 +12,6 @@ from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
 import gui_anonymizer
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
-
 class TestGuiLifecycleAndIngest(unittest.TestCase):
     """Vérifie le cycle de vie fenêtre, le zoom, les recherches et l'ingestion."""
 
@@ -68,6 +67,13 @@ class TestGuiLifecycleAndIngest(unittest.TestCase):
         self.app._focus_contact_search()
         self.app._clear_active_search()
         self.assertEqual(self.app.ent_contact_search.get(), "")
+
+        self.app._last_focus_refresh_ts = 0.0
+        self.app._on_window_focus_in()
+        with patch.object(self.app, "_refresh_contact_filter_list") as m_ref_focus:
+            self.app._last_focus_refresh_ts = 0.0
+            self.app._on_window_focus_in()
+            m_ref_focus.assert_not_called()
 
         os.makedirs(os.path.join(paths["results_dir"], "batch_01"), exist_ok=True)
         with patch("doc_anonymizer.gui_window_lifecycle.messagebox.askyesno", return_value=True) as m_ask_set, patch.object(self.app, "_start_job") as mock_job:

@@ -61,13 +61,16 @@ class GuiStep1PrewarmMixin:
         self._step1_scanning_ini = ""
         self._prewarm_cache_result = (ini_path, post_sig, moved_c, moved_s, dups)
         self._update_step1_bg_label("", token)
-        self._dispatch_step1_scan_ui(ini_path, dups)
+        has_new_files: bool = (moved_c > 0) or (moved_s > 0)
+        self._dispatch_step1_scan_ui(ini_path, dups, has_new_files)
 
-    def _dispatch_step1_scan_ui(self, ini_path: str, dups: List[Any]) -> None:
+    def _dispatch_step1_scan_ui(
+        self, ini_path: str, dups: List[Any], has_new_files: bool = False
+    ) -> None:
         """Planifie la mise à jour de l'interface après le scan de l'Étape 1."""
 
         def _finish_ui() -> None:
-            """Rafraîchit les compteurs, l'en-tête et l'écran actif."""
+            """Rafraîchit les compteurs et l'écran actif uniquement si nécessaire."""
             if (
                 getattr(self, "_closing", False)
                 or ini_path != self.current_ini_var.get()
@@ -79,11 +82,14 @@ class GuiStep1PrewarmMixin:
             self._refresh_workspace_counters()  # type: ignore[attr-defined]
             cur_page: str = getattr(self, "active_page_key", "")
             if cur_page == "setup" and hasattr(self, "_refresh_contact_filter_list"):
-                self._refresh_contact_filter_list()  # type: ignore[attr-defined]
+                if has_new_files or not getattr(self, "contact_filter_items", None):
+                    self._refresh_contact_filter_list()  # type: ignore[attr-defined]
             elif cur_page == "sms" and hasattr(self, "_refresh_sms_number_list"):
-                self._refresh_sms_number_list()  # type: ignore[attr-defined]
+                if has_new_files or not getattr(self, "sms_number_items", None):
+                    self._refresh_sms_number_list()  # type: ignore[attr-defined]
             elif cur_page == "chats" and hasattr(self, "_refresh_chat_filter_list"):
-                self._refresh_chat_filter_list()  # type: ignore[attr-defined]
+                if has_new_files or not getattr(self, "chat_filter_items", None):
+                    self._refresh_chat_filter_list()  # type: ignore[attr-defined]
             elif cur_page == "duplicates" and dups:
                 if hasattr(self, "_render_duplicate_filter_tree"):
                     self._render_duplicate_filter_tree()  # type: ignore[attr-defined]
