@@ -27,13 +27,14 @@ class GuiStep1PrewarmMixin:
             tasks["step1_scan"] = detail
         else:
             tasks.pop("step1_scan", None)
-        if not hasattr(self, "_refresh_global_bg_status"):
+        refresh_fn = getattr(self, "_refresh_global_bg_status", None)
+        if refresh_fn is None:
             return
         if threading.current_thread() is threading.main_thread():
-            self._refresh_global_bg_status()  # type: ignore[attr-defined]
+            refresh_fn()
         elif hasattr(self, "after"):
             try:
-                self.after(0, self._refresh_global_bg_status)  # type: ignore[attr-defined]
+                self.after(0, refresh_fn)  # type: ignore[attr-defined]
             except (RuntimeError, tk.TclError):
                 pass
 
@@ -64,13 +65,31 @@ class GuiStep1PrewarmMixin:
         has_new_files: bool = (moved_c > 0) or (moved_s > 0)
         self._dispatch_step1_scan_ui(ini_path, dups, has_new_files)
 
+    def _apply_step1_scan_to_active_page(
+        self, dups: List[Any], has_new_files: bool
+    ) -> None:
+        """Actualise l'écran actif uniquement si le scan a déplacé des sources."""
+        cur_page: str = getattr(self, "active_page_key", "")
+        if cur_page == "setup" and has_new_files:
+            if hasattr(self, "_refresh_contact_filter_list"):
+                self._refresh_contact_filter_list()  # type: ignore[attr-defined]
+        elif cur_page == "sms" and has_new_files:
+            if hasattr(self, "_refresh_sms_number_list"):
+                self._refresh_sms_number_list()  # type: ignore[attr-defined]
+        elif cur_page == "chats" and has_new_files:
+            if hasattr(self, "_refresh_chat_filter_list"):
+                self._refresh_chat_filter_list()  # type: ignore[attr-defined]
+        elif cur_page == "duplicates" and dups:
+            if hasattr(self, "_render_duplicate_filter_tree"):
+                self._render_duplicate_filter_tree()  # type: ignore[attr-defined]
+
     def _dispatch_step1_scan_ui(
         self, ini_path: str, dups: List[Any], has_new_files: bool = False
     ) -> None:
         """Planifie la mise à jour de l'interface après le scan de l'Étape 1."""
 
         def _finish_ui() -> None:
-            """Rafraîchit les compteurs et l'écran actif uniquement si nécessaire."""
+            """Rafraîchit les compteurs et l'écran actif sans double chargement."""
             if (
                 getattr(self, "_closing", False)
                 or ini_path != self.current_ini_var.get()
@@ -80,19 +99,7 @@ class GuiStep1PrewarmMixin:
             if hasattr(self, "_sync_header_and_sidebar"):
                 self._sync_header_and_sidebar()  # type: ignore[attr-defined]
             self._refresh_workspace_counters()  # type: ignore[attr-defined]
-            cur_page: str = getattr(self, "active_page_key", "")
-            if cur_page == "setup" and hasattr(self, "_refresh_contact_filter_list"):
-                if has_new_files or not getattr(self, "contact_filter_items", None):
-                    self._refresh_contact_filter_list()  # type: ignore[attr-defined]
-            elif cur_page == "sms" and hasattr(self, "_refresh_sms_number_list"):
-                if has_new_files or not getattr(self, "sms_number_items", None):
-                    self._refresh_sms_number_list()  # type: ignore[attr-defined]
-            elif cur_page == "chats" and hasattr(self, "_refresh_chat_filter_list"):
-                if has_new_files or not getattr(self, "chat_filter_items", None):
-                    self._refresh_chat_filter_list()  # type: ignore[attr-defined]
-            elif cur_page == "duplicates" and dups:
-                if hasattr(self, "_render_duplicate_filter_tree"):
-                    self._render_duplicate_filter_tree()  # type: ignore[attr-defined]
+            self._apply_step1_scan_to_active_page(dups, has_new_files)
 
         is_sync: bool = getattr(self, "_sync_docs_tasks", False) and not getattr(
             self, "_force_async_bg", False
@@ -101,7 +108,7 @@ class GuiStep1PrewarmMixin:
             _finish_ui()
         elif not getattr(self, "_closing", False) and hasattr(self, "after"):
             try:
-                self.after(0, _finish_ui)  # type: ignore[attr-defined]
+                self.after(60, _finish_ui)  # type: ignore[attr-defined]
             except (RuntimeError, tk.TclError):
                 pass
 

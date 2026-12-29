@@ -17,27 +17,47 @@
 
 ## Reste à faire (Prochaines étapes par lots)
 
-### Lot 3 — Architecture : Rapatriement & suppression des rustines (Sous-lot C)
-* **Commande d'export (par dépôt cible) :**
-  - Sous-lot C (`TestsRunner`) : `export TestsRunner -m code` + `export AnonVault -m code -s tools/check_code_rules.py tools/fix_docs_and_svg_urls.py tools/run_tests_clip.py doc_anonymizer/extraction_runner.py doc_anonymizer/gui_widgets.py`
-- [ ] Mutualiser dans `TestsRunner` les scripts d'audit et de
-  lancement (`tools/check_code_rules.py`,
-  `tools/fix_docs_and_svg_urls.py`, `tools/run_tests_clip.py`) et
-  supprimer les adaptateurs restants (`extraction_runner.py`,
-  `gui_widgets.py`).
+### Lot 3 — Architecture : Suppression des rustines et façades transitoires (Option A)
+* **Commande d'export :**
+  `export AnonVault -m code -s tools/check_code_rules.py tools/fix_docs_and_svg_urls.py tools/run_tests_clip.py doc_anonymizer/gui_widgets.py doc_anonymizer/gui_dropdown.py doc_anonymizer/gui_startup_error.py doc_anonymizer/power_manager.py doc_anonymizer/residual_name_scanner.py doc_anonymizer/deanon_vault.py doc_anonymizer/contact_grouping_service.py doc_anonymizer/sibling_bootstrap.py`
+- [ ] Supprimer les scripts redondants déjà portés par
+  `TestsRunner` (`tools/check_code_rules.py`,
+  `tools/fix_docs_and_svg_urls.py`).
+- [ ] Supprimer les façades transitoires (`gui_widgets.py` et sa
+  surcharge `CTkButton.cget`, `gui_dropdown.py`,
+  `gui_startup_error.py`, `power_manager.py`,
+  `residual_name_scanner.py`, `deanon_vault.py`,
+  `contact_grouping_service.py`, `sibling_bootstrap.py`) en
+  appelant directement `desktop_app_kit`, `text_anonymizer` et
+  `contact_normalizer`.
 
-### Lot 4 — Architecture GUI & Découpage des modules > 250 lignes
-* **Commande d'export (fichier par fichier) :**
-  `export AnonVault -m code -s doc_anonymizer/<fichier_cible>.py`
+### Lot 4 — Architecture GUI : Factorisation async & Découpage > 250 lignes (Option B)
+* **Commande d'export :**
+  `export AnonVault -m code -s doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_sms_table_mixin.py doc_anonymizer/gui_chat_loader_mixin.py doc_anonymizer/gui_contacts_export_page.py doc_anonymizer/gui_dossier_builder_page.py doc_anonymizer/gui_pages_secondary.py doc_anonymizer/text_utils.py`
+- [ ] Factoriser le chargement asynchrone des listes (`setup`,
+  `sms`, `chats`) dans un orchestrateur unique en supprimant la
+  détection `"unittest" in sys.modules` du code applicatif.
 - [ ] **[Arbitrage validé — `SPECIFICATIONS_FONCTIONNELLES.md`
   §2.3]** Remplacer progressivement l'empilement des mixins GUI
   par des composants d'écrans autonomes conservant leur état en
   mémoire tant que le dossier reste ouvert, et découper les
   modules > 250 lignes (`gui_contacts_export_page.py`,
   `gui_dossier_builder_page.py`, `gui_pages_secondary.py`,
-  `gui_runner_mixin.py`, `gui_deanon_actions_mixin.py`,
-  `text_utils.py`, `tools/copy_unmasked_transcriptions.py`).
+  `gui_deanon_actions_mixin.py`, `text_utils.py`,
+  `tools/copy_unmasked_transcriptions.py`).
 
+### Lot 4b — Qualité des tests : Désenchevêtrement & Cas limites critiques
+* **Commande d'export :**
+  `export AnonVault -s tests/test_desktop_app_kit_bridge_and_coverage.py tests/test_fix_docs_and_svg_urls.py tests/test_coverage_gui_internals.py tests/test_residual_fuzzy_and_cli_tools.py`
+- [ ] Purger les tests des façades et outils supprimés au Lot 3
+  (`test_desktop_app_kit_bridge_and_coverage.py`,
+  `test_fix_docs_and_svg_urls.py`) et remplacer les hôtes factices
+  `_Dummy*Host` par des parcours réels sur `acquire_shared_gui_app`.
+- [ ] Ajouter les scénarios critiques manquants : régulation des
+  notifications rapides (`make_throttled_ui_progress`), bascule de
+  dossier A -> B en cours de scan asynchrone sans fuite d'état,
+  et résilience sur archives `.pst`/`.xml`/`.pdf` corrompues ou
+  verrouillées (`PermissionError`).
 ### Lot 5 — Étape 2 : Filtres cumulatifs & Domaines
 * **Commande d'export :**
   `export AnonVault -m code -s doc_anonymizer/gui_pages_filters.py doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_contact_table_helpers.py doc_anonymizer/gui_contact_actions_mixin.py doc_anonymizer/gui_dropdown.py`

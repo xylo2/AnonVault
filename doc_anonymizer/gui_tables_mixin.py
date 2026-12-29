@@ -3,7 +3,6 @@
 
 """Tableau filtrable, paginé et triable des contacts et carnets."""
 
-import math
 import re
 import sys
 import threading
@@ -13,9 +12,7 @@ from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.gui_chat_table_mixin import GuiChatTableMixin
 from doc_anonymizer.gui_contact_actions_mixin import GuiContactActionsMixin
 from doc_anonymizer.gui_contact_table_helpers import (
-    build_contact_sort_key,
     build_domain_dropdown_options,
-    contact_decision,
     filter_and_sort_contacts,
 )
 from doc_anonymizer.gui_contact_tree_renderer import (
@@ -25,6 +22,12 @@ from doc_anonymizer.gui_contact_tree_renderer import (
 from doc_anonymizer.gui_duplicate_table_mixin import GuiDuplicateTableMixin
 from doc_anonymizer.gui_loading_banner import set_loading_banner_state
 from doc_anonymizer.gui_sms_table_mixin import GuiSmsTableMixin
+from doc_anonymizer.gui_table_utils import (
+    make_throttled_ui_progress,
+    matches_search_query,
+    paginate_filtered_rows,
+    scroll_tree_to_top,
+)
 
 
 class GuiTablesMixin(
@@ -43,10 +46,7 @@ class GuiTablesMixin(
     @staticmethod
     def _matches_search_query(query: str, *fields: str) -> bool:
         """Retourne True si tous les mots de la requête apparaissent."""
-        if not query:
-            return True
-        haystack: str = " ".join(f for f in fields if f).lower()
-        return all(tok in haystack for tok in query.split())
+        return matches_search_query(query, *fields)
 
     def _schedule_debounced_save(
         self, attr_name: str, callback: Any, delay_ms: int = 350
@@ -67,11 +67,7 @@ class GuiTablesMixin(
     @staticmethod
     def _scroll_tree_to_top(tree: Any) -> None:
         """Remonte l'ascenseur vertical d'un Treeview tout en haut."""
-        if tree is not None and hasattr(tree, "yview_moveto"):
-            try:
-                tree.yview_moveto(0.0)
-            except tk.TclError:
-                pass
+        scroll_tree_to_top(tree)
 
     def _paginate_and_update_controls(
         self,
@@ -82,22 +78,8 @@ class GuiTablesMixin(
         next_btn_attr: str,
     ) -> List[Tuple[int, Dict[str, Any]]]:
         """Découpe la liste filtrée en pages et met à jour la pagination."""
-        total_items: int = len(filtered)
-        total_pages: int = max(1, math.ceil(total_items / self.PAGE_SIZE))
-        cur_page: int = min(max(0, getattr(self, page_attr, 0)), total_pages - 1)
-        setattr(self, page_attr, cur_page)
-        start: int = cur_page * self.PAGE_SIZE
-        if hasattr(self, info_var_attr):
-            getattr(self, info_var_attr).set(
-                f"Page {cur_page + 1} / {total_pages} ({total_items} élément(s))"
-            )
-        prev_state: str = "normal" if cur_page > 0 else "disabled"
-        next_state: str = "normal" if (cur_page + 1) < total_pages else "disabled"
-        if hasattr(self, prev_btn_attr):
-            getattr(self, prev_btn_attr).configure(state=prev_state)
-        if hasattr(self, next_btn_attr):
-            getattr(self, next_btn_attr).configure(state=next_state)
-        return filtered[start : start + self.PAGE_SIZE]
+        attrs = (page_attr, info_var_attr, prev_btn_attr, next_btn_attr)
+        return paginate_filtered_rows(self, filtered, self.PAGE_SIZE, attrs)
 
     def _toggle_contacts_loading_banner(
         self, active: bool, message: str = "", cur: int = 0, tot: int = 0
@@ -154,22 +136,13 @@ class GuiTablesMixin(
 
     def _start_contact_bg_loader(self, ini_path: str) -> None:
         """Démarre le thread secondaire de chargement des contacts."""
-
-        def _on_prog(msg: str, cur: int = 0, tot: int = 0) -> None:
-            """Relaye l'avancement en direct sur le thread Tkinter."""
-            if getattr(self, "_closing", False) or not hasattr(self, "after"):
-                return
-            try:
-                self.after(  # type: ignore[attr-defined]
-                    0,
-                    lambda: self._toggle_contacts_loading_banner(True, msg, cur, tot),
-                )
-            except (RuntimeError, tk.TclError):
-                pass
+        on_prog = make_throttled_ui_progress(
+            self, lambda m, c, t: self._toggle_contacts_loading_banner(True, m, c, t)
+        )
 
         def _bg() -> None:
             """Charge les contacts hors du thread principal."""
-            EmailArchiveIndexCache.set_progress_callback(_on_prog)
+            EmailArchiveIndexCache.set_progress_callback(on_prog)
             try:
                 loaded = self.controller.load_contact_filter_items(ini_path)
             except Exception:

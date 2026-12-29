@@ -9,6 +9,7 @@ import tkinter as tk
 from typing import Any, Dict, List
 from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.gui_loading_banner import set_loading_banner_state
+from doc_anonymizer.gui_table_utils import make_throttled_ui_progress
 
 
 class GuiChatLoaderMixin:
@@ -80,23 +81,13 @@ class GuiChatLoaderMixin:
 
     def _start_chat_bg_loader(self, ini_path: str) -> None:
         """Démarre le thread secondaire d'inspection des exports chats et mails."""
-
-        def _on_progress(msg: str, cur: int = 0, tot: int = 0) -> None:
-            """Relaye l'avancement en direct sur le thread Tkinter."""
-            if not getattr(self, "_closing", False) and hasattr(self, "after"):
-                try:
-                    self.after(
-                        0,
-                        lambda m=msg, c=cur, t=tot: self._set_chats_loading_visual(
-                            True, m, c, t
-                        ),
-                    )  # type: ignore[attr-defined]
-                except (RuntimeError, tk.TclError):
-                    pass
+        on_prog = make_throttled_ui_progress(
+            self, lambda m, c, t: self._set_chats_loading_visual(True, m, c, t)
+        )
 
         def _bg() -> None:
             """Inspecte les exports chats hors du thread principal."""
-            EmailArchiveIndexCache.set_progress_callback(_on_progress)
+            EmailArchiveIndexCache.set_progress_callback(on_prog)
             try:
                 c_files = self.controller.list_chat_export_files(ini_path)
                 c_items = self.controller.load_chat_conversation_filter_items(ini_path)

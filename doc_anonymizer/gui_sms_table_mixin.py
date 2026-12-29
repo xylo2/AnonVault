@@ -43,30 +43,8 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
         self.sms_filter_items = items
         self._render_sms_filter_tree(reset_scroll=True)
 
-    def _refresh_sms_number_list(self) -> None:
-        """Charge les numéros SMS en arrière-plan ou en mode synchrone."""
-        ini_path: str = self.current_ini_var.get()
-        if not ini_path:
-            return
-        is_sync: bool = (
-            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
-        ) and not getattr(self, "_force_async_bg", False)
-        if is_sync:
-            self._apply_loaded_sms_data(
-                ini_path,
-                self.controller.list_sms_export_files(ini_path),
-                self.controller.load_sms_number_filter_items(ini_path),
-            )
-            return
-        if getattr(self, "_sms_loading_ini", "") == ini_path:
-            return
-        self._sms_loading_ini = ini_path
-        if hasattr(self, "sms_files_summary_var"):
-            sum_var = self.sms_files_summary_var  # type: ignore[attr-defined]
-            sum_var.set("Analyse des exports SMS en cours...")
-        bg_fn = getattr(self, "_set_background_task", None)
-        if bg_fn is not None:
-            bg_fn("sms_load", "Analyse des exports SMS...")
+    def _start_sms_bg_loader(self, ini_path: str) -> None:
+        """Charge les numéros SMS dans un thread secondaire."""
 
         def _bg() -> None:
             """Inspecte les exports SMS hors du thread principal."""
@@ -91,6 +69,32 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
                     pass
 
         threading.Thread(target=_bg, daemon=True).start()
+
+    def _refresh_sms_number_list(self) -> None:
+        """Charge les numéros SMS en arrière-plan ou en mode synchrone."""
+        ini_path: str = self.current_ini_var.get()
+        if not ini_path:
+            return
+        is_sync: bool = (
+            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
+        ) and not getattr(self, "_force_async_bg", False)
+        if is_sync:
+            self._apply_loaded_sms_data(
+                ini_path,
+                self.controller.list_sms_export_files(ini_path),
+                self.controller.load_sms_number_filter_items(ini_path),
+            )
+            return
+        if getattr(self, "_sms_loading_ini", "") == ini_path:
+            return
+        self._sms_loading_ini = ini_path
+        if hasattr(self, "sms_files_summary_var"):
+            sum_var = self.sms_files_summary_var  # type: ignore[attr-defined]
+            sum_var.set("Analyse des exports SMS en cours...")
+        bg_fn = getattr(self, "_set_background_task", None)
+        if bg_fn is not None:
+            bg_fn("sms_load", "Analyse des exports SMS...")
+        self._start_sms_bg_loader(ini_path)
 
     def _persist_sms_filter_now(self) -> None:
         """Sauvegarde immédiatement la sélection des numéros SMS."""

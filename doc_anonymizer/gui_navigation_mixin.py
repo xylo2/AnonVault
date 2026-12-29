@@ -51,11 +51,11 @@ class GuiNavigationMixin(GuiSidebarMixin):
         if hasattr(self, "header_sub_var"):
             self.header_sub_var.set(sub)  # type: ignore[attr-defined]
         if hasattr(self, "sidebar_nav_frame"):
-            has_ws: bool = bool(self.current_ini_var.get())  # type: ignore[attr-defined]
+            ini_var = self.current_ini_var  # type: ignore[attr-defined]
             self._build_sidebar_steps(
-                self.sidebar_nav_frame,
+                self.sidebar_nav_frame,  # type: ignore[attr-defined]
                 self._show_page,
-                has_workspace=has_ws,  # type: ignore[attr-defined]
+                has_workspace=bool(ini_var.get()),
             )
 
     def _set_background_task(self, task_key: str, message: str) -> None:
@@ -90,7 +90,9 @@ class GuiNavigationMixin(GuiSidebarMixin):
             "documents": self._build_page_documents,  # type: ignore[attr-defined]
             "duplicates": self._build_page_duplicates,  # type: ignore[attr-defined]
             "setup": self._build_page_setup,  # type: ignore[attr-defined]
-            "contacts_export": self._build_page_contacts_export,  # type: ignore[attr-defined]
+            "contacts_export": (
+                self._build_page_contacts_export  # type: ignore[attr-defined]
+            ),
             "sms": self._build_page_sms,  # type: ignore[attr-defined]
             "chats": self._build_page_chats,  # type: ignore[attr-defined]
             "mode": self._build_page_mode,  # type: ignore[attr-defined]
@@ -98,7 +100,9 @@ class GuiNavigationMixin(GuiSidebarMixin):
             "audit": self._build_page_audit,  # type: ignore[attr-defined]
             "export": self._build_page_export,  # type: ignore[attr-defined]
             "deanon": self._build_page_deanonymize,  # type: ignore[attr-defined]
-            "dossier_builder": self._build_page_dossier_builder,  # type: ignore[attr-defined]
+            "dossier_builder": (
+                self._build_page_dossier_builder  # type: ignore[attr-defined]
+            ),
         }
 
     def _ensure_page_built(self, page_key: str) -> bool:
@@ -108,10 +112,35 @@ class GuiNavigationMixin(GuiSidebarMixin):
             return False
         if page_key not in self.pages:
             frame = tk.Frame(self.page_container, bg=UI_COLORS["bg"])
-            frame.grid(row=0, column=0, sticky="nsew")
             self.pages[page_key] = frame
             builders[page_key]()
         return True
+
+    def _build_bottom_status_bar(self, content_area: tk.Frame) -> None:
+        """Construit la barre de statut inférieure persistante."""
+        status_bar = tk.Frame(
+            content_area,
+            bg="#e2e8f0",
+            highlightbackground="#cbd5e1",
+            highlightthickness=1,
+            height=30,
+        )
+        status_bar.pack(fill="x", side="bottom")
+        status_bar.pack_propagate(False)
+        self.status_var = tk.StringVar(
+            value="Bienvenue. Choisissez ou créez un dossier pour commencer."
+        )
+        lbl_st = tk.Label(
+            status_bar,
+            textvariable=self.status_var,
+            bg="#e2e8f0",
+            fg="#1e293b",
+            font=("Segoe UI", scaled_size(9)),
+            anchor="w",
+            padx=14,
+        )
+        lbl_st.pack(side="left", fill="x", expand=True)
+        register_scalable_font(lbl_st, "Segoe UI", 9, "normal")
 
     def _build_status_bars_and_pages(self, content_area: tk.Frame) -> None:
         """Construit les barres de statut, le conteneur et l'accueil."""
@@ -144,29 +173,8 @@ class GuiNavigationMixin(GuiSidebarMixin):
         self.page_container.grid_columnconfigure(0, weight=1)
         self.pages = {}
         self._ensure_page_built("gate")
-        status_bar = tk.Frame(
-            content_area,
-            bg="#e2e8f0",
-            highlightbackground="#cbd5e1",
-            highlightthickness=1,
-            height=30,
-        )
-        status_bar.pack(fill="x", side="bottom")
-        status_bar.pack_propagate(False)
-        self.status_var = tk.StringVar(
-            value="Bienvenue. Choisissez ou créez un dossier pour commencer."
-        )
-        lbl_st = tk.Label(
-            status_bar,
-            textvariable=self.status_var,
-            bg="#e2e8f0",
-            fg="#1e293b",
-            font=("Segoe UI", scaled_size(9)),
-            anchor="w",
-            padx=14,
-        )
-        lbl_st.pack(side="left", fill="x", expand=True)
-        register_scalable_font(lbl_st, "Segoe UI", 9, "normal")
+        self.pages["gate"].grid(row=0, column=0, sticky="nsew")
+        self._build_bottom_status_bar(content_area)
 
     def _set_workflow_mode(self, mode: str, navigate: bool = False) -> None:
         """Définit l'objectif actif ('ia' ou 'lawyer') et actualise l'UI."""
@@ -182,46 +190,23 @@ class GuiNavigationMixin(GuiSidebarMixin):
             return
         self._sync_header_and_sidebar()
 
-    def _show_page(self, page_key: str) -> None:
-        """Construit si nécessaire et affiche la page demandée."""
-        blocked_keys = {
-            "gate",
-            "documents",
-            "duplicates",
-            "setup",
-            "contacts_export",
-            "sms",
-            "chats",
-            "mode",
-        }
-        if getattr(self, "is_running", False) and page_key in blocked_keys:
-            if not messagebox.askyesno(
-                "Traitement en cours",
-                "Un traitement est en cours d'exécution.\n"
-                "Voulez-vous l'arrêter pour revenir en arrière ?",
-            ):
-                return
-            self._stop_current_job(force_kill=True)  # type: ignore[attr-defined]
-
-        if not self._ensure_page_built(page_key):
-            return
-        self.active_page_key = page_key
-        self.pages[page_key].tkraise()
-        if hasattr(self, "page_scroller"):
-            self.page_scroller.reset_scroll()
-        has_ws: bool = bool(self.current_ini_var.get())  # type: ignore[attr-defined]
-        self._sync_header_and_sidebar(page_key)
+    def _sync_workspace_settings_btn(self, has_ws: bool, page_key: str) -> None:
+        """Affiche ou masque le bouton 'Paramètres du dossier...' selon l'étape."""
         btn_ws = getattr(self, "btn_workspace_settings", None)
-        if btn_ws is not None:
-            if has_ws and page_key != "gate":
-                if not btn_ws.winfo_manager():
-                    slaves = btn_ws.master.pack_slaves()
-                    if slaves:
-                        btn_ws.pack(fill="x", before=next(iter(slaves)))
-                    else:
-                        btn_ws.pack(fill="x")
-            elif btn_ws.winfo_manager():
-                btn_ws.pack_forget()
+        if btn_ws is None:
+            return
+        if has_ws and page_key != "gate":
+            if not btn_ws.winfo_manager():
+                slaves = btn_ws.master.pack_slaves()
+                if slaves:
+                    btn_ws.pack(fill="x", before=next(iter(slaves)))
+                else:
+                    btn_ws.pack(fill="x")
+        elif btn_ws.winfo_manager():
+            btn_ws.pack_forget()
+
+    def _refresh_shown_page_data(self, page_key: str, has_ws: bool) -> None:
+        """Actualise les données dynamiques de l'étape affichée."""
         refresh_map: Dict[str, str] = {
             "gate": "_refresh_gate_workspace_panel",
             "documents": "_refresh_workspace_counters",
@@ -237,9 +222,42 @@ class GuiNavigationMixin(GuiSidebarMixin):
         if page_key == "contacts_export":
             if not getattr(self, "contact_filter_items", None) and has_ws:
                 ini_p: str = self.current_ini_var.get()  # type: ignore[attr-defined]
-                self.contact_filter_items = self.controller.load_contact_filter_items(
-                    ini_p
-                )  # type: ignore[attr-defined]
+                ctrl = self.controller  # type: ignore[attr-defined]
+                self.contact_filter_items = ctrl.load_contact_filter_items(ini_p)
             self._refresh_contacts_export_summary()  # type: ignore[attr-defined]
         elif page_key in refresh_map and hasattr(self, refresh_map[page_key]):
             getattr(self, refresh_map[page_key])()
+
+    def _show_page(self, page_key: str) -> None:
+        """Construit si nécessaire et affiche la page demandée."""
+        blocked = {
+            "gate",
+            "documents",
+            "duplicates",
+            "setup",
+            "contacts_export",
+            "sms",
+            "chats",
+            "mode",
+        }
+        if getattr(self, "is_running", False) and page_key in blocked:
+            if not messagebox.askyesno(
+                "Traitement en cours",
+                "Un traitement est en cours d'exécution.\n"
+                "Voulez-vous l'arrêter pour revenir en arrière ?",
+            ):
+                return
+            self._stop_current_job(force_kill=True)  # type: ignore[attr-defined]
+        if not self._ensure_page_built(page_key):
+            return
+        for key, frame in self.pages.items():
+            if key != page_key and frame.winfo_manager():
+                frame.grid_remove()
+        self.active_page_key = page_key
+        self.pages[page_key].grid(row=0, column=0, sticky="nsew")
+        if hasattr(self, "page_scroller"):
+            self.page_scroller.reset_scroll()
+        has_ws: bool = bool(self.current_ini_var.get())  # type: ignore[attr-defined]
+        self._sync_header_and_sidebar(page_key)
+        self._sync_workspace_settings_btn(has_ws, page_key)
+        self._refresh_shown_page_data(page_key, has_ws)
