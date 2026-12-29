@@ -5,7 +5,8 @@
 
 import os
 import threading
-from typing import Dict, List, Optional, Set, Tuple
+import time
+from typing import Callable, Dict, List, Optional, Set, Tuple
 from doc_anonymizer.comm_extractors import CommunicationExtractor
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.doc_extractor_bridge import (
@@ -19,6 +20,8 @@ from doc_anonymizer.extraction_helpers import (
 )
 from doc_anonymizer.extraction_writer import ExtractedDocumentWriter
 from doc_anonymizer.text_utils import DocumentTextUtils
+
+ProgressCallback = Callable[[int, int], None]
 
 
 class DocumentExtractionRunner:
@@ -176,6 +179,64 @@ class DocumentExtractionRunner:
                 self.warnings.append(f"{os.path.basename(norm_src)} : {err}")
         return []
 
+    def _build_file_progress_cb(self, norm_src: str) -> ProgressCallback:
+        """Construit un callback régulé émettant l'avancement message par message."""
+        base_name: str = os.path.basename(norm_src)
+        last_ts: List[float] = [0.0]
+
+        def _on_msg_progress(cur_msg: int, tot_msg: int) -> None:
+            """Émet une ligne d'état en direct vers la sortie standard."""
+            now: float = time.monotonic()
+            if cur_msg > 1 and (now - last_ts[0]) < 0.25:
+                return
+            last_ts[0] = now
+            suffix: str = f"/{tot_msg}" if tot_msg > 0 else ""
+            print(
+                f"[Lecture détail] {base_name} — {cur_msg}{suffix} message(s)...",
+                flush=True,
+            )
+
+        return _on_msg_progress
+
+    def _extract_non_media_file(
+        self,
+        norm_src: str,
+        ext: str,
+        target_phones: Dict[str, str],
+        allowed_emails: Set[str],
+        sms_processed: Set[str],
+        discovered_phones: Set[str],
+        discovered_emails: Set[str],
+    ) -> List[str]:
+        """Extrait un document, courriel ou export SMS/chat non média."""
+        has_wl: bool = self.filter_loader.has_active_whitelist()
+        if has_wl and (
+            (ext == ".xml" and not target_phones)
+            or (ext in {".eml", ".mbox", ".msg", ".pst", ".ost"} and not allowed_emails)
+        ):
+            with self._state_lock:
+                if ext == ".xml":
+                    sms_processed.add(norm_src)
+            return []
+        res = self.doc_extractor.extract_file(
+            norm_src,
+            allowed_phones=target_phones if (has_wl or target_phones) else None,
+            allowed_emails=allowed_emails if (has_wl or allowed_emails) else None,
+            allowed_chat_names=self.filter_loader.load_allowed_chat_names(),
+            allowed_chat_titles=self.filter_loader.load_allowed_chat_titles(),
+            allowed_email_subjects=self.filter_loader.load_allowed_email_subjects(),
+            on_progress=self._build_file_progress_cb(norm_src),
+        )
+        with self._state_lock:
+            discovered_phones.update(res.discovered_phones)
+            discovered_emails.update(res.discovered_emails)
+            self.warnings.extend(res.warnings)
+        written: List[str] = []
+        for doc in res.documents:
+            if out_p := self._write_extracted_doc(doc):
+                written.append(out_p)
+        return written
+
     def process_single_file(
         self,
         file_path: str,
@@ -191,38 +252,19 @@ class DocumentExtractionRunner:
             return []
         norm_src: str = os.path.normpath(file_path)
         ext: str = os.path.splitext(norm_src)[-1].lower()
-        written: List[str] = []
-        if ext in self.MEDIA_EXTS:
-            written = self._process_media_file(norm_src, ext)
-        else:
-            has_wl: bool = self.filter_loader.has_active_whitelist()
-            if has_wl and (
-                (ext == ".xml" and not target_phones)
-                or (
-                    ext in {".eml", ".mbox", ".msg", ".pst", ".ost"}
-                    and not allowed_emails
-                )
-            ):
-                with self._state_lock:
-                    already_extracted.add(norm_src)
-                    if ext == ".xml":
-                        sms_processed.add(norm_src)
-                return []
-            res = self.doc_extractor.extract_file(
+        written: List[str] = (
+            self._process_media_file(norm_src, ext)
+            if ext in self.MEDIA_EXTS
+            else self._extract_non_media_file(
                 norm_src,
-                allowed_phones=target_phones if (has_wl or target_phones) else None,
-                allowed_emails=allowed_emails if (has_wl or allowed_emails) else None,
-                allowed_chat_names=self.filter_loader.load_allowed_chat_names(),
-                allowed_chat_titles=self.filter_loader.load_allowed_chat_titles(),
-                allowed_email_subjects=self.filter_loader.load_allowed_email_subjects(),
+                ext,
+                target_phones,
+                allowed_emails,
+                sms_processed,
+                discovered_phones,
+                discovered_emails,
             )
-            with self._state_lock:
-                discovered_phones.update(res.discovered_phones)
-                discovered_emails.update(res.discovered_emails)
-                self.warnings.extend(res.warnings)
-            for doc in res.documents:
-                if out_p := self._write_extracted_doc(doc):
-                    written.append(out_p)
+        )
         with self._state_lock:
             already_extracted.add(norm_src)
             if ext == ".xml":

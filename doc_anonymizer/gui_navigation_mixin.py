@@ -2,6 +2,8 @@
 # Copyright (C) 2026 Utilisateur_A
 """Orchestration de la navigation, des titres et du chargement paresseux."""
 
+import sys
+import threading
 import tkinter as tk
 from tkinter import messagebox
 from typing import Any, Callable, Dict, List, Tuple
@@ -33,8 +35,7 @@ class GuiNavigationMixin(GuiSidebarMixin):
         ]
         total_steps: int = len(active_steps)
         step_pos: int = next(
-            (i for i, st in enumerate(active_steps, start=1) if st[0] == page_key),
-            0,
+            (i for i, st in enumerate(active_steps, start=1) if st[0] == page_key), 0
         )
         if step_pos > 0 and total_steps > 0:
             return f"Étape {step_pos} / {total_steps} — {base_title}", sub
@@ -42,20 +43,20 @@ class GuiNavigationMixin(GuiSidebarMixin):
 
     def _sync_header_and_sidebar(self, page_key: str = "") -> None:
         """Synchronise le compteur d'en-tête et la barre latérale."""
+        me: Any = self
         target_key: str = page_key or getattr(self, "active_page_key", "")
         if not target_key:
             return
         title, sub = self._format_page_header(target_key)
         if hasattr(self, "header_title_var"):
-            self.header_title_var.set(title)  # type: ignore[attr-defined]
+            me.header_title_var.set(title)
         if hasattr(self, "header_sub_var"):
-            self.header_sub_var.set(sub)  # type: ignore[attr-defined]
+            me.header_sub_var.set(sub)
         if hasattr(self, "sidebar_nav_frame"):
-            ini_var = self.current_ini_var  # type: ignore[attr-defined]
             self._build_sidebar_steps(
-                self.sidebar_nav_frame,  # type: ignore[attr-defined]
+                me.sidebar_nav_frame,
                 self._show_page,
-                has_workspace=bool(ini_var.get()),
+                has_workspace=bool(me.current_ini_var.get()),
             )
 
     def _set_background_task(self, task_key: str, message: str) -> None:
@@ -85,24 +86,21 @@ class GuiNavigationMixin(GuiSidebarMixin):
 
     def _get_page_builders_map(self) -> Dict[str, Callable[[], None]]:
         """Retourne les constructeurs de pages pour chargement paresseux."""
+        me: Any = self
         return {
-            "gate": self._build_page_gate,  # type: ignore[attr-defined]
-            "documents": self._build_page_documents,  # type: ignore[attr-defined]
-            "duplicates": self._build_page_duplicates,  # type: ignore[attr-defined]
-            "setup": self._build_page_setup,  # type: ignore[attr-defined]
-            "contacts_export": (
-                self._build_page_contacts_export  # type: ignore[attr-defined]
-            ),
-            "sms": self._build_page_sms,  # type: ignore[attr-defined]
-            "chats": self._build_page_chats,  # type: ignore[attr-defined]
-            "mode": self._build_page_mode,  # type: ignore[attr-defined]
-            "run": self._build_page_run,  # type: ignore[attr-defined]
-            "audit": self._build_page_audit,  # type: ignore[attr-defined]
-            "export": self._build_page_export,  # type: ignore[attr-defined]
-            "deanon": self._build_page_deanonymize,  # type: ignore[attr-defined]
-            "dossier_builder": (
-                self._build_page_dossier_builder  # type: ignore[attr-defined]
-            ),
+            "gate": me._build_page_gate,
+            "documents": me._build_page_documents,
+            "duplicates": me._build_page_duplicates,
+            "setup": me._build_page_setup,
+            "contacts_export": me._build_page_contacts_export,
+            "sms": me._build_page_sms,
+            "chats": me._build_page_chats,
+            "mode": me._build_page_mode,
+            "run": me._build_page_run,
+            "audit": me._build_page_audit,
+            "export": me._build_page_export,
+            "deanon": me._build_page_deanonymize,
+            "dossier_builder": me._build_page_dossier_builder,
         }
 
     def _ensure_page_built(self, page_key: str) -> bool:
@@ -178,9 +176,10 @@ class GuiNavigationMixin(GuiSidebarMixin):
 
     def _set_workflow_mode(self, mode: str, navigate: bool = False) -> None:
         """Définit l'objectif actif ('ia' ou 'lawyer') et actualise l'UI."""
+        me: Any = self
         self.workflow_mode = mode if mode in {"ia", "lawyer"} else "ia"
         if hasattr(self, "mode_badge_var"):
-            self.mode_badge_var.set(  # type: ignore[attr-defined]
+            me.mode_badge_var.set(
                 "Objectif : Avocat (Nominatif)"
                 if self.workflow_mode == "lawyer"
                 else "Objectif : IA (Anonymisé)"
@@ -198,15 +197,50 @@ class GuiNavigationMixin(GuiSidebarMixin):
         if has_ws and page_key != "gate":
             if not btn_ws.winfo_manager():
                 slaves = btn_ws.master.pack_slaves()
-                if slaves:
-                    btn_ws.pack(fill="x", before=next(iter(slaves)))
-                else:
-                    btn_ws.pack(fill="x")
+                btn_ws.pack(
+                    fill="x", before=next(iter(slaves))
+                ) if slaves else btn_ws.pack(fill="x")
         elif btn_ws.winfo_manager():
             btn_ws.pack_forget()
 
+    def _load_contacts_for_export_async(self, ini_p: str) -> None:
+        """Charge les contacts en arrière-plan pour l'export carnet sans geler l'UI."""
+        me: Any = self
+        is_sync: bool = (
+            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
+        ) and not getattr(self, "_force_async_bg", False)
+        if is_sync:
+            self.contact_filter_items = me.controller.load_contact_filter_items(ini_p)
+            me._refresh_contacts_export_summary()
+            return
+        if hasattr(self, "contacts_export_summary_var"):
+            me.contacts_export_summary_var.set("Chargement des contacts en cours...")
+        self._set_background_task("contacts_export", "Chargement des contacts...")
+
+        def _worker() -> None:
+            """Exécute le chargement des contacts dans un thread secondaire."""
+            try:
+                items = me.controller.load_contact_filter_items(ini_p)
+            except Exception:
+                items = []
+            if not getattr(self, "_closing", False) and hasattr(self, "after"):
+                try:
+                    me.after(0, lambda: _done(items))
+                except (RuntimeError, tk.TclError):
+                    pass
+
+        def _done(items: List[Dict[str, Any]]) -> None:
+            """Restitue la liste des contacts chargés sur le thread principal."""
+            self._set_background_task("contacts_export", "")
+            if me.current_ini_var.get() == ini_p:
+                self.contact_filter_items = items
+                me._refresh_contacts_export_summary()
+
+        threading.Thread(target=_worker, daemon=True).start()
+
     def _refresh_shown_page_data(self, page_key: str, has_ws: bool) -> None:
         """Actualise les données dynamiques de l'étape affichée."""
+        me: Any = self
         refresh_map: Dict[str, str] = {
             "gate": "_refresh_gate_workspace_panel",
             "documents": "_refresh_workspace_counters",
@@ -221,15 +255,15 @@ class GuiNavigationMixin(GuiSidebarMixin):
         }
         if page_key == "contacts_export":
             if not getattr(self, "contact_filter_items", None) and has_ws:
-                ini_p: str = self.current_ini_var.get()  # type: ignore[attr-defined]
-                ctrl = self.controller  # type: ignore[attr-defined]
-                self.contact_filter_items = ctrl.load_contact_filter_items(ini_p)
-            self._refresh_contacts_export_summary()  # type: ignore[attr-defined]
+                self._load_contacts_for_export_async(me.current_ini_var.get())
+            else:
+                me._refresh_contacts_export_summary()
         elif page_key in refresh_map and hasattr(self, refresh_map[page_key]):
             getattr(self, refresh_map[page_key])()
 
     def _show_page(self, page_key: str) -> None:
         """Construit si nécessaire et affiche la page demandée."""
+        me: Any = self
         blocked = {
             "gate",
             "documents",
@@ -243,11 +277,11 @@ class GuiNavigationMixin(GuiSidebarMixin):
         if getattr(self, "is_running", False) and page_key in blocked:
             if not messagebox.askyesno(
                 "Traitement en cours",
-                "Un traitement est en cours d'exécution.\n"
-                "Voulez-vous l'arrêter pour revenir en arrière ?",
+                "Un traitement est en cours d'exécution.\nVoulez-vous l'arrêter pour"
+                " revenir en arrière ?",
             ):
                 return
-            self._stop_current_job(force_kill=True)  # type: ignore[attr-defined]
+            me._stop_current_job(force_kill=True)
         if not self._ensure_page_built(page_key):
             return
         for key, frame in self.pages.items():
@@ -257,7 +291,7 @@ class GuiNavigationMixin(GuiSidebarMixin):
         self.pages[page_key].grid(row=0, column=0, sticky="nsew")
         if hasattr(self, "page_scroller"):
             self.page_scroller.reset_scroll()
-        has_ws: bool = bool(self.current_ini_var.get())  # type: ignore[attr-defined]
+        has_ws: bool = bool(me.current_ini_var.get())
         self._sync_header_and_sidebar(page_key)
         self._sync_workspace_settings_btn(has_ws, page_key)
         self._refresh_shown_page_data(page_key, has_ws)

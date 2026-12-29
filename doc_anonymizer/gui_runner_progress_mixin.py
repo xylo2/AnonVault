@@ -4,10 +4,10 @@
 """Suivi de progression, logs et compteurs de protection (Étape 6)."""
 
 import json
-import os
 import re
 import tkinter as tk
 from typing import Any, Optional
+from doc_anonymizer.gui_run_page_builder import update_run_progress_visual
 from doc_anonymizer.log_sanitizer import TechnicalLogSanitizer
 
 
@@ -16,6 +16,7 @@ class GuiRunnerProgressMixin:
 
     INVENTORY_LINE_RE = re.compile(r"^Inventaire\s*:\s*(\d+)\s*fichier\(s\)")
     READING_LINE_RE = re.compile(r"^\[(\d+)/(\d+)\]\s*Lecture en cours\s*:\s*(.+)$")
+    READING_DETAIL_PREFIX = "[Lecture détail]"
     PROGRESS_LINE_RE = re.compile(r"^\[(\d+)/(\d+)\]\s*Extrait\s*:\s*(.+)$")
     ANON_PROGRESS_RE = re.compile(r"^\[Anonymisation\s+(\d+)/(\d+)\]\s*(.+)$")
     STATS_LIVE_PREFIX = "[STATS_LIVE]"
@@ -44,6 +45,12 @@ class GuiRunnerProgressMixin:
     def _sanitize_technical_log(self, raw_text: str) -> str:
         """Masque toute donnée personnelle dans le journal technique."""
         return self._get_log_sanitizer().sanitize_line(raw_text)
+
+    def _set_run_progress_visual(
+        self, badge: str, detail: str, pct: int, state: str = "running"
+    ) -> None:
+        """Met à jour le bandeau d'avancement contrasté de l'Étape 6."""
+        update_run_progress_visual(self, badge, detail, pct, state=state)
 
     def _toggle_log_panel(self) -> None:
         """Affiche ou masque le journal détaillé d'exécution."""
@@ -97,9 +104,12 @@ class GuiRunnerProgressMixin:
             prog = getattr(self, "progress", None)
             if prog is not None:
                 prog.configure(mode="determinate", maximum=100.0, value=float(cur_pct))
-            lbl_var = getattr(self, "run_progress_label_var", None)
-            if lbl_var is not None:
-                lbl_var.set(f"Initialisation et inventaire des pièces : {cur_pct} %")
+            self._set_run_progress_visual(
+                "INVENTAIRE",
+                f"Initialisation et inventaire des pièces : {cur_pct} %",
+                cur_pct,
+                state="running",
+            )
             if hasattr(self, "after"):
                 self._startup_prog_after_id = self.after(
                     180, self._tick_startup_progress
@@ -129,18 +139,21 @@ class GuiRunnerProgressMixin:
         safe_item: str = self._sanitize_technical_log(item_name)
         done_i: int = max(0, cur_i - 1) if in_flight else cur_i
         pct: float = min(100.0, max(1.0, (done_i / max(1, tot_i)) * 100.0))
+        pct_int: int = int(round(pct))
+        self._last_run_pct = pct_int
         prog = getattr(self, "progress", None)
         if prog is not None:
             prog.stop()
             prog.configure(mode="determinate", maximum=100.0, value=pct)
-        lbl_var = getattr(self, "run_progress_label_var", None)
-        if lbl_var is not None:
-            lbl_var.set(
-                f"{phase_label} : {int(round(pct))} % ({cur_i}/{tot_i}) — {safe_item}"
-            )
+        self._set_run_progress_visual(
+            phase_label.upper(),
+            f"{phase_label} : {pct_int} % ({cur_i}/{tot_i}) — {safe_item}",
+            pct_int,
+            state="running",
+        )
         if getattr(self, "is_running", False):
             self._sync_pipeline_bg_banner(
-                f"{phase_label} : {int(round(pct))} % ({cur_i}/{tot_i})"
+                f"{phase_label} : {pct_int} % ({cur_i}/{tot_i})"
             )
 
     def _append_log_to_widget(self, safe_line: str) -> None:
@@ -152,28 +165,22 @@ class GuiRunnerProgressMixin:
             log_widget.see("end")
             log_widget.configure(state="disabled")
 
-    def _append_log(self, line: str) -> None:
-        """Ajoute une ligne anonymisée au journal et met à jour l'état."""
-        self._ensure_run_page_ready()
-        stripped: str = line.strip()
-        if self._apply_live_stats_line(stripped):
-            return
-        self._append_log_to_widget(self._sanitize_technical_log(line))
-        lbl_var = getattr(self, "run_progress_label_var", None)
-        m_inv = self.INVENTORY_LINE_RE.match(stripped)
-        if m_inv and lbl_var is not None:
+    def _handle_log_progress_match(self, stripped: str) -> bool:
+        """Traite les motifs d'inventaire, lecture, extraction et passe 2."""
+        if m_inv := self.INVENTORY_LINE_RE.match(stripped):
             self._cancel_startup_progress_timer()
-            lbl_var.set(
-                f"Inventaire terminé : {m_inv.group(1)} fichier(s) à analyser..."
+            self._set_run_progress_visual(
+                "INVENTAIRE",
+                f"Inventaire terminé : {m_inv.group(1)} fichier(s) à analyser...",
+                8,
             )
-            return
+            return True
         for regex, label, flight in (
             (self.READING_LINE_RE, "Lecture", True),
             (self.PROGRESS_LINE_RE, "Extraction", False),
             (self.ANON_PROGRESS_RE, "Anonymisation", False),
         ):
-            match = regex.match(stripped)
-            if match:
+            if match := regex.match(stripped):
                 self._update_phase_progress_ui(
                     label,
                     int(match.group(1)),
@@ -181,19 +188,41 @@ class GuiRunnerProgressMixin:
                     match.group(3).strip(),
                     in_flight=flight,
                 )
-                return
+                return True
         if (
             stripped
             and getattr(self, "is_running", False)
             and "SECONDE PASSE" in stripped
         ):
             self._log_sanitizer = None
-            if lbl_var is not None:
-                lbl_var.set("Seconde passe d'anonymisation (contacts découverts)...")
+            self._set_run_progress_visual(
+                "2DE PASSE",
+                "Seconde passe d'anonymisation (contacts découverts)...",
+                95,
+            )
             self._sync_pipeline_bg_banner("Seconde passe d'anonymisation...")
+            return True
+        return False
+
+    def _append_log(self, line: str) -> None:
+        """Ajoute une ligne anonymisée au journal et met à jour l'état."""
+        self._ensure_run_page_ready()
+        stripped: str = line.strip()
+        if self._apply_live_stats_line(stripped):
+            return
+        if stripped.startswith(self.READING_DETAIL_PREFIX):
+            detail: str = self._sanitize_technical_log(
+                stripped[len(self.READING_DETAIL_PREFIX) :].strip()
+            )
+            self._set_run_progress_visual(
+                "LECTURE", f"Lecture : {detail}", int(getattr(self, "_last_run_pct", 8))
+            )
+            return
+        self._append_log_to_widget(self._sanitize_technical_log(line))
+        self._handle_log_progress_match(stripped)
 
     def _refresh_dashboard_cards(self) -> None:
-        """Met à jour les indicateurs et libellés de l'écran de traitement."""
+        """Met à jour instantanément les indicateurs sans blocage disque."""
         self._ensure_run_page_ready()
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
@@ -214,18 +243,21 @@ class GuiRunnerProgressMixin:
         if isinstance(stat_map, dict):
             for k_ui, k_st in pairs:
                 if k_ui in stat_map:
-                    val_str: str = str(
-                        docs_val if k_st is None else int(stats.get(k_st, 0))
+                    stat_map[k_ui].set(
+                        str(docs_val if k_st is None else int(stats.get(k_st, 0)))
                     )
-                    stat_map[k_ui].set(val_str)
-        zips = self.controller.detect_zip_files(ini_path)
-        zip_var = getattr(self, "dash_zip_var", None)
-        lbl_zip = getattr(self, "lbl_dash_zip", None)
-        if zips and zip_var is not None and lbl_zip is not None:
-            names_z: str = ", ".join(os.path.basename(z) for z in zips[:3])
-            zip_var.set(f"ATTENTION : {len(zips)} archive(s) .zip ({names_z}).")
-            lbl_zip.pack(anchor="w", fill="x", pady=(0, 6))
-        elif lbl_zip is not None:
-            lbl_zip.pack_forget()
+        if not running and docs_val > 0:
+            self._set_run_progress_visual(
+                "TERMINÉ",
+                f"Dernier traitement : {docs_val} document(s) traité(s).",
+                100,
+                state="done",
+            )
+        elif not running:
+            self._set_run_progress_visual(
+                "PRÊT", "Prêt à démarrer (0 %).", 0, state="idle"
+            )
         if hasattr(self, "_refresh_dashboard_buttons"):
-            self._refresh_dashboard_buttons(ini_path, running)  # type: ignore[attr-defined]
+            self._refresh_dashboard_buttons(ini_path, running)
+        if not running and hasattr(self, "_schedule_discovered_contacts_check"):
+            self._schedule_discovered_contacts_check(ini_path, stats)

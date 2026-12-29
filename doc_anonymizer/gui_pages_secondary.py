@@ -4,7 +4,6 @@
 """Écrans secondaires : doublons, objectif (5), traitement (6) et relais."""
 
 import tkinter as tk
-from tkinter import ttk
 from typing import Any, Dict
 from doc_anonymizer import gui_widgets as _gw
 from doc_anonymizer.gui_audit_page import GuiAuditPageMixin
@@ -16,6 +15,7 @@ from doc_anonymizer.gui_mode_cards_helper import (
     build_ctk_mode_card,
     build_tk_mode_card,
 )
+from doc_anonymizer.gui_run_page_builder import build_run_progress_panel
 from doc_anonymizer.gui_widgets import (
     HAS_CTK,
     UI_COLORS,
@@ -25,7 +25,6 @@ from doc_anonymizer.gui_widgets import (
     make_stat_tile,
     make_styled_button,
     register_scalable_font,
-    scaled_size,
 )
 
 
@@ -36,9 +35,7 @@ class GuiSecondaryPagesMixin(
     GuiDeanonPageMixin,
     GuiDossierBuilderPageMixin,
 ):
-    """
-    Écrans doublons, mode, traitement, audit, export, désanonymisation et dossier IA.
-    """
+    """Écrans doublons, mode, traitement, audit, export et désanonymisation."""
 
     BATCH_PRESET_TOKENS: Dict[str, int] = {
         "Lot léger (~25 000 tokens — idéal IA gratuites)": 25000,
@@ -51,6 +48,7 @@ class GuiSecondaryPagesMixin(
 
     def _build_page_mode(self) -> None:
         """Construit l'écran de choix entre Mode IA (anonymisé) et Mode Avocat."""
+        me: Any = self
         use_ctk = bool(HAS_CTK and ctk is not None and not _gw.SCREEN_READER_MODE)
         parent = self.pages["mode"]
         grid = tk.Frame(parent, bg=UI_COLORS["bg"])
@@ -78,7 +76,7 @@ class GuiSecondaryPagesMixin(
             ia_desc,
             "Choisir le Mode IA (Anonymisé) ->",
             "primary",
-            lambda: self._set_workflow_mode("ia", navigate=True),  # type: ignore[attr-defined]
+            lambda: me._set_workflow_mode("ia", navigate=True),
         )
         builder(
             grid,
@@ -90,20 +88,20 @@ class GuiSecondaryPagesMixin(
             law_desc,
             "Choisir le Mode Avocat (Nominatif) ->",
             "success",
-            lambda: self._set_workflow_mode("lawyer", navigate=True),  # type: ignore[attr-defined]
+            lambda: me._set_workflow_mode("lawyer", navigate=True),
         )
         nav_mode = tk.Frame(parent, bg=UI_COLORS["bg"])
         nav_mode.pack(fill="x", pady=(2, 0))
-        btn_back = make_styled_button(
+        make_styled_button(
             nav_mode,
             text="<- Retour (Messageries & Chats)",
-            command=lambda: self._show_page("chats"),  # type: ignore[attr-defined]
+            command=lambda: me._show_page("chats"),
             variant="secondary",
-        )
-        btn_back.pack(side="left")
+        ).pack(side="left")
 
     def _build_batch_preset_row(self, card: tk.Frame) -> None:
         """Construit le menu de choix rapide du volume de lot IA à l'Étape 6."""
+        me: Any = self
         self.row_batch_preset = tk.Frame(card, bg=UI_COLORS["card"])
         self.row_batch_preset.pack(fill="x", pady=(0, 8))
         lbl_preset = tk.Label(
@@ -117,32 +115,29 @@ class GuiSecondaryPagesMixin(
         register_scalable_font(lbl_preset, "Segoe UI", 9, "bold")
         preset_labels = list(self.BATCH_PRESET_TOKENS.keys())
         self.batch_preset_var = tk.StringVar(value=preset_labels[1])
-        dd = make_modern_dropdown(
+        make_modern_dropdown(
             self.row_batch_preset,
             self.batch_preset_var,
             preset_labels,
             width=410,
-            command=self._on_batch_preset_selected,  # type: ignore[attr-defined]
-        )
-        dd.pack(side="left")
+            command=me._on_batch_preset_selected,
+        ).pack(side="left")
 
     def _build_run_action_rows(self, card: tk.Frame) -> None:
         """Construit les contrôles de gabarit IA et les boutons d'action."""
+        me: Any = self
         self._build_batch_preset_row(card)
         row_main = tk.Frame(card, bg=UI_COLORS["card"])
         row_main.pack(fill="x", pady=(0, 6))
         self.btn_main_run = make_styled_button(
             row_main,
             text="Lancer l'extraction et l'anonymisation",
-            command=self._start_primary_workflow_job,  # type: ignore[attr-defined]
+            command=me._start_primary_workflow_job,
             variant="primary",
         )
         self.btn_main_run.pack(side="left", padx=(0, 8))
         self.btn_stop = make_styled_button(
-            row_main,
-            text="Arrêter",
-            command=self._stop_current_job,  # type: ignore[attr-defined]
-            variant="secondary",
+            row_main, text="Arrêter", command=me._stop_current_job, variant="secondary"
         )
         self.btn_stop.pack(side="left")
         row_sec = tk.Frame(card, bg=UI_COLORS["card"])
@@ -150,28 +145,24 @@ class GuiSecondaryPagesMixin(
         self.btn_fast_reanon = make_styled_button(
             row_sec,
             text="Ré-anonymiser uniquement",
-            command=lambda: self._start_job("reset_anonymize_only"),  # type: ignore[attr-defined]
+            command=lambda: me._start_job("reset_anonymize_only"),
             variant="secondary",
         )
         self.btn_fast_reanon.pack(side="left", padx=(0, 8))
         self.btn_reset_processing = make_styled_button(
             row_sec,
             text="Réinitialiser le traitement...",
-            command=self._confirm_and_reset_processing,  # type: ignore[attr-defined]
+            command=me._confirm_and_reset_processing,
             variant="danger_soft",
-            tooltip=(
-                "Supprime les textes extraits, lots anonymisés et caches techniques en"
-                " conservant vos réglages et contacts."
-            ),
+            tooltip="Supprime les sorties et caches en conservant réglages et contacts.",
         )
         self.btn_reset_processing.pack(side="left", padx=(0, 8))
-        btn_log = make_styled_button(
+        make_styled_button(
             row_sec,
             text="Journal technique",
-            command=self._toggle_log_panel,  # type: ignore[attr-defined]
+            command=me._toggle_log_panel,
             variant="secondary",
-        )
-        btn_log.pack(side="left")
+        ).pack(side="left")
 
     def _build_run_stats_grid(self, parent: tk.Frame) -> None:
         """Construit la grille des 5 compteurs temps réel de l'Étape 6."""
@@ -197,8 +188,28 @@ class GuiSecondaryPagesMixin(
                 padx=(0 if idx == 0 else 3, 0 if idx == 4 else 3),
             )
 
+    def _build_run_bottom_nav(self, parent: tk.Frame) -> None:
+        """Construit la barre de navigation inférieure de l'Étape 6."""
+        me: Any = self
+        nav_row = tk.Frame(parent, bg=UI_COLORS["bg"])
+        nav_row.pack(fill="x", pady=(4, 0))
+        make_styled_button(
+            nav_row,
+            text="<- Retour (Choisir l'objectif)",
+            command=lambda: me._show_page("mode"),
+            variant="secondary",
+        ).pack(side="left")
+        self.btn_after_run_next = make_styled_button(
+            nav_row,
+            text="Étape suivante ->",
+            command=me._go_to_step_after_run,
+            variant="primary",
+        )
+        self.btn_after_run_next.pack(side="right")
+
     def _build_page_run(self) -> None:
         """Construit l'écran de lancement et de suivi du traitement."""
+        me: Any = self
         parent = self.pages["run"]
         card = make_card(
             parent,
@@ -207,32 +218,7 @@ class GuiSecondaryPagesMixin(
             accent_color="#2563eb",
         )
         self._build_run_action_rows(card)
-        self.run_progress_label_var = tk.StringVar(value="Prêt à démarrer (0 %).")
-        self.lbl_run_progress = tk.Label(
-            card,
-            textvariable=self.run_progress_label_var,
-            bg=UI_COLORS["card"],
-            fg="#1e40af",
-            font=("Segoe UI", scaled_size(10), "bold"),
-            anchor="w",
-            justify="left",
-            wraplength=680,
-        )
-        self.lbl_run_progress.pack(anchor="w", fill="x", pady=(0, 6))
-        register_scalable_font(self.lbl_run_progress, "Segoe UI", 10, "bold")
-        card.bind(
-            "<Configure>",
-            lambda e: (
-                self.lbl_run_progress.configure(wraplength=max(280, e.width - 40))
-                if getattr(e, "width", 0) > 100
-                else None
-            ),
-            add="+",
-        )
-        self.progress = ttk.Progressbar(
-            card, mode="determinate", maximum=100.0, value=0.0
-        )
-        self.progress.pack(fill="x", pady=(0, 10))
+        build_run_progress_panel(self, card)
         self.dash_zip_var = tk.StringVar(value="")
         self.lbl_dash_zip = tk.Label(
             card,
@@ -248,7 +234,7 @@ class GuiSecondaryPagesMixin(
         self.btn_review_discovered = make_styled_button(
             card,
             text="Revoir les 0 contacts découverts ->",
-            command=self._open_discovered_contacts_review,  # type: ignore[attr-defined]
+            command=me._open_discovered_contacts_review,
             variant="secondary",
         )
         self._build_run_stats_grid(parent)
@@ -263,18 +249,4 @@ class GuiSecondaryPagesMixin(
             padx=10,
             pady=8,
         )
-        nav_row = tk.Frame(parent, bg=UI_COLORS["bg"])
-        nav_row.pack(fill="x", pady=(4, 0))
-        make_styled_button(
-            nav_row,
-            text="<- Retour (Choisir l'objectif)",
-            command=lambda: self._show_page("mode"),  # type: ignore[attr-defined]
-            variant="secondary",
-        ).pack(side="left")
-        self.btn_after_run_next = make_styled_button(
-            nav_row,
-            text="Étape suivante ->",
-            command=self._go_to_step_after_run,  # type: ignore[attr-defined]
-            variant="primary",
-        )
-        self.btn_after_run_next.pack(side="right")
+        self._build_run_bottom_nav(parent)

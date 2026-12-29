@@ -3,9 +3,11 @@
 """Actions utilisateur et mise à jour des boutons de l'Étape 6."""
 
 import os
+import sys
+import threading
 import tkinter as tk
 from tkinter import messagebox
-from typing import Any
+from typing import Any, Dict
 from doc_anonymizer.gui_widgets import set_button_enabled_style
 
 
@@ -49,6 +51,33 @@ class GuiRunnerActionsMixin:
                 tabs._refresh()
             self._on_contact_view_changed()  # type: ignore[attr-defined]
 
+    def _reset_run_ui_counters_fast(self) -> None:
+        """Remet immédiatement à zéro les tuiles et la barre de l'Étape 6."""
+        self._prewarm_cache_result = None
+        self._discovered_check_sig: str = ""
+        stat_map = getattr(self, "stat_vars", None)
+        if isinstance(stat_map, dict):
+            for k in ("docs", "names", "coords", "ids", "locs"):
+                if k in stat_map:
+                    stat_map[k].set("0")
+        if hasattr(self, "progress"):
+            prog = self.progress  # type: ignore[attr-defined]
+            prog.configure(mode="determinate", value=0.0)
+        if hasattr(self, "_set_run_progress_visual"):
+            self._set_run_progress_visual(  # type: ignore[attr-defined]
+                "PRÊT", "Traitement réinitialisé — Prêt (0 %).", 0, state="idle"
+            )
+        elif hasattr(self, "run_progress_label_var"):
+            lbl_var = self.run_progress_label_var  # type: ignore[attr-defined]
+            lbl_var.set("Traitement réinitialisé — Prêt (0 %).")
+        btn_disc = getattr(self, "btn_review_discovered", None)
+        if btn_disc is not None:
+            btn_disc.pack_forget()
+        tree_audit = getattr(self, "audit_tree", None)
+        if tree_audit is not None:
+            for item in tree_audit.get_children():
+                tree_audit.delete(item)
+
     def _confirm_and_reset_processing(self) -> None:
         """Demande confirmation puis purge les sorties et caches du dossier."""
         self._ensure_run_page_ready()  # type: ignore[attr-defined]
@@ -65,34 +94,85 @@ class GuiRunnerActionsMixin:
         ):
             return
         self.controller.reset_workspace_processing(ini_path)
-        self._prewarm_cache_result = None
-        if hasattr(self, "progress"):
-            prog = self.progress  # type: ignore[attr-defined]
-            prog.configure(mode="determinate", value=0.0)
-        if hasattr(self, "run_progress_label_var"):
-            lbl_var = self.run_progress_label_var  # type: ignore[attr-defined]
-            lbl_var.set("Traitement réinitialisé — Prêt (0 %).")
-        self._refresh_audit_list()  # type: ignore[attr-defined]
-        self._refresh_dashboard_cards()  # type: ignore[attr-defined]
+        self._reset_run_ui_counters_fast()
+        self._refresh_dashboard_buttons(ini_path, running=False, skip_scan=True)
         self.status_var.set("Traitement réinitialisé (réglages et contacts conservés).")
 
-    def _refresh_dashboard_buttons(self, ini_path: str, running: bool) -> None:
-        """Actualise l'état et la visibilité des boutons d'action à l'Étape 6."""
-        has_cnt: bool = hasattr(self.controller, "count_discovered_contacts")
-        disc_count: int = (
-            self.controller.count_discovered_contacts(ini_path)
-            if (not running and has_cnt)
-            else 0
-        )
+    def _apply_discovered_contacts_count(self, ini_path: str, disc_count: int) -> None:
+        """Affiche le bouton de revue si des contacts découverts existent."""
+        if self.current_ini_var.get() != ini_path or getattr(self, "is_running", False):
+            return
         btn_disc = getattr(self, "btn_review_discovered", None)
-        if btn_disc is not None:
-            if not running and disc_count > 0 and self.workflow_mode != "lawyer":
-                btn_disc.configure(
-                    text=f"Revoir les {disc_count} contacts découverts ->"
-                )
-                btn_disc.pack(anchor="w", pady=(0, 6))
-            else:
-                btn_disc.pack_forget()
+        if btn_disc is None:
+            return
+        if disc_count > 0 and self.workflow_mode != "lawyer":
+            btn_disc.configure(text=f"Revoir les {disc_count} contacts découverts ->")
+            btn_disc.pack(anchor="w", pady=(0, 6))
+        else:
+            btn_disc.pack_forget()
+
+    def _schedule_discovered_contacts_check(
+        self, ini_path: str, stats: Dict[str, Any]
+    ) -> None:
+        """Vérifie en tâche de fond non bloquante les nouveaux contacts découverts."""
+        if self.workflow_mode == "lawyer" or not hasattr(
+            self.controller, "count_discovered_contacts"
+        ):
+            return
+        has_output: bool = bool(
+            stats.get("documents_traites") or stats.get("documents_extraits")
+        )
+        if not has_output:
+            self._apply_discovered_contacts_count(ini_path, 0)
+            return
+        docs_n: int = int(stats.get("documents_traites", 0))
+        names_n: int = int(stats.get("noms_masques", 0))
+        sig: str = f"{ini_path}:{docs_n}:{names_n}"
+        if getattr(self, "_discovered_check_sig", "") == sig:
+            return
+        self._discovered_check_sig = sig
+        is_sync: bool = (
+            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
+        ) and not getattr(self, "_force_async_bg", False)
+        if is_sync:
+            cnt: int = self.controller.count_discovered_contacts(ini_path)
+            self._apply_discovered_contacts_count(ini_path, cnt)
+            return
+
+        def _worker() -> None:
+            """Compte les contacts découverts sans figer l'interface."""
+            try:
+                cnt: int = self.controller.count_discovered_contacts(ini_path)
+            except Exception:
+                cnt = 0
+            if not getattr(self, "_closing", False) and hasattr(self, "after"):
+                try:
+                    self.after(0, lambda: _done(cnt))  # type: ignore[attr-defined]
+                except (RuntimeError, tk.TclError):
+                    pass
+
+        def _done(cnt: int) -> None:
+            """Met à jour la bannière et le bouton sur le thread UI."""
+            bg_fn = getattr(self, "_set_background_task", None)
+            if callable(bg_fn):
+                bg_fn("discovered_check", "")
+            self._apply_discovered_contacts_count(ini_path, cnt)
+
+        bg_fn = getattr(self, "_set_background_task", None)
+        if callable(bg_fn):
+            bg_fn(
+                "discovered_check", "Vérification des nouveaux contacts découverts..."
+            )
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _refresh_dashboard_buttons(
+        self, ini_path: str, running: bool, skip_scan: bool = False
+    ) -> None:
+        """Actualise l'état et la visibilité des boutons d'action à l'Étape 6."""
+        btn_disc = getattr(self, "btn_review_discovered", None)
+        hide_disc: bool = running or skip_scan or self.workflow_mode == "lawyer"
+        if btn_disc is not None and hide_disc:
+            btn_disc.pack_forget()
         btn_main = self.btn_main_run  # type: ignore[attr-defined]
         btn_reanon = self.btn_fast_reanon  # type: ignore[attr-defined]
         btn_next = self.btn_after_run_next  # type: ignore[attr-defined]
