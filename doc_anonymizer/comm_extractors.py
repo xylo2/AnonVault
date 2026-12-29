@@ -7,7 +7,6 @@ import os
 import threading
 from typing import TYPE_CHECKING, Any, Optional, Tuple
 from doc_anonymizer.config_manager import PipelineConfig
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 from doc_anonymizer.text_utils import DocumentTextUtils
 
 if TYPE_CHECKING:
@@ -16,7 +15,6 @@ if TYPE_CHECKING:
 
 def _import_audio_transcriber_classes() -> Tuple[Any, Any]:
     """Importe AudioTranscriber depuis le venv ou le dépôt voisin AudioTranscriber."""
-    ensure_sibling_path("AudioTranscriber")
     from audio_transcriber import AudioTranscriber, TranscriberConfig
 
     return AudioTranscriber, TranscriberConfig

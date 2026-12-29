@@ -4,11 +4,7 @@
 
 import threading
 from typing import Optional
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
-
-ensure_sibling_path("DocumentExtractor", purge_cached_module=True)
-
-from document_extractor import (  # noqa: E402
+from document_extractor import (
     DocumentExtractor,
     ExtractedDocument,
     ExtractionBatchResult,

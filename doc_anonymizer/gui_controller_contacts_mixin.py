@@ -158,7 +158,7 @@ class GuiControllerContactsMixin:
         all_items: List[Dict[str, Any]],
     ) -> str:
         """Fusionne plusieurs contacts sous une identité unifiée."""
-        from doc_anonymizer.contact_grouping_service import ContactGroupingService
+        from contact_normalizer.contact_grouping_service import ContactGroupingService
 
         svc = ContactGroupingService(self.resolve_workspace_paths(ini_path))
         return svc.merge_contact_items(selected_items, target_name, all_items)
@@ -167,7 +167,7 @@ class GuiControllerContactsMixin:
         self, ini_path: str, item: Dict[str, Any], all_items: List[Dict[str, Any]]
     ) -> int:
         """Défusionne un contact multi-coordonnées en fiches distinctes."""
-        from doc_anonymizer.contact_grouping_service import ContactGroupingService
+        from contact_normalizer.contact_grouping_service import ContactGroupingService
 
         svc = ContactGroupingService(self.resolve_workspace_paths(ini_path))
         return svc.split_contact_item(item, all_items)

@@ -4,7 +4,7 @@
 
 import os
 from typing import Any, Callable, Dict, List
-from doc_anonymizer.contact_grouping_service import ContactGroupingService
+from contact_normalizer.contact_grouping_service import ContactGroupingService
 from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.gui_contact_table_helpers import contact_decision
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper

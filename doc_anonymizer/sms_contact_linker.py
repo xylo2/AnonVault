@@ -9,7 +9,7 @@ from doc_anonymizer.contact_catalog_parser import (
     build_person_initial_alias,
     normalize_phone_identifier,
 )
-from doc_anonymizer.contact_grouping_service import ContactGroupingService
+from contact_normalizer.contact_grouping_service import ContactGroupingService
 from doc_anonymizer.text_utils import DocumentTextUtils
 
 

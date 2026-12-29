@@ -16,12 +16,10 @@ if ROOT_DIR not in sys.path:
 from doc_anonymizer.chat_prescanner import ChatContactPrescanner
 from doc_anonymizer.config_paths_helper import get_shared_lexicon_path
 from doc_anonymizer.contact_merger import ContactCatalogMerger
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 
 
 def _load_contacts_backend() -> Tuple[Any, Any]:
-    """Importe contact_normalizer via sibling_bootstrap avec repli."""
-    ensure_sibling_path("ContactsNormalizer")
+    """Importe contact_normalizer avec repli."""
     candidates: List[str] = ["contact_normalizer", "google_contacts_parser"]
     for pkg_name in candidates:
         try:

@@ -7,7 +7,7 @@ import json
 import os
 import re
 from typing import Any, Dict, List
-from doc_anonymizer.deanon_vault import DeanonVaultManager
+from text_anonymizer.deanon_vault import DeanonVaultManager
 
 
 def load_vault_entries(loader: Any) -> None:

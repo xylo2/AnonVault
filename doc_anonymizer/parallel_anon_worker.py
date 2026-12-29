@@ -6,8 +6,8 @@ import os
 from typing import Any, Dict, List, Optional, Tuple
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_rules_loader import ContactRulesLoader
-from doc_anonymizer.deanon_vault import DeanonVaultManager
-from doc_anonymizer.residual_name_scanner import ResidualNameScanner
+from text_anonymizer.deanon_vault import DeanonVaultManager
+from text_anonymizer.residual_scanner import ResidualNameScanner
 from doc_anonymizer.sensitive_masker import SensitiveTextMasker
 
 _WORKER_STATE: Dict[str, Any] = {}

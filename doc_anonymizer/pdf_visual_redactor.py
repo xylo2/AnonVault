@@ -6,11 +6,8 @@ import os
 from typing import Optional, Tuple
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
-
-ensure_sibling_path("TextAnonymizer")
-from text_anonymizer.config import AnonymizerConfig as _CoreAnonConfig  # noqa: E402
-from text_anonymizer.pdf_visual_redactor import (  # noqa: E402
+from text_anonymizer.config import AnonymizerConfig as _CoreAnonConfig
+from text_anonymizer.pdf_visual_redactor import (
     PdfVisualRedactor as _CorePdfRedactor,
 )
 

@@ -19,7 +19,7 @@ from doc_anonymizer.contact_catalog_sync_helper import (
     rewrite_filtered_contacts_txt,
 )
 from doc_anonymizer.contact_discovery_loader import ContactLiveDiscoveryLoader
-from doc_anonymizer.contact_grouping_service import ContactGroupingService
+from contact_normalizer.contact_grouping_service import ContactGroupingService
 
 __all__ = [
     "ContactCatalogImporter",

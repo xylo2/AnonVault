@@ -17,11 +17,7 @@ from doc_anonymizer.deanon_matcher_helpers import (
     looks_like_anonymized_doc_ref,
     match_people_by_initial,
 )
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
-
-ensure_sibling_path("TextAnonymizer")
-
-from text_anonymizer.deanonymizer import (  # noqa: E402
+from text_anonymizer.deanonymizer import (
     DocumentDeanonymizer as _LibDocumentDeanonymizer,
 )
 

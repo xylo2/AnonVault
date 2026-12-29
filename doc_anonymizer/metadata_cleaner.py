@@ -4,10 +4,7 @@
 
 from typing import Any, Dict, List, Tuple
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
-
-ensure_sibling_path("DocumentExtractor", "document_extractor")
-from document_extractor import MetadataCleaner as _CoreMetadataCleaner  # noqa: E402
+from document_extractor import MetadataCleaner as _CoreMetadataCleaner
 
 
 class MetadataCleaner(_CoreMetadataCleaner):

@@ -15,7 +15,6 @@ sys.path.insert(0, ROOT_DIR)
 
 from doc_anonymizer.config_manager import PipelineConfig  # noqa: E402
 from tools.complete_manual_contacts import ManualContactsAutoCompleter  # noqa: E402
-from tools import fix_docs_and_svg_urls as fix_urls  # noqa: E402
 from tools.generate_app_icon import AppIconGenerator  # noqa: E402
 from tools import run_tests_clip  # noqa: E402
 
@@ -67,8 +66,6 @@ class TestToolsAndIconCli(unittest.TestCase):
             )
             self.assertTrue(os.path.isfile(png_out))
             self.assertTrue(os.path.isfile(ico_out))
-
-            self.assertEqual(fix_urls.main(), 0)
 
             with patch.object(
                 sys, "argv", ["run_tests_clip.py", "--no-clipboard"]

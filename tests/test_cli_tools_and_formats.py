@@ -5,7 +5,6 @@
 import importlib.util
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -64,5 +63,6 @@ class TestCliToolsAndFormats(unittest.TestCase):
         self.assertTrue(any("Camille Dupont" in str(p) for p in props))
         html_out: str = MarkdownPdfConverter.markdown_to_styled_html("# Guide\n\nTexte de test.\n")
         self.assertIn("<h1>Guide</h1>", html_out)
-        res_cli = subprocess.run([sys.executable, os.path.join(ROOT_DIR, "tools", "check_code_rules.py")], cwd=ROOT_DIR, capture_output=True, text=True, check=False)
-        self.assertEqual(res_cli.returncode, 0)
+        from tests_runner import check_directory_rules
+
+        self.assertEqual(check_directory_rules(self.tmp_dir), [])

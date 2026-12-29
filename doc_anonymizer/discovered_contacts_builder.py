@@ -9,16 +9,13 @@ from common.core_utils import SharedCoreUtils
 from doc_anonymizer.contact_catalog_parser import build_person_initial_alias
 from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 from doc_anonymizer.text_utils import DocumentTextUtils
 from document_extractor.exchange_address_decoder import (
     is_exchange_technical_address,
     resolve_exchange_contact,
 )
 
-ensure_sibling_path("ContactsNormalizer")
-
-from contact_normalizer.discovered_contacts_builder import (  # noqa: E402
+from contact_normalizer.discovered_contacts_builder import (
     DiscoveredEmailContactsBuilder as _BaseEmailBuilder,
 )
 

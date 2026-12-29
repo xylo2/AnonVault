@@ -47,6 +47,11 @@ class TestDependenciesAndWorkflows(unittest.TestCase):
             "doc_anonymizer/outlook_extractor.py",
             "doc_anonymizer/teams_chat_extractor.py",
             "doc_anonymizer/chat_extractors.py",
+            "tools/check_code_rules.py",
+            "tools/fix_docs_and_svg_urls.py",
+            "doc_anonymizer/deanon_vault.py",
+            "doc_anonymizer/residual_name_scanner.py",
+            "doc_anonymizer/contact_grouping_service.py",
         )
         for obs_rel in obsolete_rel_paths:
             self.assertFalse(

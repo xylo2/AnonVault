@@ -19,7 +19,7 @@
 
 ### Lot 3 — Architecture : Suppression des rustines et façades transitoires (Option A)
 * **Commande d'export :**
-  `export AnonVault -m code -s tools/check_code_rules.py tools/fix_docs_and_svg_urls.py tools/run_tests_clip.py doc_anonymizer/gui_widgets.py doc_anonymizer/gui_dropdown.py doc_anonymizer/gui_startup_error.py doc_anonymizer/power_manager.py doc_anonymizer/residual_name_scanner.py doc_anonymizer/deanon_vault.py doc_anonymizer/contact_grouping_service.py doc_anonymizer/sibling_bootstrap.py`
+  `export AnonVault -m code -s TODO.md tools/check_code_rules.py tools/fix_docs_and_svg_urls.py tools/run_tests_clip.py doc_anonymizer/gui_widgets.py doc_anonymizer/gui_dropdown.py doc_anonymizer/gui_startup_error.py doc_anonymizer/power_manager.py doc_anonymizer/residual_name_scanner.py doc_anonymizer/deanon_vault.py doc_anonymizer/contact_grouping_service.py doc_anonymizer/sibling_bootstrap.py`
 - [ ] Supprimer les scripts redondants déjà portés par
   `TestsRunner` (`tools/check_code_rules.py`,
   `tools/fix_docs_and_svg_urls.py`).
@@ -33,7 +33,7 @@
 
 ### Lot 4 — Architecture GUI : Factorisation async & Découpage > 250 lignes (Option B)
 * **Commande d'export :**
-  `export AnonVault -m code -s doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_sms_table_mixin.py doc_anonymizer/gui_chat_loader_mixin.py doc_anonymizer/gui_contacts_export_page.py doc_anonymizer/gui_dossier_builder_page.py doc_anonymizer/gui_pages_secondary.py doc_anonymizer/text_utils.py`
+  `export AnonVault -m code -s TODO.md doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_sms_table_mixin.py doc_anonymizer/gui_chat_loader_mixin.py doc_anonymizer/gui_contacts_export_page.py doc_anonymizer/gui_dossier_builder_page.py doc_anonymizer/gui_pages_secondary.py doc_anonymizer/text_utils.py`
 - [ ] Factoriser le chargement asynchrone des listes (`setup`,
   `sms`, `chats`) dans un orchestrateur unique en supprimant la
   détection `"unittest" in sys.modules` du code applicatif.
@@ -48,7 +48,7 @@
 
 ### Lot 4b — Qualité des tests : Désenchevêtrement & Cas limites critiques
 * **Commande d'export :**
-  `export AnonVault -s tests/test_desktop_app_kit_bridge_and_coverage.py tests/test_fix_docs_and_svg_urls.py tests/test_coverage_gui_internals.py tests/test_residual_fuzzy_and_cli_tools.py`
+  `export AnonVault -s TODO.md tests/test_desktop_app_kit_bridge_and_coverage.py tests/test_fix_docs_and_svg_urls.py tests/test_coverage_gui_internals.py tests/test_residual_fuzzy_and_cli_tools.py`
 - [ ] Purger les tests des façades et outils supprimés au Lot 3
   (`test_desktop_app_kit_bridge_and_coverage.py`,
   `test_fix_docs_and_svg_urls.py`) et remplacer les hôtes factices
@@ -60,7 +60,7 @@
   verrouillées (`PermissionError`).
 ### Lot 5 — Étape 2 : Filtres cumulatifs & Domaines
 * **Commande d'export :**
-  `export AnonVault -m code -s doc_anonymizer/gui_pages_filters.py doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_contact_table_helpers.py doc_anonymizer/gui_contact_actions_mixin.py doc_anonymizer/gui_dropdown.py`
+  `export AnonVault -m code -s TODO.md doc_anonymizer/gui_pages_filters.py doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_contact_table_helpers.py doc_anonymizer/gui_contact_actions_mixin.py doc_anonymizer/gui_dropdown.py`
 - [ ] **[Arbitrage validé — `SPECIFICATIONS_FONCTIONNELLES.md`
   §1.2]** Séparer et rendre cumulatifs les 4 onglets de statut
   (`Tous` / `À trier` / `Gardés` / `Mis de côté`) et le filtre de
@@ -74,7 +74,7 @@
 
 ### Lot 6 — Profils d'anonymisation & Diagnostic santé démarrage
 * **Commande d'export :**
-  `export AnonVault -m code -s gui_anonymizer.py doc_anonymizer/workspace_settings_dialog.py doc_anonymizer/workspace_manager.py doc_anonymizer/config_manager.py doc_anonymizer/gui_window_lifecycle.py doc_anonymizer/comm_extractors.py`
+  `export AnonVault -m code -s TODO.md gui_anonymizer.py doc_anonymizer/workspace_settings_dialog.py doc_anonymizer/workspace_manager.py doc_anonymizer/config_manager.py doc_anonymizer/gui_window_lifecycle.py doc_anonymizer/comm_extractors.py`
 - [ ] **[Arbitrage validé — `SPECIFICATIONS_FONCTIONNELLES.md`
   §2.1]** Implémenter l'export/import de « Profils d'anonymisation »
   réutilisables (`contacts_manuels.txt` + `mots_exclus_dossier.txt`
@@ -86,7 +86,7 @@
 
 ### Lot 7 — Ergonomie UI : Tokens, Barre latérale, Tri & Zoom
 * **Commande d'export :**
-  `export AnonVault -m code -s doc_anonymizer/gui_sidebar_mixin.py doc_anonymizer/gui_navigation_mixin.py doc_anonymizer/gui_export_page_mixin.py doc_anonymizer/gui_audit_export_mixin.py doc_anonymizer/gui_tables_mixin.py`
+  `export AnonVault -m code -s TODO.md doc_anonymizer/gui_sidebar_mixin.py doc_anonymizer/gui_navigation_mixin.py doc_anonymizer/gui_export_page_mixin.py doc_anonymizer/gui_audit_export_mixin.py doc_anonymizer/gui_tables_mixin.py`
 - [ ] Cocher `✓` les étapes complétées dans la barre latérale,
   persister le tri des tableaux dans `.ui_preferences.json`,
   adapter le libellé en Mode Avocat et rendre le `wraplength`
@@ -94,7 +94,7 @@
 
 ### Lot 8 — Accessibilité : Contraste élevé, Lecteur d'écran & Clavier
 * **Commandes d'export :**
-  `export AnonVault -m code -s doc_anonymizer/gui_widgets.py doc_anonymizer/gui_window_lifecycle.py doc_anonymizer/gui_pages.py doc_anonymizer/gui_sidebar_mixin.py doc_anonymizer/gui_dialogs.py` et `export DesktopAppKit -m code -s desktop_app_kit/theme.py desktop_app_kit/widgets.py`
+  `export AnonVault -m code -s TODO.md doc_anonymizer/gui_widgets.py doc_anonymizer/gui_window_lifecycle.py doc_anonymizer/gui_pages.py doc_anonymizer/gui_sidebar_mixin.py doc_anonymizer/gui_dialogs.py` et `export DesktopAppKit -m code -s desktop_app_kit/theme.py desktop_app_kit/widgets.py`
 - [ ] **[Arbitrage validé — `SPECIFICATIONS_FONCTIONNELLES.md`
   §4.1 & §4.2]** Ajouter les thèmes « Contraste élevé » (Clair &
   Sombre au choix), renforcer les annonces d'état en mode lecteur

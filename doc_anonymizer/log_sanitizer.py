@@ -5,10 +5,7 @@
 import os
 from typing import List
 from doc_anonymizer.config_manager import PipelineConfig
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
-
-ensure_sibling_path("TextAnonymizer")
-from text_anonymizer.log_sanitizer import (  # noqa: E402
+from text_anonymizer.log_sanitizer import (
     TechnicalLogSanitizer as _CoreLogSanitizer,
 )
 

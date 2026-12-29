@@ -16,7 +16,7 @@ if ROOT_DIR not in sys.path:
 
 from doc_anonymizer.anonymization_runner import DocumentAnonymizationRunner
 from doc_anonymizer.config_manager import PipelineConfig
-from doc_anonymizer.deanon_vault import DeanonVaultManager
+from text_anonymizer.deanon_vault import DeanonVaultManager
 from doc_anonymizer.gui_controller import AnonymizerGuiController
 
 

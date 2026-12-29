@@ -62,7 +62,7 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
         self, sel: Tuple[str, ...]
     ) -> List[Optional[Tuple[str, Callable[[], Any]]]]:
         """Construit les entrées du menu contextuel selon la sélection active."""
-        from doc_anonymizer.contact_grouping_service import ContactGroupingService
+        from contact_normalizer.contact_grouping_service import ContactGroupingService
 
         items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
         chosen = [

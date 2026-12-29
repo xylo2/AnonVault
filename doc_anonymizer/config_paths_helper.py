@@ -7,11 +7,9 @@ import os
 import re
 import secrets
 from typing import Dict, List, Optional, Pattern, Set
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 from doc_anonymizer.text_utils import DocumentTextUtils
 
-ensure_sibling_path("TextAnonymizer")
-from text_anonymizer.config import AnonymizerConfig as _CoreAnonConfig  # noqa: E402
+from text_anonymizer.config import AnonymizerConfig as _CoreAnonConfig
 
 _DEFAULT_LEXICONS: Dict[str, str] = {}
 

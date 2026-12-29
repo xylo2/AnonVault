@@ -17,7 +17,6 @@ from doc_anonymizer.anonymization_runner import DocumentAnonymizationRunner
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.doc_extractor_bridge import ExtractionBatchResult
 from doc_anonymizer.extraction_runner import DocumentExtractionRunner
-sys.path.insert(0, os.path.join(os.path.dirname(ROOT_DIR), "ContactsNormalizer", "src"))
 from contact_normalizer.config_manager import ContactsConfig
 from contact_normalizer.inverter import ContactsInverter
 from tools.copy_unmasked_transcriptions import UnmaskedTranscriptionCopier

@@ -8,7 +8,7 @@ import unittest
 from text_anonymizer import AiFollowupPromptBuilder
 from doc_anonymizer.clean_contacts_exporter import CleanContactsRosterExporter
 from doc_anonymizer.contact_discovery_loader import ContactLiveDiscoveryLoader
-from doc_anonymizer.contact_grouping_service import ContactGroupingService
+from contact_normalizer.contact_grouping_service import ContactGroupingService
 from doc_anonymizer.workspace_manager import WorkspaceManager
 from doc_anonymizer.workspace_reset_service import WorkspaceResetService
 

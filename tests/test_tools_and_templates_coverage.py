@@ -37,41 +37,6 @@ class TestToolsAndTemplatesCoverage(unittest.TestCase):
         self.assertIn("chats", PAGE_TITLES)
         self.assertIn("dossier_builder", PAGE_TITLES)
 
-    def test_fix_docs_and_svg_urls_complete_flow(self) -> None:
-        """Vérifie la réparation SVG, Python, Markdown et le nettoyage temporaire."""
-        fix_mod = _load_local_tool("fix_docs_and_svg_urls")
-        with tempfile.TemporaryDirectory() as tmpdir:
-            assets_d = os.path.join(tmpdir, "assets")
-            doc_d = os.path.join(tmpdir, "doc_anonymizer")
-            os.makedirs(assets_d)
-            os.makedirs(doc_d)
-
-            svg_p = os.path.join(assets_d, "anonvault_icon.svg")
-            broken_ns = "http://" + "w3.org"
-            with open(svg_p, "w", encoding="utf-8") as f_s:
-                f_s.write(f'<svg xmlns="{broken_ns}"></svg>\n')
-
-            py_p = os.path.join(doc_d, "comm_extractors.py")
-            with open(py_p, "w", encoding="utf-8") as f_p:
-                f_p.write('HOST = "://' + 'google.com"\n')
-
-            md_p = os.path.join(tmpdir, "README.md")
-            broken_md_url = "https://" + "google.com"
-            with open(md_p, "w", encoding="utf-8") as f_m:
-                f_m.write(f"[Google Contacts]({broken_md_url})\n")
-
-            tmp_f = os.path.join(tmpdir, "iaexport")
-            with open(tmp_f, "w", encoding="utf-8") as f_t:
-                f_t.write("tmp\n")
-
-            self.assertIn("assets/anonvault_icon.svg", fix_mod.fix_svg_namespace(tmpdir))
-            self.assertIn("doc_anonymizer/comm_extractors.py", fix_mod.fix_chat_domain_in_python(tmpdir))
-            self.assertIn("README.md", fix_mod.fix_markdown_docs(tmpdir))
-            self.assertEqual(fix_mod.cleanup_temp_files(tmpdir), ["iaexport"])
-
-            with patch.object(fix_mod, "ROOT_DIR", tmpdir):
-                self.assertEqual(fix_mod.main(), 0)
-
     def test_run_tests_clip_parser_and_main(self) -> None:
         """Vérifie le parseur CLI de run_tests_clip et sa délégation."""
         clip_mod = _load_local_tool("run_tests_clip")

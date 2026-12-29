@@ -12,7 +12,7 @@ from doc_anonymizer.batch_splitter import split_document_into_blocks
 from doc_anonymizer.batch_writer import AnonymizedBatchWriter
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_rules_loader import ContactRulesLoader
-from doc_anonymizer.deanon_vault import DeanonVaultManager
+from text_anonymizer.deanon_vault import DeanonVaultManager
 from doc_anonymizer.manual_contacts_importer import AuditManualContactsImporter
 from doc_anonymizer.sensitive_masker import SensitiveTextMasker
 from doc_anonymizer.source_mapping_manager import SourceMappingManager

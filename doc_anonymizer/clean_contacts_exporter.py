@@ -3,12 +3,10 @@
 """Façade d'exportation facultative du carnet de contacts nettoyé."""
 
 from typing import Any, Dict, List, Set, Tuple
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 
 
 def _import_clean_exporter_classes() -> Tuple[Any, Any]:
     """Importe ContactsConfig et CleanContactsExporter."""
-    ensure_sibling_path("ContactsNormalizer")
     from contact_normalizer.clean_exporter import CleanContactsExporter
     from contact_normalizer.config_manager import ContactsConfig
 

@@ -4,7 +4,7 @@
 """Helpers purs de tri, filtrage et domaines pour le tableau des contacts."""
 
 from typing import Any, Callable, Dict, List, Tuple
-from doc_anonymizer.contact_grouping_service import ContactGroupingService
+from contact_normalizer.contact_grouping_service import ContactGroupingService
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 
 

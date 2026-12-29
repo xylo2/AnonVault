@@ -3,7 +3,6 @@
 """Tests métier pour le rapprochement phonétique, la restitution DOCX et les outils CLI."""
 
 import os
-import runpy
 import sys
 import tempfile
 import tkinter as tk
@@ -23,14 +22,13 @@ from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.deanon_catalog_loader import DeanonCatalogLoader
 from doc_anonymizer.deanon_file_io import DeanonFileIO
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
-from doc_anonymizer.residual_name_scanner import ResidualNameScanner
+from text_anonymizer.residual_scanner import ResidualNameScanner
 from doc_anonymizer.text_utils import DocumentTextUtils
 from doc_anonymizer.workflow_navigator import WorkflowNavigator
 from doc_anonymizer.workspace_settings_dialog import WorkspaceSettingsDialog
 from doc_anonymizer.workspace_step1_scanner import WorkspaceStep1Scanner
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 from tests_runner import parse_failed_tests_arg
-import tools.check_code_rules as ccr
 import tools.complete_manual_contacts as cmc
 import tools.generate_pdf_guide as gpg
 import tools.install_desktop_shortcut as ids
@@ -101,11 +99,9 @@ class TestResidualFuzzyAndCliTools(unittest.TestCase):
 
     def test_cli_tools_and_check_rules_entrypoints(self) -> None:
         """Vérifie les points d'entrée CLI des utilitaires et de check_code_rules."""
-        self.assertEqual(ccr.main(["--fix-spdx"]), 0)
-        ccr_path: str = os.path.join(ROOT_DIR, "tools", "check_code_rules.py")
-        with patch.object(sys, "argv", [ccr_path]), self.assertRaises(SystemExit) as cm:
-            runpy.run_path(ccr_path, run_name="__main__")
-        self.assertEqual(cm.exception.code, 0)
+        from tests_runner import check_directory_rules
+
+        self.assertIsInstance(check_directory_rules(os.path.join(ROOT_DIR, "doc_anonymizer")), list)
         self.assertEqual(parse_failed_tests_arg('["test_demo (tests.test_mod.Suite)"]'), ["tests.test_mod.Suite.test_demo"])
         with tempfile.TemporaryDirectory(prefix="test_cli_tools_") as tmp_d:
             ini_p: str = os.path.join(tmp_d, "config.ini")

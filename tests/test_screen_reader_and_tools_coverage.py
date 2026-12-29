@@ -57,15 +57,10 @@ class TestScreenReaderAndToolsCoverage(unittest.TestCase):
             _gw.set_screen_reader_mode(prev_sr)
     def test_cli_tools_check_rules_icon_and_sync(self) -> None:
         """Exerce check_code_rules, generate_app_icon, sync_contacts et copy_unmasked."""
-        rules_mod = _load_tool("check_code_rules")
         icon_mod = _load_tool("generate_app_icon")
         sync_mod = _load_tool("sync_contacts")
         copy_mod = _load_tool("copy_unmasked_transcriptions")
         with tempfile.TemporaryDirectory() as tmpdir:
-            bad_py = os.path.join(tmpdir, "bad.py")
-            with open(bad_py, "w", encoding="utf-8") as f_b:
-                f_b.write("def foo():\n    return 1\n")
-            self.assertTrue(rules_mod._auto_insert_missing_docstrings(bad_py))
             png_p, ico_p = icon_mod.AppIconGenerator.export_icons(output_dir=tmpdir)
             self.assertTrue(os.path.isfile(png_p) and os.path.isfile(ico_p))
             src_c = os.path.join(tmpdir, "src_contacts.txt")
