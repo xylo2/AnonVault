@@ -4,13 +4,13 @@
 
 import os
 import tempfile
+import tkinter as tk
 import unittest
 from unittest.mock import patch
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
 from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
 from doc_anonymizer.workspace_manager import WorkspaceManager
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
-
 
 class TestContactItemsCache(unittest.TestCase):
     """Vérifie le cache disque, son invalidation et la réouverture rapide."""
@@ -56,6 +56,7 @@ class TestContactItemsCache(unittest.TestCase):
         """Applique les décisions tri-state sur cache et isole deux dossiers."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             app = acquire_shared_gui_app(tmp_dir)
+            self.assertIsInstance(app, tk.Tk)
             try:
                 ini_a = app.controller.create_workspace("Dossier_A")
                 ini_b = app.controller.create_workspace("Dossier_B")
