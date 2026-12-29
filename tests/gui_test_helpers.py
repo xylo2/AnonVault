@@ -3,13 +3,16 @@
 """Cycle de vie partagé des instances Tkinter avec initialisation paresseuse."""
 
 import atexit
+import faulthandler
 import os
+import sys
 import tempfile
 import tkinter as tk
 from typing import Optional
 
 os.environ.setdefault("ANONYMIZER_SCREEN_READER", "1")
 import gui_anonymizer  # noqa: E402
+from doc_anonymizer.gui_widgets import set_screen_reader_mode  # noqa: E402
 
 _BOOT_DIR: str = ""
 _SHARED_APP: Optional[gui_anonymizer.AnonymizerGuiApp] = None
@@ -80,6 +83,7 @@ def _install_headless_x11_guards() -> None:
     """Neutralise les appels X11 bloquants sous Xvfb sans gestionnaire de fenêtres."""
     if os.name == "nt":
         return
+    set_screen_reader_mode(True)
     tk.Misc.grab_set = lambda self: None  # type: ignore[method-assign]
     tk.Misc.grab_set_global = lambda self: None  # type: ignore[method-assign]
     tk.Misc.grab_release = lambda self: None  # type: ignore[method-assign]
@@ -95,12 +99,16 @@ def acquire_shared_gui_app(
     if _SHARED_APP is None or not _SHARED_APP.winfo_exists():
         boot_dir: str = _ensure_boot_dir()
         orig_root: str = gui_anonymizer.ROOT_DIR
+        if os.name != "nt":
+            faulthandler.dump_traceback_later(15, repeat=True, file=sys.stdout)
         try:
             gui_anonymizer.ROOT_DIR = boot_dir
             _SHARED_APP = gui_anonymizer.AnonymizerGuiApp(skip_startup_gate=True)
             _SHARED_APP._maximized_once = True
             _SHARED_APP.withdraw()
         finally:
+            if os.name != "nt":
+                faulthandler.cancel_dump_traceback_later()
             gui_anonymizer.ROOT_DIR = orig_root
     gui_anonymizer.ROOT_DIR = tmp_root
     release_shared_gui_app(_SHARED_APP)
