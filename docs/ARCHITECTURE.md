@@ -12,10 +12,10 @@ AnonVault repose sur une architecture modulaire découplée en 4 briques externe
 | **Anonymisation & Audit** | `anonymization_runner.py`, `sensitive_masker.py`, `audit_review_service.py`, `pdf_visual_redactor.py` | Masquage multi-passes, audit résiduel et caviardage PDF. |
 | **Réversibilité & Export** | `deanon_vault.py`, `deanonymizer.py`, `dossier_exporter.py`, `clean_contacts_exporter.py` | Coffre JSON local, restitution nominative et Pack Avocat. |
 | **Interface Tkinter** | `gui_pages*.py`, `gui_tables_mixin.py`, `gui_sms_table_mixin.py`, `gui_sms_actions_mixin.py`, `gui_chat_table_mixin.py` | Navigation guidée, tableaux paginés/triables et modales d'aperçu. |
-| **Outils & Qualité** | `tools/run_tests_clip.py`, `tools/check_code_rules.py`, `tools/fix_docs_and_svg_urls.py` | Lanceur unifié (`--fix`, `--min-coverage`, `--failed-tests`) et audit AST. |
+| **Outils & Qualité** | `tools/run_tests_clip.py`, `tools/check_code_rules.py`, `tools/fix_docs_and_svg_urls.py` | Lanceur unifié (`--min-coverage`, `--failed-tests`) et audit AST. |
 
 ## 2. Flux de données et invariants de sécurité
 
 1. **Isolation stricte par dossier** : chaque affaire possède son propre répertoire `dossiers/<Nom_Dossier>/` contenant `config.ini`, ses listes blanches (`whitelist_contacts.json`, `whitelist_chats.json`), ses carnets (`contacts.txt`, `contacts_manuels.txt`) et ses sorties.
 2. **Lecture seule sur les sources** : les fichiers déposés ou liés (`linked_sources.json`) ne sont jamais modifiés ni déplacés.
-3. **Chaîne d'exécution CLI des tests** : `tools/run_tests_clip.py` expose les mêmes options CLI que `TestsRunner` (`--fix`, `--min-coverage`, `--report-file`, `--coverage-file`, `--failed-tests`, `--no-clipboard`) et délègue à `tests_runner.run_cli`.
+3. **Chaîne d'exécution CLI des tests** : `tools/run_tests_clip.py` expose les mêmes options CLI que `TestsRunner` (`--min-coverage`, `--report-file`, `--coverage-file`, `--failed-tests`, `--no-clipboard`) et délègue à `tests_runner.run_cli`.

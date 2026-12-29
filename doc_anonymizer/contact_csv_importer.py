@@ -19,6 +19,7 @@ from doc_anonymizer.contact_catalog_sync_helper import (
     rewrite_filtered_contacts_txt,
 )
 from doc_anonymizer.contact_discovery_loader import ContactLiveDiscoveryLoader
+from doc_anonymizer.contact_items_cache import ContactItemsDiskCache
 from contact_normalizer.contact_grouping_service import ContactGroupingService
 
 __all__ = [
@@ -108,17 +109,15 @@ class ContactCatalogImporter:
             for src_val in info.get("sources", []):
                 clean_src: str = str(src_val).strip()
                 if clean_src:
-                    recorded.add(
-                        os.path.normcase(os.path.normpath(os.path.abspath(clean_src)))
-                    )
+                    recorded.add(os.path.normcase(os.path.realpath(clean_src)))
         return recorded
 
     def sync_active_catalog_sources(self) -> bool:
-        """Reconstruit mapping.json et purge les contacts issus de carnets retirés."""
+        """Reconstruit mapping.json et purge les contacts des carnets retirés."""
         mapping_path: str = self.paths["mapping_file"]
         active_files: List[str] = self.list_contact_files()
         active_set: Set[str] = {
-            os.path.normcase(os.path.normpath(os.path.abspath(p))) for p in active_files
+            os.path.normcase(os.path.realpath(p)) for p in active_files
         }
         old_mapping = load_json_dict_safe(mapping_path)
         has_sources: bool = any(
@@ -153,8 +152,8 @@ class ContactCatalogImporter:
         dest_dir: str = self.paths["input_contacts_dir"]
         dest_path: str = (
             source_file
-            if os.path.abspath(os.path.dirname(source_file))
-            == os.path.abspath(dest_dir)
+            if os.path.realpath(os.path.dirname(source_file))
+            == os.path.realpath(dest_dir)
             else self._unique_dest_path(dest_dir, os.path.basename(source_file))
         )
         if dest_path != source_file:
@@ -211,23 +210,30 @@ class ContactCatalogImporter:
                 base_cnt
                 + activity.get(disp_low, 0)
                 + sum(
-                    activity.get(normalize_phone_identifier(id_v).lower(), 0)
-                    for id_v in idents
+                    activity.get(normalize_phone_identifier(v).lower(), 0)
+                    for v in idents
                 )
             )
             raw_items.append({**entry, "count": msg_cnt})
-        merged_items = ContactGroupingService(self.paths).apply_overrides_to_items(
-            raw_items
-        )
+        merged = ContactGroupingService(self.paths).apply_overrides_to_items(raw_items)
         ContactLiveDiscoveryLoader.apply_decisions_to_items(
-            self.paths, merged_items, decisions
+            self.paths, merged, decisions
         )
-        return merged_items
+        return merged
 
     def load_filter_items(self) -> List[Dict[str, Any]]:
-        """Charge les contacts tri-state après purge des carnets supprimés."""
+        """Charge les contacts tri-state depuis le cache disque si inchangé."""
         self.sync_active_catalog_sources()
-        return self._build_items_from_disk(self._load_decisions_map())
+        decisions: Dict[str, str] = self._load_decisions_map()
+        sig: str = ContactItemsDiskCache.compute_signature(
+            self.paths, self.list_contact_files()
+        )
+        cached = ContactItemsDiskCache.load(self.paths, sig, decisions)
+        if cached is not None:
+            return cached
+        items = self._build_items_from_disk(decisions)
+        ContactItemsDiskCache.save(self.paths, sig, items)
+        return items
 
     def sync_selected_extraction_file(self, kept_identifiers: List[str]) -> None:
         """Synchronise selected_extraction_contacts.txt avec les contacts conservés."""
@@ -248,9 +254,11 @@ class ContactCatalogImporter:
             raw_dec = item.get("decision") or (
                 "keep" if item.get("selected") else "ignore"
             )
-            dec: str = str(raw_dec)
-            if dec not in {"undecided", "keep", "ignore"}:
-                dec = "keep" if item.get("selected") else "ignore"
+            dec: str = (
+                str(raw_dec)
+                if str(raw_dec) in {"undecided", "keep", "ignore"}
+                else ("keep" if item.get("selected") else "ignore")
+            )
             item["decision"], item["selected"] = dec, (dec != "ignore")
             if d_name:
                 decisions_out[d_name.lower()] = dec

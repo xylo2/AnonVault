@@ -24,7 +24,7 @@ class EmailArchiveIndexCache:
         """Retourne le bilan persistant de la dernière analyse d'archives mail."""
         if not workspace_root:
             return ""
-        key: str = os.path.normcase(os.path.abspath(workspace_root))
+        key: str = os.path.normcase(os.path.realpath(workspace_root))
         return cls._LAST_SUMMARY_BY_ROOT.get(key, "")
 
     @classmethod
@@ -55,9 +55,10 @@ class EmailArchiveIndexCache:
 
     @staticmethod
     def _file_sig(file_path: str) -> List[Any]:
-        """Retourne la signature [chemin_absolu, taille, mtime_ns]."""
-        st = os.stat(file_path)
-        return [os.path.abspath(file_path), int(st.st_size), int(st.st_mtime_ns)]
+        """Retourne la signature [chemin_canonique, taille, mtime_ns]."""
+        real_p: str = os.path.realpath(file_path)
+        st = os.stat(real_p)
+        return [real_p, int(st.st_size), int(st.st_mtime_ns)]
 
     @staticmethod
     def _load_cache_db(cache_path: str) -> Dict[str, Any]:
@@ -98,7 +99,7 @@ class EmailArchiveIndexCache:
                 isinstance(entry, dict)
                 and entry.get("signature") == sig
                 and isinstance(entry.get("meta"), dict)
-                and "contact_counts" in entry["meta"]
+                and "contacts" in entry["meta"]
             ):
                 return entry["meta"]
         return None
@@ -151,7 +152,7 @@ class EmailArchiveIndexCache:
         cache_path: str = os.path.join(
             workspace_root, "audits", ".emails_index_cache.json"
         )
-        norm_k: str = os.path.normcase(os.path.abspath(file_path))
+        norm_k: str = os.path.normcase(os.path.realpath(file_path))
         cached = cls._read_cached_meta(cache_path, norm_k, sig)
         if cached is not None:
             return cached
@@ -241,7 +242,7 @@ class EmailArchiveIndexCache:
             for fut in as_completed(fut_map):
                 results[fut_map[fut]] = fut.result()
         if workspace_root and done_labels:
-            ws_k = os.path.normcase(os.path.abspath(workspace_root))
+            ws_k = os.path.normcase(os.path.realpath(workspace_root))
             cls._LAST_SUMMARY_BY_ROOT[ws_k] = (
                 f"Archives analysées ({len(done_labels)}) : " + ", ".join(done_labels)
             )

@@ -8,6 +8,23 @@ from typing import Tuple
 from doc_anonymizer.gui_widgets import register_scalable_font, scaled_size
 
 
+def _refresh_ancestor_scroll_canvas(widget: tk.Misc) -> None:
+    """Recalcule la scrollregion du Canvas parent après changement de hauteur."""
+    cur: tk.Misc | None = widget.master
+    while cur is not None:
+        if isinstance(cur, tk.Canvas):
+            try:
+                cur.update_idletasks()
+                bbox = cur.bbox("all")
+                if bbox is not None:
+                    cur.configure(scrollregion=bbox)
+                cur.yview_moveto(0.0)
+            except tk.TclError:
+                pass
+            return
+        cur = getattr(cur, "master", None)
+
+
 def create_loading_banner(
     parent: tk.Frame, initial_text: str = "Chargement en cours..."
 ) -> Tuple[tk.Frame, tk.StringVar, ttk.Progressbar]:
@@ -27,11 +44,13 @@ def create_loading_banner(
         bg="#eff6ff",
         fg="#1e40af",
         font=("Segoe UI", scaled_size(9), "bold"),
+        anchor="w",
+        justify="left",
     )
-    lbl.pack(side="left", padx=(0, 12))
+    lbl.pack(side="left", fill="x", expand=True, padx=(0, 12))
     register_scalable_font(lbl, "Segoe UI", 9, "bold")
-    pbar = ttk.Progressbar(box, mode="indeterminate", length=220)
-    pbar.pack(side="right", fill="x", expand=True)
+    pbar = ttk.Progressbar(box, mode="indeterminate", length=200)
+    pbar.pack(side="right")
     return box, msg_var, pbar
 
 
@@ -52,14 +71,17 @@ def set_loading_banner_state(
             pass
         if box.winfo_ismapped():
             box.pack_forget()
+            _refresh_ancestor_scroll_canvas(box)
         return
     if message:
         msg_var.set(message)
-    if not box.winfo_ismapped():
+    was_mapped: bool = bool(box.winfo_ismapped())
+    if not was_mapped:
         if before_widget is not None and before_widget.winfo_ismapped():
             box.pack(fill="x", pady=(0, 6), before=before_widget)
         else:
             box.pack(fill="x", pady=(0, 6))
+        _refresh_ancestor_scroll_canvas(box)
     try:
         if progress is not None and progress[1] > 0:
             pbar.stop()

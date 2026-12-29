@@ -8,6 +8,7 @@ import sys
 import threading
 import tkinter as tk
 from typing import Any, Dict, List, Optional, Tuple
+from doc_anonymizer.contact_items_cache import ContactItemsDiskCache
 from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.gui_chat_table_mixin import GuiChatTableMixin
 from doc_anonymizer.gui_contact_actions_mixin import GuiContactActionsMixin
@@ -99,18 +100,39 @@ class GuiTablesMixin(
         )
 
     def _apply_loaded_contact_data(
-        self, ini_path: str, items: List[Dict[str, Any]]
+        self, ini_path: str, items: List[Dict[str, Any]], reset_view: bool = True
     ) -> None:
         """Applique les contacts chargés si le dossier est toujours actif."""
         if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
             return
         self._toggle_contacts_loading_banner(False)
-        self.contact_page_index: int = 0
+        self._contacts_loaded_ini: str = ini_path
+        if reset_view:
+            self.contact_page_index: int = 0
         self.contact_filter_items = items
-        self._render_contact_filter_tree(reset_scroll=True)
+        self._render_contact_filter_tree(reset_scroll=reset_view)
+
+    def _try_fast_load_cached_contacts(self, ini_path: str) -> bool:
+        """Restitue instantanément les contacts depuis le cache disque si valide."""
+        if not hasattr(self.controller, "resolve_workspace_paths"):
+            return False
+        try:
+            paths = self.controller.resolve_workspace_paths(ini_path)
+            imp = self.controller._contact_importer(ini_path)
+            imp.sync_active_catalog_sources()
+            sig = ContactItemsDiskCache.compute_signature(
+                paths, imp.list_contact_files()
+            )
+            cached = ContactItemsDiskCache.load(paths, sig, imp._load_decisions_map())
+            if cached is not None:
+                self._apply_loaded_contact_data(ini_path, cached, reset_view=False)
+                return True
+        except Exception:
+            pass
+        return False
 
     def _refresh_contact_filter_list(self) -> None:
-        """Charge les contacts en arrière-plan et actualise l'étape 2."""
+        """Charge les contacts (cache instantané ou arrière-plan) à l'étape 2."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
@@ -120,6 +142,8 @@ class GuiTablesMixin(
         if is_sync:
             loaded = self.controller.load_contact_filter_items(ini_path)
             self._apply_loaded_contact_data(ini_path, loaded)
+            return
+        if self._try_fast_load_cached_contacts(ini_path):
             return
         if getattr(self, "_contacts_loading_ini", "") == ini_path:
             return
@@ -191,8 +215,7 @@ class GuiTablesMixin(
 
     def _change_contact_page(self, delta: int) -> None:
         """Change la page courante du tableau des contacts."""
-        cur_p: int = getattr(self, "contact_page_index", 0)
-        self.contact_page_index = max(0, cur_p + delta)
+        self.contact_page_index = max(0, getattr(self, "contact_page_index", 0) + delta)
         self._render_contact_filter_tree(reset_scroll=True)
 
     def _on_contact_search_typed(self, _event: object = None) -> None:
