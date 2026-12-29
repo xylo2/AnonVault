@@ -76,17 +76,29 @@ def _shutdown_shared_gui_app() -> None:
 atexit.register(_shutdown_shared_gui_app)
 
 
+def _install_headless_x11_guards() -> None:
+    """Neutralise les appels X11 bloquants sous Xvfb sans gestionnaire de fenêtres."""
+    if os.name == "nt":
+        return
+    tk.Misc.grab_set = lambda self: None  # type: ignore[method-assign]
+    tk.Misc.grab_set_global = lambda self: None  # type: ignore[method-assign]
+    tk.Misc.grab_release = lambda self: None  # type: ignore[method-assign]
+    tk.Misc.wait_visibility = lambda self, window=None: None  # type: ignore[method-assign]
+
+
 def acquire_shared_gui_app(
     tmp_root: str, sync_tasks: bool = True
 ) -> gui_anonymizer.AnonymizerGuiApp:
     """Initialise paresseusement ou réinitialise l'instance unique AnonymizerGuiApp."""
     global _SHARED_APP
+    _install_headless_x11_guards()
     if _SHARED_APP is None or not _SHARED_APP.winfo_exists():
         boot_dir: str = _ensure_boot_dir()
         orig_root: str = gui_anonymizer.ROOT_DIR
         try:
             gui_anonymizer.ROOT_DIR = boot_dir
             _SHARED_APP = gui_anonymizer.AnonymizerGuiApp(skip_startup_gate=True)
+            _SHARED_APP._maximized_once = True
             _SHARED_APP.withdraw()
         finally:
             gui_anonymizer.ROOT_DIR = orig_root
