@@ -65,7 +65,8 @@ class TestContactItemsCache(unittest.TestCase):
                     (paths_a["input_contacts_dir"], "Camille,Durand,camille@exemple.test"),
                     (paths_b["input_contacts_dir"], "David,Leroy,david@exemple.test"),
                 ):
-                    with open(os.path.join(p_dir, "contacts.csv"), "w", encoding="utf-8") as f_c:
+                    csv_p = os.path.join(p_dir, "contacts.csv")
+                    with open(csv_p, "w", encoding="utf-8") as f_c:
                         f_c.write("First Name,Last Name,E-mail 1 - Value\n" + person + "\n")
 
                 items_a = app.controller.load_contact_filter_items(ini_a)
@@ -78,10 +79,11 @@ class TestContactItemsCache(unittest.TestCase):
                         it["decision"] = "ignore"
                 app.controller.save_contact_filter_selection(ini_a, items_a)
 
+                # Réouverture avec cache disque valide sans thread Tcl concurrent
                 app.current_ini_var.set(ini_a)
-                app._force_async_bg = True
-                app._contacts_loading_ini = ""
-                app._refresh_contact_filter_list()
+                app.contact_filter_items = []
+                self.assertTrue(app._try_fast_load_cached_contacts(ini_a))
+                app.update_idletasks()
                 camille_row = next(
                     it for it in app.contact_filter_items if "Camille" in it["display_name"]
                 )

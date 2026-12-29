@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 """Cycle de vie partagé des instances Tkinter avec initialisation paresseuse."""
 
+import atexit
 import os
 import tempfile
 import tkinter as tk
@@ -34,6 +35,8 @@ def _ensure_boot_dir() -> str:
 
 def _reset_shared_filters(app: gui_anonymizer.AnonymizerGuiApp) -> None:
     """Remet à zéro les variables de filtre et listes de session entre deux tests."""
+    app._force_async_bg = False  # type: ignore[attr-defined]
+    app._contacts_loading_ini = ""  # type: ignore[attr-defined]
     app.deanon_files = []
     app.deanon_proposals = []
     app.duplicate_filter_items = []
@@ -54,6 +57,23 @@ def _reset_shared_filters(app: gui_anonymizer.AnonymizerGuiApp) -> None:
         var_obj = getattr(app, var_name, None)
         if var_obj is not None:
             var_obj.set(default_val)
+def _shutdown_shared_gui_app() -> None:
+    """Détruit proprement l'instance Tkinter partagée avant l'arrêt Python."""
+    global _SHARED_APP
+    app = _SHARED_APP
+    _SHARED_APP = None
+    if app is None:
+        return
+    try:
+        app._closing = True
+        if hasattr(app, "_flush_and_cancel_pending_timers"):
+            app._flush_and_cancel_pending_timers()
+        app.destroy()
+    except tk.TclError:
+        pass
+
+
+atexit.register(_shutdown_shared_gui_app)
 
 
 def acquire_shared_gui_app(
