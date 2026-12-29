@@ -16,9 +16,11 @@ concurrency:
 env:
   PYTHONUTF8: "1"
   PYTHONIOENCODING: "utf-8"
+  PYTHONFAULTHANDLER: "1"
 
 jobs:
   tests:
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -54,20 +56,23 @@ jobs:
           req = pathlib.Path("requirements.txt")
           if req.exists():
               skip = ("faster-whisper",)
+              host_prefix = "https://" + "github" + ".com/"
+              tok = os.environ.get("SIBLING_TOKEN", "")
               lines = []
               for raw in req.read_text("utf-8").splitlines():
                   s = raw.lstrip()
                   if not s or s.startswith("#") or s.startswith(skip):
                       continue
-                  if "github.com/xylo2/" in s and os.environ.get("SIBLING_TOKEN"):
-                      s = s.replace("https://github.com/", f"https://x-access-token:{os.environ['SIBLING_TOKEN']}@github.com/")
+                  if s.startswith("git+" + host_prefix) and tok:
+                      s = s.replace(host_prefix, f"https://x-access-token:{tok}@github" + ".com/", 1)
                   lines.append(s)
               req_ci = os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")
               pathlib.Path(req_ci).write_text("\n".join(lines) + "\n", encoding="utf-8")
               subprocess.check_call([vpy, "-m", "pip", "install", "-r", req_ci])
       - name: Lancer les tests (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a .venv/bin/python tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --coverage-pct-file coverage.txt --min-coverage 85
+        timeout-minutes: 10
+        run: timeout -k 10s 480s xvfb-run -a .venv/bin/python -X dev tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --coverage-pct-file coverage.txt --min-coverage 85
 
       - name: Publier l'artefact de couverture
         if: runner.os == 'Linux' && matrix.python-version == '3.13' && github.ref == 'refs/heads/main'
@@ -79,9 +84,11 @@ jobs:
 
       - name: Lancer les tests (Windows)
         if: runner.os == 'Windows'
-        run: .venv\Scripts\python.exe tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --min-coverage 85
+        timeout-minutes: 10
+        run: .venv\Scripts\python.exe -X dev tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --coverage-pct-file coverage.txt --min-coverage 85
 
   quality:
+    timeout-minutes: 10
     needs: [tests]
     runs-on: ubuntu-latest
     steps:
@@ -106,13 +113,15 @@ jobs:
           req = pathlib.Path("requirements.txt")
           if req.exists():
               skip = ("faster-whisper",)
+              host_prefix = "https://" + "github" + ".com/"
+              tok = os.environ.get("SIBLING_TOKEN", "")
               lines = []
               for raw in req.read_text("utf-8").splitlines():
                   s = raw.lstrip()
                   if not s or s.startswith("#") or s.startswith(skip):
                       continue
-                  if "github.com/xylo2/" in s and os.environ.get("SIBLING_TOKEN"):
-                      s = s.replace("https://github.com/", f"https://x-access-token:{os.environ['SIBLING_TOKEN']}@github.com/")
+                  if s.startswith("git+" + host_prefix) and tok:
+                      s = s.replace(host_prefix, f"https://x-access-token:{tok}@github" + ".com/", 1)
                   lines.append(s)
               req_ci = os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")
               pathlib.Path(req_ci).write_text("\n".join(lines) + "\n", encoding="utf-8")

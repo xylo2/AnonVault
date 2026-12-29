@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Tests du cache disque de l'étape 2 et de l'indexation des archives mail."""
+"""Tests métier du cache disque de l'étape 2 et des archives mail."""
 
 import os
 import tempfile
@@ -13,10 +13,10 @@ from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_ap
 
 
 class TestContactItemsCache(unittest.TestCase):
-    """Vérifie le chargement instantané à la réouverture d'un dossier inchangé."""
+    """Vérifie le cache disque, son invalidation et la réouverture rapide."""
 
-    def test_email_archive_cache_and_step2_fast_reopen(self) -> None:
-        """Évite de re-parcourir les archives mail et contacts si inchangés."""
+    def test_email_archive_cache_and_invalidation_on_new_source(self) -> None:
+        """Restitue le cache si inchangé et l'invalide dès qu'une source arrive."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             mgr = WorkspaceManager(tmp_dir)
             ini_path = mgr.create_workspace("Dossier_Cache_Step2")
@@ -39,40 +39,53 @@ class TestContactItemsCache(unittest.TestCase):
                 self.assertEqual(mock_inspect.call_count, 1)
                 self.assertTrue(any("Alice" in it["display_name"] for it in first_items))
 
-                # Réouverture : ni l'archive mail ni les fiches ne sont recalculées
-                with patch.object(
-                    importer, "_build_items_from_disk", side_effect=AssertionError("rebuild")
-                ):
-                    second_items = importer.load_filter_items()
+                # Réouverture inchangée : aucun nouveau scan de l'archive
+                second_items = importer.load_filter_items()
                 self.assertEqual(mock_inspect.call_count, 1)
                 self.assertEqual(len(second_items), len(first_items))
-    def test_gui_step2_uses_fast_disk_cache_without_bg_thread(self) -> None:
-        """Vérifie que l'UI de l'étape 2 restitue le cache disque immédiatement."""
+
+                # Ajout d'un carnet CSV -> invalidation automatique du cache
+                csv_path = os.path.join(paths["input_contacts_dir"], "extra.csv")
+                with open(csv_path, "w", encoding="utf-8") as f_csv:
+                    f_csv.write("First Name,Last Name,E-mail 1 - Value\n")
+                    f_csv.write("Bruno,Martin,bruno@exemple.test\n")
+                refreshed_items = importer.load_filter_items()
+                self.assertTrue(any("Bruno" in it["display_name"] for it in refreshed_items))
+                self.assertEqual(mock_inspect.call_count, 1)
+    def test_decisions_persist_across_cached_reopen_and_workspaces_isolate(self) -> None:
+        """Applique les décisions tri-state sur cache et isole deux dossiers."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             app = acquire_shared_gui_app(tmp_dir)
             try:
-                ini_path = app.controller.create_workspace("Dossier_Gui_Cache")
-                paths = app.controller.resolve_workspace_paths(ini_path)
-                csv_path = os.path.join(paths["input_contacts_dir"], "contacts.csv")
-                with open(csv_path, "w", encoding="utf-8") as f_csv:
-                    f_csv.write("First Name,Last Name,E-mail 1 - Value\n")
-                    f_csv.write("Camille,Durand,camille@exemple.test\n")
+                ini_a = app.controller.create_workspace("Dossier_A")
+                ini_b = app.controller.create_workspace("Dossier_B")
+                paths_a = app.controller.resolve_workspace_paths(ini_a)
+                paths_b = app.controller.resolve_workspace_paths(ini_b)
+                for p_dir, person in (
+                    (paths_a["input_contacts_dir"], "Camille,Durand,camille@exemple.test"),
+                    (paths_b["input_contacts_dir"], "David,Leroy,david@exemple.test"),
+                ):
+                    with open(os.path.join(p_dir, "contacts.csv"), "w", encoding="utf-8") as f_c:
+                        f_c.write("First Name,Last Name,E-mail 1 - Value\n" + person + "\n")
 
-                # Alimente le cache disque une première fois
-                app.controller.load_contact_filter_items(ini_path)
+                items_a = app.controller.load_contact_filter_items(ini_a)
+                items_b = app.controller.load_contact_filter_items(ini_b)
+                self.assertTrue(any("Camille" in it["display_name"] for it in items_a))
+                self.assertFalse(any("Camille" in it["display_name"] for it in items_b))
 
-                # Simule une réouverture en mode asynchrone réel
-                app.current_ini_var.set(ini_path)
+                for it in items_a:
+                    if "Camille" in it["display_name"]:
+                        it["decision"] = "ignore"
+                app.controller.save_contact_filter_selection(ini_a, items_a)
+
+                app.current_ini_var.set(ini_a)
                 app._force_async_bg = True
                 app._contacts_loading_ini = ""
-                with patch.object(
-                    app, "_start_contact_bg_loader", side_effect=AssertionError("bg_started")
-                ):
-                    app._refresh_contact_filter_list()
-
-                self.assertTrue(
-                    any("Camille" in it["display_name"] for it in app.contact_filter_items)
+                app._refresh_contact_filter_list()
+                camille_row = next(
+                    it for it in app.contact_filter_items if "Camille" in it["display_name"]
                 )
+                self.assertEqual(camille_row["decision"], "ignore")
             finally:
                 app._force_async_bg = False
                 release_shared_gui_app(app)

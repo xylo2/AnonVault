@@ -39,7 +39,7 @@ class ContactItemsDiskCache:
     def compute_signature(
         cls, paths: Dict[str, str], active_catalogs: List[str]
     ) -> str:
-        """Calcule l'empreinte SHA-256 des sources, carnets et règles du dossier."""
+        """Calcule l'empreinte SHA-256 des sources, carnets et fusions du dossier."""
         digest = hashlib.sha256()
         c_dir: str = paths.get("contacts_dir", "")
         ws_root: str = paths.get("workspace_root") or os.path.dirname(c_dir)
@@ -54,7 +54,6 @@ class ContactItemsDiskCache:
             paths.get("manual_contacts_file")
             or os.path.join(c_dir, "contacts_manuels.txt"),
             os.path.join(c_dir, "contacts_overrides.json"),
-            os.path.join(c_dir, "whitelist_contacts.json"),
             os.path.join(audits_dir, ".sms_numbers_cache.json"),
             os.path.join(audits_dir, ".chats_filter_cache.json"),
         ]

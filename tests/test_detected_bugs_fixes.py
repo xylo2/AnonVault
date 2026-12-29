@@ -1,23 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
+"""Tests métier des correctifs d'interface et d'extraction multi-formats."""
+
 import json
 import os
 import shutil
-import sys
 import tempfile
 import tkinter as tk
 import unittest
-
-ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if ROOT_DIR not in sys.path:
-    sys.path.insert(0, ROOT_DIR)
-
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_csv_importer import build_person_initial_alias
 from doc_anonymizer.extraction_runner import DocumentExtractionRunner
 from doc_anonymizer.gui_controller import AnonymizerGuiController
 from doc_anonymizer.text_utils import DocumentTextUtils
-import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestDetectedBugsFixes(unittest.TestCase):
@@ -28,26 +24,26 @@ class TestDetectedBugsFixes(unittest.TestCase):
         os.makedirs(os.path.join(self.tmp_dir, "data"), exist_ok=True)
         os.makedirs(os.path.join(self.tmp_dir, "input_documents"), exist_ok=True)
         os.makedirs(os.path.join(self.tmp_dir, "contacts"), exist_ok=True)
-        with open(os.path.join(self.tmp_dir, "data", "prenoms.txt"), "w", encoding="utf-8") as f_p:
+        with open(
+            os.path.join(self.tmp_dir, "data", "prenoms.txt"), "w", encoding="utf-8"
+        ) as f_p:
             f_p.write("camille\nmarc\nmarie-claire\njean-luc\nsophie\nclaire\n")
         for fn in ("mots_exclus.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_dir, "data", fn), "w", encoding="utf-8") as f_d:
+            with open(
+                os.path.join(self.tmp_dir, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
 
     def test_step1_counter_keeps_total_after_auto_sorting_contacts_and_sms(self) -> None:
-        """Vérifie que revenir à l'étape 1 après tri affiche le total global des pièces."""
-        orig_root: str = gui_anonymizer.ROOT_DIR
-        gui_anonymizer.ROOT_DIR = self.tmp_dir
+        """Vérifie que revenir à l'étape 1 après tri affiche le total des pièces."""
         try:
-            app = gui_anonymizer.AnonymizerGuiApp()
-            app.withdraw()
-            app._sync_docs_tasks = True  # type: ignore[attr-defined]
+            app = acquire_shared_gui_app(self.tmp_dir)
         except tk.TclError as exc:
-            gui_anonymizer.ROOT_DIR = orig_root
             self.skipTest(f"Environnement headless : {exc}")
+            return
 
         try:
             app.gate_new_name_var.set("Dossier_Compteur")
@@ -57,7 +53,10 @@ class TestDetectedBugsFixes(unittest.TestCase):
             for idx in (1, 2, 3):
                 vcf_p: str = os.path.join(paths["sources_dir"], f"export_{idx}.vcf")
                 with open(vcf_p, "w", encoding="utf-8") as f_v:
-                    f_v.write(f"BEGIN:VCARD\nVERSION:3.0\nFN:Contact {idx}\nTEL:060000000{idx}\nEND:VCARD\n")
+                    f_v.write(
+                        f"BEGIN:VCARD\nVERSION:3.0\nFN:Contact {idx}\n"
+                        f"TEL:060000000{idx}\nEND:VCARD\n"
+                    )
             sms_p: str = os.path.join(paths["sources_dir"], "sms.xml")
             with open(sms_p, "w", encoding="utf-8") as f_s:
                 f_s.write('<smses><sms address="0611223344" body="Test" /></smses>')
@@ -69,8 +68,7 @@ class TestDetectedBugsFixes(unittest.TestCase):
             self.assertIn("3 carnet(s)", summary)
             self.assertIn("1 SMS", summary)
         finally:
-            app.destroy()
-            gui_anonymizer.ROOT_DIR = orig_root
+            release_shared_gui_app(app)
     def test_extraction_runner_full_pipeline_and_finalize_reports(self) -> None:
         """Vérifie l'extraction multi-formats et finalize_reports."""
         ini_path: str = os.path.join(self.tmp_dir, "config.ini")
@@ -87,12 +85,30 @@ class TestDetectedBugsFixes(unittest.TestCase):
             f_n.write("Note avec Camille Dupont au +32 470 12 34 56.\n")
         with open(os.path.join(src_dir, "messages.json"), "w", encoding="utf-8") as f_gc:
             json.dump(
-                {"messages": [{"creator": {"name": "Sophie Martin", "email": "sophie@ex.fr"}, "created_date": "2024-06-01T10:00:00", "text": "Salut"}]},
+                {
+                    "messages": [
+                        {
+                            "creator": {"name": "Sophie Martin", "email": "sophie@ex.fr"},
+                            "created_date": "2024-06-01T10:00:00",
+                            "text": "Salut",
+                        }
+                    ]
+                },
                 f_gc,
             )
         with open(os.path.join(src_dir, "message_1.json"), "w", encoding="utf-8") as f_fb:
             json.dump(
-                {"title": "Claire Bernard", "participants": [{"name": "Claire Bernard"}], "messages": [{"sender_name": "Claire Bernard", "timestamp_ms": 1717236000000, "content": "Coucou"}]},
+                {
+                    "title": "Claire Bernard",
+                    "participants": [{"name": "Claire Bernard"}],
+                    "messages": [
+                        {
+                            "sender_name": "Claire Bernard",
+                            "timestamp_ms": 1717236000000,
+                            "content": "Coucou",
+                        }
+                    ],
+                },
                 f_fb,
             )
 
@@ -112,22 +128,28 @@ class TestDetectedBugsFixes(unittest.TestCase):
         self.assertTrue(os.path.isfile(cfg.all_emails_file))
 
     def test_gui_controller_workspace_helpers(self) -> None:
-        """Vérifie les méthodes utilitaires d'AnonymizerGuiController."""
+        """Vérifie les méthodes utilitaires d'AnonymizerGuiController avec données."""
         ctrl = AnonymizerGuiController(self.tmp_dir)
         ini_path: str = ctrl.create_workspace("Test_Ctrl_Full")
+        paths = ctrl.resolve_workspace_paths(ini_path)
+        with open(os.path.join(paths["sources_dir"], "sms.xml"), "w", encoding="utf-8") as f_s:
+            f_s.write('<smses><sms address="0611223344" body="Bonjour" /></smses>')
         self.assertEqual(ctrl.detect_zip_files(ini_path), [])
-        self.assertEqual(ctrl.load_contact_filter_items(ini_path), [])
-        self.assertEqual(ctrl.list_sms_export_files(ini_path), [])
-        self.assertEqual(ctrl.load_sms_number_filter_items(ini_path), [])
+        self.assertEqual(len(ctrl.list_sms_export_files(ini_path)), 1)
+        self.assertEqual(len(ctrl.load_sms_number_filter_items(ini_path)), 1)
         _, script_path = next(iter([ctrl.build_cli_command(ini_path, "full")[:2]]))
         self.assertTrue(script_path.endswith("run_documents.py"))
 
     def test_compound_particles_and_international_phones(self) -> None:
         """Vérifie le masquage des noms à particule et numéros internationaux."""
-        self.assertEqual(build_person_initial_alias("", "", fallback="Marie-Claire De La Croix"), "Marie-Claire D. L. C.")
-        self.assertEqual(build_person_initial_alias("Jean-Luc", "D'Artagnan"), "Jean-Luc D'A.")
-        self.assertEqual(DocumentTextUtils.split_sms_addresses("+32 470 12 34 56~0032470123456"), ["+32470123456"])
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.assertEqual(
+            build_person_initial_alias("", "", fallback="Marie-Claire De La Croix"),
+            "Marie-Claire D. L. C.",
+        )
+        self.assertEqual(
+            build_person_initial_alias("Jean-Luc", "D'Artagnan"), "Jean-Luc D'A."
+        )
+        self.assertEqual(
+            DocumentTextUtils.split_sms_addresses("+32 470 12 34 56~0032470123456"),
+            ["+32470123456"],
+        )

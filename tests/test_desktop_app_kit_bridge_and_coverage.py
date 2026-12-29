@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Tests ciblés sur l'intégration DesktopAppKit et les branches GUI/services."""
+"""Tests d'intégration DesktopAppKit, aperçus chats et pipeline Messenger."""
 
-import importlib
 import os
 import tempfile
 import tkinter as tk
 import unittest
 from unittest.mock import patch
 from doc_anonymizer.chat_preview_service import ChatPreviewService
+from doc_anonymizer.config_manager import PipelineConfig
+from doc_anonymizer.gui_ai_prompt_templates import AI_PROMPT_TEMPLATES
 from doc_anonymizer.gui_chat_preview_dialog import ChatConversationPreviewDialog
+from doc_anonymizer.gui_page_titles import PAGE_TITLES
 from doc_anonymizer.gui_startup_error import (
     run_with_optional_error_dialog,
     show_startup_error_dialog,
@@ -20,16 +22,18 @@ from doc_anonymizer.gui_widgets import (
     set_screen_reader_mode,
     set_ui_font_scale,
 )
+from doc_anonymizer.pipeline_runner import DocAnonymizerPipelineRunner
 from doc_anonymizer.sibling_bootstrap import (
     ensure_all_sibling_paths,
     ensure_sibling_path,
     resolve_sibling_paths,
 )
-import gui_anonymizer
+from doc_anonymizer.workspace_manager import WorkspaceManager
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
+
 class TestDesktopAppKitBridgeAndCoverage(unittest.TestCase):
-    """Couvre les ponts DesktopAppKit, aperçus chats et états d'exécution GUI."""
+    """Couvre les ponts DesktopAppKit, aperçus chats et pipeline bout-en-bout."""
 
     def test_sibling_bootstrap_startup_error_and_scale_prefs(self) -> None:
         """Exerce sibling_bootstrap, gui_startup_error et la persistance du zoom."""
@@ -75,7 +79,7 @@ class TestDesktopAppKitBridgeAndCoverage(unittest.TestCase):
                     "]}"
                 )
             prev = ChatPreviewService.load_preview_messages(json_chat, sample_size=1)
-            self.assertGreaterEqual(prev["total"], 1)
+            self.assertEqual(prev["total"], 3)
 
             try:
                 root = acquire_shared_gui_app(tmpdir)
@@ -106,38 +110,33 @@ class TestDesktopAppKitBridgeAndCoverage(unittest.TestCase):
             finally:
                 release_shared_gui_app(root)
 
-    def test_reload_ui_constants_and_core_pipeline_branches(self) -> None:
-        """Couvre les constantes UI, actions GUI et branches pipeline."""
-        import doc_anonymizer.gui_ai_prompt_templates as tpl_mod
-        import doc_anonymizer.gui_page_titles as titles_mod
-        import doc_anonymizer.gui_widgets as gw_mod
-        from doc_anonymizer.config_manager import PipelineConfig
-        from doc_anonymizer.pipeline_runner import DocAnonymizerPipelineRunner
-        from doc_anonymizer.workspace_manager import WorkspaceManager
-
-        importlib.reload(tpl_mod)
-        importlib.reload(titles_mod)
-        importlib.reload(gw_mod)
-        self.assertGreaterEqual(len(tpl_mod.AI_PROMPT_TEMPLATES), 6)
-        self.assertIn("gate", titles_mod.PAGE_TITLES)
+    def test_prompt_templates_and_messenger_pipeline_anonymization(self) -> None:
+        """Vérifie la cohérence des prompts IA et l'anonymisation bout-en-bout."""
+        self.assertGreaterEqual(len(AI_PROMPT_TEMPLATES), 6)
+        self.assertIn("gate", PAGE_TITLES)
 
         with tempfile.TemporaryDirectory() as tmpdir:
             ini_p = WorkspaceManager(tmpdir).create_workspace("Affaire_Edges")
             paths = WorkspaceManager.resolve_workspace_paths(ini_p)
+            with open(paths["contacts_file"], "w", encoding="utf-8") as f_c:
+                f_c.write("Alice Martin = Alice M.\n")
             cfg = PipelineConfig(ini_p)
             cfg.enable_ocr = False
             cfg.enable_audio = False
+            cfg.extraction_workers = 1
 
-            fb_html = os.path.join(paths["sources_dir"], "fb_msg.html")
-            with open(fb_html, "w", encoding="utf-8") as f_fb:
-                f_fb.write(
-                    "<html><head><title>Salon Test</title></head><body>"
-                    '<div class="pam _3-95 _2pi0 _2lej uiBoxWhite noborder">'
-                    '<div class="_3-96 _2pio _2lek _2lel">Alice</div>'
-                    '<div class="_3-96 _2let"><div>Bonjour</div></div>'
-                    '<div class="_3-94 _2lem">10 mars 2026 à 12:00</div>'
-                    "</div></body></html>"
-                )
-            rc = DocAnonymizerPipelineRunner(cfg, prevent_sleep=False).run_all()
-            self.assertIsNone(rc)
-            self.assertTrue(os.path.isdir(paths["results_dir"]))
+            note_txt = os.path.join(paths["sources_dir"], "2026-03-10_note.txt")
+            with open(note_txt, "w", encoding="utf-8") as f_txt:
+                f_txt.write("Compte-rendu avec Alice Martin le 10/03/2026.\n")
+            DocAnonymizerPipelineRunner(cfg, prevent_sleep=False).run_all()
+            produced = [
+                os.path.join(dp, fn)
+                for dp, _, files in os.walk(paths["results_dir"])
+                for fn in files
+                if fn.endswith(".txt")
+            ]
+            self.assertTrue(produced)
+            with open(produced[0], "r", encoding="utf-8") as f_res:
+                content: str = f_res.read()
+                self.assertIn("Alice M.", content)
+                self.assertNotIn("Alice Martin", content)
