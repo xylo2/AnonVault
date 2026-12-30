@@ -103,7 +103,7 @@ class TestGuiErgonomics(unittest.TestCase):
         self.assertEqual(len(children), 2)
         self.assertEqual(
             self.app.audit_tree.item(next(iter(children)), "values"),
-            ("7x", "Utilisateur_A", "Utilisateur A."),
+            ("7x", "À vérifier", "Utilisateur_A", "Utilisateur A."),
         )
         self.app._exclude_selected_audit()
         self.assertEqual(len(self.app.audit_tree.get_children()), 1)

@@ -162,6 +162,13 @@ class GuiControllerDeanonMixin:
         paths = self.resolve_workspace_paths(ini_path)
         AuditReviewService.exclude_audit_false_positive(paths, candidate)
 
+    def reset_audit_decision(self, ini_path: str, candidate: str) -> None:
+        """Remet un candidat d'audit en statut 'À vérifier'."""
+        from doc_anonymizer.audit_review_service import AuditReviewService
+
+        paths = self.resolve_workspace_paths(ini_path)
+        AuditReviewService.reset_audit_decision(paths, candidate)
+
     def resolve_ai_selected_extracted_files(
         self, ini_path: str, raw_ai_text: str
     ) -> Set[str]:

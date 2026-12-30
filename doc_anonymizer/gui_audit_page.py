@@ -7,7 +7,15 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
-from desktop_app_kit import UI_COLORS, make_card, make_modern_entry, make_styled_button
+from desktop_app_kit import (
+    CleanSegmentedTabs,
+    UI_COLORS,
+    make_card,
+    make_modern_entry,
+    make_styled_button,
+    register_scalable_font,
+    scaled_size,
+)
 
 
 class GuiAuditPageMixin:
@@ -20,6 +28,7 @@ class GuiAuditPageMixin:
         on_prev = self._open_before_after_preview  # type: ignore[attr-defined]
         on_app = self._approve_selected_audit  # type: ignore[attr-defined]
         on_exc = self._exclude_selected_audit  # type: ignore[attr-defined]
+        on_rst = self._reset_selected_audit  # type: ignore[attr-defined]
         on_sel = self._select_all_audit_rows  # type: ignore[attr-defined]
         on_row = self._on_audit_row_selected  # type: ignore[attr-defined]
         self.audit_tree.bind("<<TreeviewSelect>>", on_row)
@@ -31,6 +40,8 @@ class GuiAuditPageMixin:
             ("i", on_exc),
             ("I", on_exc),
             ("<Delete>", on_exc),
+            ("u", on_rst),
+            ("U", on_rst),
         ):
             self.audit_tree.bind(key_seq, lambda _e, fn=cb: fn())
         self.audit_tree.bind("<Control-a>", on_sel)
@@ -42,6 +53,7 @@ class GuiAuditPageMixin:
                 None,
                 (f"Valider le remplacement ({len(sel)})", on_app),
                 (f"Ignorer comme faux positif ({len(sel)})", on_exc),
+                (f"Remettre à vérifier ({len(sel)})", on_rst),
             ],
         )
 
@@ -58,16 +70,23 @@ class GuiAuditPageMixin:
         table_card.pack(fill="both", expand=True, pady=(0, 6))
         self.audit_tree = ttk.Treeview(
             table_card,
-            columns=("occ", "candidate", "alias"),
+            columns=("occ", "status", "candidate", "alias"),
             show="headings",
             selectmode="extended",
             style="Modern.Treeview",
             height=5,
         )
+        self.audit_tree.tag_configure(
+            "masked", background="#ecfdf5", foreground="#065f46"
+        )
+        self.audit_tree.tag_configure(
+            "ignored", background="#fef2f2", foreground="#991b1b"
+        )
         for cid, lbl, w, anc in (
-            ("occ", "OCC.", 70, "center"),
-            ("candidate", "NOM DÉTECTÉ DANS LES TEXTES", 310, "w"),
-            ("alias", "REMPLACEMENT PROPOSÉ", 310, "w"),
+            ("occ", "OCC.", 65, "center"),
+            ("status", "STATUT", 115, "center"),
+            ("candidate", "NOM DÉTECTÉ DANS LES TEXTES", 275, "w"),
+            ("alias", "REMPLACEMENT PROPOSÉ", 255, "w"),
         ):
             self.audit_tree.heading(cid, text=lbl)
             self.audit_tree.column(cid, width=w, anchor=anc)  # type: ignore[arg-type]
@@ -82,6 +101,7 @@ class GuiAuditPageMixin:
         """Construit la carte de décision rapide sur la sélection."""
         on_app = self._approve_selected_audit  # type: ignore[attr-defined]
         on_exc = self._exclude_selected_audit  # type: ignore[attr-defined]
+        on_rst = self._reset_selected_audit  # type: ignore[attr-defined]
         act_card = make_card(parent, title="Décision rapide sur la sélection")
         act_row = tk.Frame(act_card, bg=UI_COLORS["card"])
         act_row.pack(fill="x")
@@ -93,8 +113,8 @@ class GuiAuditPageMixin:
             font=("Segoe UI", 9, "bold"),
         ).pack(side="left", padx=(0, 8))
         self.audit_alias_edit_var = tk.StringVar()
-        make_modern_entry(act_row, self.audit_alias_edit_var, width=220).pack(
-            side="left", padx=(0, 10)
+        make_modern_entry(act_row, self.audit_alias_edit_var, width=200).pack(
+            side="left", padx=(0, 8)
         )
         make_styled_button(
             act_row,
@@ -102,13 +122,20 @@ class GuiAuditPageMixin:
             command=on_app,
             variant="primary",
             tooltip="Enregistre la formule de remplacement (touche M).",
-        ).pack(side="left", padx=(0, 8))
+        ).pack(side="left", padx=(0, 6))
         make_styled_button(
             act_row,
             text="Ignorer (faux positifs)",
             command=on_exc,
             variant="secondary",
             tooltip="Ignore ce terme et l'ajoute aux mots exclus (touche I).",
+        ).pack(side="left", padx=(0, 6))
+        make_styled_button(
+            act_row,
+            text="À vérifier",
+            command=on_rst,
+            variant="secondary",
+            tooltip="Remet ce terme en statut À vérifier (touche U).",
         ).pack(side="left")
 
     def _build_audit_nav_bar(self, parent: Any) -> None:
@@ -136,6 +163,35 @@ class GuiAuditPageMixin:
             variant="success",
         ).pack(side="right")
 
+    def _build_audit_filter_row(self, top: tk.Frame) -> None:
+        """Construit la barre d'onglets segmentés de statut à l'Étape 7."""
+        row_tabs = tk.Frame(top, bg=UI_COLORS["card"])
+        row_tabs.pack(fill="x", pady=(6, 0))
+        lbl_f = tk.Label(
+            row_tabs,
+            text="Afficher :",
+            bg=UI_COLORS["card"],
+            fg=UI_COLORS["muted"],
+            font=("Segoe UI", scaled_size(8), "bold"),
+        )
+        lbl_f.pack(side="left", padx=(0, 6))
+        register_scalable_font(lbl_f, "Segoe UI", 8, "bold")
+        self.audit_filter_view_var = tk.StringVar(value="pending")
+        tabs_opts = [
+            ("À vérifier (0)", "pending"),
+            ("Masqués (0)", "masked"),
+            ("Ignorés (0)", "ignored"),
+            ("Tous (0)", "all"),
+        ]
+        on_view = self._on_audit_view_changed  # type: ignore[attr-defined]
+        self.tabs_audit_view = CleanSegmentedTabs(
+            row_tabs,
+            tabs_opts,
+            self.audit_filter_view_var,
+            command=lambda _v: on_view(),
+        )
+        self.tabs_audit_view.pack(side="left")
+
     def _build_page_audit(self) -> None:
         """Construit l'écran de contrôle qualité humain des noms résiduels."""
         parent = self.pages["audit"]
@@ -143,7 +199,7 @@ class GuiAuditPageMixin:
             parent,
             title="Contrôle qualité humain — Vérifier les noms propres restants",
             subtitle=(
-                "Entrée = Avant/Après, M = Valider remplacement, I = Ignorer"
+                "Entrée = Avant/Après, M = Masquer, I = Ignorer, U = À vérifier"
                 " (Maj/Ctrl+Clic, Espace+Flèches, Ctrl+A ou clic droit)."
             ),
             accent_color="#2563eb",
@@ -170,6 +226,7 @@ class GuiAuditPageMixin:
             command=self._refresh_audit_list,  # type: ignore[attr-defined]
             variant="secondary",
         ).pack(side="right")
+        self._build_audit_filter_row(top)
         self._build_audit_table_card(parent)
         self._build_audit_actions_bar(parent)
         self._build_audit_nav_bar(parent)

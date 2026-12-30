@@ -86,7 +86,7 @@ class GuiDeanonPageMixin:
             ("apply", "ACTIF", 75),
             ("token", "TERME ANONYME", 160),
             ("proposed", "REMPLACEMENT", 180),
-            ("status", "STATUT", 145),
+            ("status", "STATUT", 165),
             ("count", "OCC.", 55),
             ("context", "EXTRAIT", 210),
         ):
@@ -123,13 +123,14 @@ class GuiDeanonPageMixin:
             width=200,
             command=lambda _v: self._on_deanon_alt_picked(),  # type: ignore[attr-defined]
         )
-        self.combo_deanon_alts.pack(side="left", padx=(0, 8))
-        make_styled_button(
+        btn_apply = make_styled_button(
             edit_row,
             text="Appliquer",
             command=self._apply_deanon_row_edit,  # type: ignore[attr-defined]
             variant="secondary",
-        ).pack(side="left", padx=(0, 8))
+        )
+        btn_apply.pack(side="left", padx=(0, 8))
+        self.combo_deanon_alts._pack_before_widget = btn_apply
         make_styled_button(
             edit_row,
             text="Activer / Désactiver",

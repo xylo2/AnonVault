@@ -47,7 +47,6 @@ class TestAuditOccurrencesSync(unittest.TestCase):
             self.assertEqual(len(occs), 2)
             self.assertEqual(occs[0]["matched_term"], "Valmont Élodie")
             self.assertIn("Elodie V.", occs[0]["anon_excerpt"])
-
             app = acquire_shared_gui_app(tmp_dir)
             try:
                 app.controller = ctrl
@@ -57,13 +56,16 @@ class TestAuditOccurrencesSync(unittest.TestCase):
                     tuple(app.audit_tree.item(iid, "values"))
                     for iid in app.audit_tree.get_children()
                 ]
-                self.assertEqual(rows[0], ("2x", "Elodie Valmont", "Elodie V."))
                 self.assertEqual(
-                    rows[1], ("0x (obsolète)", "Ancien Fantome", "Ancien F.")
+                    rows[0], ("2x", "À vérifier", "Elodie Valmont", "Elodie V.")
+                )
+                self.assertEqual(
+                    rows[1],
+                    ("0x (obsolète)", "À vérifier", "Ancien Fantome", "Ancien F."),
                 )
                 self.assertEqual(app.audit_alias_edit_var.get(), "Elodie V.")
 
-                first_iid = app.audit_tree.get_children()[0]
+                first_iid = next(iter(app.audit_tree.get_children()))
                 app.audit_tree.selection_set(first_iid)
                 app._exclude_selected_audit()
                 rem_rows = [
@@ -71,7 +73,8 @@ class TestAuditOccurrencesSync(unittest.TestCase):
                     for iid in app.audit_tree.get_children()
                 ]
                 self.assertEqual(
-                    rem_rows, [("0x (obsolète)", "Ancien Fantome", "Ancien F.")]
+                    rem_rows,
+                    [("0x (obsolète)", "À vérifier", "Ancien Fantome", "Ancien F.")],
                 )
                 with open(paths["excluded_words_file"], "r", encoding="utf-8") as f_ex:
                     ex_txt = f_ex.read()
@@ -79,3 +82,7 @@ class TestAuditOccurrencesSync(unittest.TestCase):
                 self.assertIn("valmont", ex_txt)
             finally:
                 release_shared_gui_app(app)
+
+
+if __name__ == "__main__":
+    unittest.main()

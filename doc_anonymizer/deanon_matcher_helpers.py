@@ -64,6 +64,7 @@ def match_people_by_initial(
 ) -> None:
     """Ajoute les identités et noms compatibles avec un prénom et une initiale."""
     sorted_people: List[str] = sorted(all_people)
+    exact_matches: List[str] = []
     for person in sorted_people:
         p_parts: List[str] = [p for p in person.split() if p]
         if not p_parts:
@@ -71,6 +72,20 @@ def match_people_by_initial(
         p_first, p_last = next(iter(p_parts)).lower(), p_parts[-1]
         same_first: bool = bool(first_given) and p_first == first_given
         same_init: bool = bool(last_initial) and p_last.upper().startswith(last_initial)
+        if first_given and last_initial and same_first and same_init:
+            exact_matches.append(
+                f"{title_prefix} {person}".strip() if title_prefix else person
+            )
+    if len(exact_matches) == 1:
+        add_fn(exact_matches[0])
+        return
+    for person in sorted_people:
+        p_parts = [p for p in person.split() if p]
+        if not p_parts:
+            continue
+        p_first, p_last = next(iter(p_parts)).lower(), p_parts[-1]
+        same_first = bool(first_given) and p_first == first_given
+        same_init = bool(last_initial) and p_last.upper().startswith(last_initial)
         if (same_first and same_init) or same_first or (not first_given and same_init):
             add_fn(f"{title_prefix} {person}".strip() if title_prefix else person)
             if not first_given and same_init:
@@ -121,15 +136,22 @@ def build_proposal_entry(
     """Construit une entrée de proposition de désanonymisation."""
     first_pair = next(iter(cands), ("", ""))
     best_val, source_lbl = first_pair if first_pair else ("", status_hint)
+    unique_choices: List[str] = list(dict.fromkeys(all_choices))
+    if not best_val and len(unique_choices) == 1:
+        best_val = unique_choices[0]
+        source_lbl = "Correspondance unique"
+    is_unique: bool = bool(best_val) and len(cands) <= 1 and len(unique_choices) <= 1
+    if is_unique:
+        unique_choices = [best_val]
     status: str = (
         f"Ambigu ({len(cands)} correspondances)"
         if len(cands) > 1
         else (
-            f"Proposé ({source_lbl})"
-            if best_val
+            f"Correspondance unique ({source_lbl})"
+            if is_unique
             else (
-                f"{len(all_choices)} choix probable(s)"
-                if all_choices
+                f"{len(unique_choices)} choix probable(s)"
+                if unique_choices
                 else "À compléter manuellement"
             )
         )
@@ -137,7 +159,7 @@ def build_proposal_entry(
     return {
         "token": token,
         "proposed": best_val,
-        "alternatives": all_choices,
+        "alternatives": [] if is_unique else unique_choices,
         "status": status,
         "count": 1,
         "context": extract_snippet(text, pos, len(token)),

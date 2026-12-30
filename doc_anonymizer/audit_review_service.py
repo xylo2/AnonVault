@@ -12,6 +12,7 @@ from doc_anonymizer.audit_ai_resolver import (
     load_mapping_lookup,
     resolve_ai_cited_pieces_details as _resolve_pieces,
 )
+from doc_anonymizer.audit_decision_store import AuditDecisionStore
 
 
 class AuditReviewService:
@@ -46,8 +47,10 @@ class AuditReviewService:
             return re.compile(r"(?!x)x")
         sep: str = r"[\s\-_]+"
         variants: List[str] = [sep.join(re.escape(t) for t in tokens)]
-        if len(tokens) == 2 and tokens[0] != tokens[1]:
-            variants.append(sep.join(re.escape(t) for t in reversed(tokens)))
+        if len(tokens) == 2:
+            first_tok, second_tok = tokens
+            if first_tok != second_tok:
+                variants.append(sep.join(re.escape(t) for t in (second_tok, first_tok)))
         joined: str = "|".join(variants)
         return re.compile(rf"(?<![A-Za-z0-9_])(?:{joined})(?![A-Za-z0-9_])", re.I)
 
@@ -110,6 +113,13 @@ class AuditReviewService:
         except OSError:
             pass
         return candidates
+
+    @staticmethod
+    def load_audit_decisions(
+        paths: Dict[str, str],
+    ) -> Tuple[Dict[str, str], Set[str]]:
+        """Délègue le chargement des décisions d'audit à AuditDecisionStore."""
+        return AuditDecisionStore.load_decisions(paths)
 
     @classmethod
     def count_candidate_occurrences(cls, paths: Dict[str, str], candidate: str) -> int:
@@ -228,37 +238,20 @@ class AuditReviewService:
     def approve_audit_mask(
         cls, paths: Dict[str, str], candidate: str, alias: str
     ) -> None:
-        """Ajoute une règle manuelle de masquage et purge l'audit."""
-        clean_cand: str = candidate.strip()
-        if not clean_cand:
-            return
-        tokens: List[str] = [t for t in clean_cand.split() if t]
-        first_tok: str = next(iter(tokens), clean_cand)
-        auto_al: str = (
-            f"{first_tok} {tokens[-1][:1].upper()}."
-            if len(tokens) >= 2
-            else f"{clean_cand[:1].upper()}."
-        )
-        final_alias: str = alias.strip() or auto_al
-        os.makedirs(os.path.dirname(paths["manual_contacts_file"]), exist_ok=True)
-        with open(paths["manual_contacts_file"], "a", encoding="utf-8") as f_man:
-            f_man.write(f"{clean_cand} = {final_alias}\n")
-        cls.remove_candidate_from_audit_files(paths, clean_cand)
+        """Délègue l'enregistrement d'une règle manuelle à AuditDecisionStore."""
+        AuditDecisionStore.approve_mask(paths, candidate, alias)
 
     @classmethod
     def exclude_audit_false_positive(
         cls, paths: Dict[str, str], candidate: str
     ) -> None:
-        """Ajoute les mots d'un faux positif à excluded_words_file."""
-        clean_cand: str = candidate.strip()
-        if not clean_cand:
-            return
-        os.makedirs(os.path.dirname(paths["excluded_words_file"]), exist_ok=True)
-        with open(paths["excluded_words_file"], "a", encoding="utf-8") as f_ex:
-            for tok in clean_cand.split():
-                if len(tok) >= 2:
-                    f_ex.write(f"{tok.lower()}\n")
-        cls.remove_candidate_from_audit_files(paths, clean_cand)
+        """Délègue l'exclusion d'un faux positif à AuditDecisionStore."""
+        AuditDecisionStore.exclude_false_positive(paths, candidate)
+
+    @classmethod
+    def reset_audit_decision(cls, paths: Dict[str, str], candidate: str) -> None:
+        """Délègue la réinitialisation de décision à AuditDecisionStore."""
+        AuditDecisionStore.reset_decision(paths, candidate)
 
     @staticmethod
     def _load_mapping_lookup(paths: Dict[str, str]) -> Dict[str, Dict[str, str]]:

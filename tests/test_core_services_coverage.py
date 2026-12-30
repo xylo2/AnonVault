@@ -41,7 +41,6 @@ class TestCoreServicesCoverage(unittest.TestCase):
             "+33 6 00 00 00 01~0033600000002;test1@exemple.invalid"
         )
         self.assertEqual(addrs, ["0600000001", "0600000002", "test1@exemple.invalid"])
-
         with tempfile.TemporaryDirectory(prefix="test_core_svc_") as tmp_d:
             ini_p: str = os.path.join(tmp_d, "config.ini")
             with open(ini_p, "w", encoding="utf-8") as f_i:
@@ -75,11 +74,11 @@ class TestCoreServicesCoverage(unittest.TestCase):
                 os.path.join(chats_dir, "chat_test.txt"), "w", encoding="utf-8"
             ) as f_ch:
                 f_ch.write(
-                    "GOOGLE CHAT : Projet\n[2024-06-01] DE : Camille Dupont\nCamille Dupont : Salut\n"
+                    "GOOGLE CHAT : Projet\n[2024-06-01] DE : Camille Dupont\n"
+                    "Camille Dupont : Salut\n"
                 )
             added_c, _ = DiscoveredChatContactsBuilder(cfg).build_or_update()
             self.assertGreaterEqual(added_c, 1)
-
     def test_navigator_settings_and_audit_review(self) -> None:
         """Valide WorkflowNavigator, WorkspaceSettingsManager et AuditReviewService."""
         with tempfile.TemporaryDirectory(prefix="test_nav_cfg_") as tmp_d:
@@ -138,4 +137,7 @@ class TestCoreServicesCoverage(unittest.TestCase):
                 f_au.write("Sophie Bernard = Sophie B.\nMotBruit = M.\n")
             AuditReviewService.approve_audit_mask(paths, "Sophie Bernard", "Sophie B.")
             AuditReviewService.exclude_audit_false_positive(paths, "MotBruit")
-            self.assertEqual(AuditReviewService.load_audit_candidates(paths), [])
+            masked_map, excluded = AuditReviewService.load_audit_decisions(paths)
+            self.assertEqual(masked_map.get("sophie bernard"), "Sophie B.")
+            self.assertIn("motbruit", excluded)
+            self.assertEqual(len(AuditReviewService.load_audit_candidates(paths)), 2)

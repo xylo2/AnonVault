@@ -38,7 +38,7 @@ def sync_deanon_row_selection(
     alt_var: tk.StringVar,
     combo_alts: Any,
 ) -> None:
-    """Met à jour le champ d'édition et les choix probables de la ligne active."""
+    """Met à jour le champ d'édition et affiche la liste déroulante si ambigu."""
     sel = tree.selection()
     if not sel:
         return
@@ -46,11 +46,25 @@ def sync_deanon_row_selection(
     if not (idx_s.isdigit() and 0 <= int(idx_s) < len(proposals)):
         return
     item = proposals[int(idx_s)]
-    edit_val_var.set(str(item.get("proposed") or ""))
-    alts: List[str] = [str(a) for a in item.get("alternatives", []) if str(a).strip()]
+    proposed_val: str = str(item.get("proposed") or "").strip()
+    edit_val_var.set(proposed_val)
+    alts: List[str] = [
+        str(a)
+        for a in item.get("alternatives", [])
+        if str(a).strip() and str(a).strip().lower() != proposed_val.lower()
+    ]
     if combo_alts is not None:
-        hdr: str = (
-            f"Choix probables ({len(alts)})..." if alts else "Aucun choix probable"
-        )
-        combo_alts.configure(values=[hdr] + alts if alts else [hdr])
-        alt_var.set(hdr)
+        if alts:
+            hdr: str = f"Choix probables ({len(alts)})..."
+            combo_alts.configure(values=[hdr] + alts)
+            alt_var.set(hdr)
+            if not combo_alts.winfo_ismapped():
+                combo_alts.pack(
+                    side="left",
+                    padx=(0, 8),
+                    before=getattr(combo_alts, "_pack_before_widget", None),
+                )
+        else:
+            alt_var.set("Correspondance unique")
+            if combo_alts.winfo_ismapped():
+                combo_alts.pack_forget()

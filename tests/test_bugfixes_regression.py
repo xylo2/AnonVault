@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
+"""Tests de non-régression pour les correctifs critiques."""
 
 import json
 import os
@@ -13,6 +14,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from doc_anonymizer.anonymization_runner import DocumentAnonymizationRunner
+from doc_anonymizer.audit_review_service import AuditReviewService
 from doc_anonymizer.chat_prescanner import ChatContactPrescanner
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.doc_extractor_bridge import create_document_extractor
@@ -42,7 +44,6 @@ class TestBugfixesRegression(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-
     def test_workspace_locations_prescanner_and_restore_names(self) -> None:
         ini_path = self.ctrl.create_workspace("Dossier_Villes")
         cfg = PipelineConfig(ini_path)
@@ -52,7 +53,6 @@ class TestBugfixesRegression(unittest.TestCase):
         self.assertIn(
             "[LIEU_MASQUE]", runner.anonymize_text("Rendez-vous prévu à Lyon demain.")
         )
-
         src_dir = os.path.join(self.tmp_root, "input_documents")
         os.makedirs(src_dir, exist_ok=True)
         with open(
@@ -81,20 +81,20 @@ class TestBugfixesRegression(unittest.TestCase):
             known_first_names={"marc", "camille"},
         ).prescan_sources()
         self.assertGreaterEqual((ac, ae), (1, 1))
-
         trans_dir = os.path.join(cfg.transcriptions_dir, "2024-06", "Audio")
         os.makedirs(trans_dir, exist_ok=True)
         with open(
             os.path.join(trans_dir, "note_NUMERO_MASQUE.txt"), "w", encoding="utf-8"
         ) as f_tr:
             f_tr.write(
-                "========================================\nAUDIO : Entretien_2024-06-15_Client.mp3\n----------------------------------------\n[00:01] Bonjour.\n"
+                "========================================\n"
+                "AUDIO : Entretien_2024-06-15_Client.mp3\n"
+                "----------------------------------------\n[00:01] Bonjour.\n"
             )
         self.assertEqual(TranscriptionNameRestorer(cfg, dry_run=False).run(), 1)
         self.assertTrue(
             os.path.isfile(os.path.join(trans_dir, "Entretien_2024-06-15_Client.txt"))
         )
-
     def test_audit_incremental_and_cli_commands(self) -> None:
         ini_path = self.ctrl.create_workspace("Dossier_Incremental")
         paths = self.ctrl.resolve_workspace_paths(ini_path)
@@ -102,7 +102,10 @@ class TestBugfixesRegression(unittest.TestCase):
             f_aud.write("Marc Lefevre = Marc L.\nMotInutile = M.\n")
         self.ctrl.approve_audit_mask(ini_path, "Marc Lefevre", "Marc L.")
         self.ctrl.exclude_audit_false_positive(ini_path, "MotInutile")
-        self.assertEqual(self.ctrl.load_audit_candidates(ini_path), [])
+        masked_map, excluded = AuditReviewService.load_audit_decisions(paths)
+        self.assertEqual(masked_map.get("marc lefevre"), "Marc L.")
+        self.assertIn("motinutile", excluded)
+        self.assertEqual(len(self.ctrl.load_audit_candidates(ini_path)), 2)
 
         with open(
             os.path.join(paths["sources_dir"], "2024-07_rapport.txt"),
@@ -118,7 +121,6 @@ class TestBugfixesRegression(unittest.TestCase):
             ).run_extract_only(),
             0,
         )
-
         self.assertIn(
             "--extract-only", self.ctrl.build_cli_command(ini_path, "extract_only")
         )

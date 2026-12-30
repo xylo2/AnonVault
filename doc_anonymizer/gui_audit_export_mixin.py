@@ -4,21 +4,27 @@
 """Mixin gérant l'audit résiduel (Étape 7) et le relais vers les exports."""
 
 import sys
-import threading
 import tkinter as tk
 from tkinter import messagebox
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from doc_anonymizer.audit_review_service import AuditReviewService
 from doc_anonymizer.audit_state_manager import AuditAndStateManager
+from doc_anonymizer.gui_audit_actions_helper import apply_audit_state_batch
 from doc_anonymizer.gui_audit_loader import (
-    build_initial_audit_rows,
-    compute_exact_audit_rows,
+    build_initial_audit_items,
+    compute_exact_audit_items,
     load_audit_counts_map,
     start_audit_bg_recount,
 )
 from doc_anonymizer.gui_deanon_actions_mixin import GuiDeanonActionsMixin
 from doc_anonymizer.gui_dialogs import BeforeAfterPreviewDialog
 from doc_anonymizer.gui_lawyer_pack_mixin import GuiLawyerPackMixin
+
+_AUDIT_STATE_LABELS: Dict[str, str] = {
+    "pending": "À vérifier",
+    "masked": "✓ Masqué",
+    "ignored": "✕ Ignoré",
+}
 
 
 class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
@@ -34,32 +40,95 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
         paths = self.controller.resolve_workspace_paths(ini_path)
         return load_audit_counts_map(paths)
 
-    def _apply_exact_audit_counts(self, exact_rows: List[Tuple[str, str, str]]) -> None:
-        """Met à jour la colonne OCC. des lignes encore présentes dans le tableau."""
+    def _apply_exact_audit_counts(self, exact_items: List[Dict[str, str]]) -> None:
+        """Met à jour la colonne OCC. des entrées chargées."""
+        occ_by_cand: Dict[str, str] = {
+            str(it.get("candidate", "")).strip().lower(): str(it.get("occ_lbl", ""))
+            for it in exact_items
+        }
+        items: List[Dict[str, str]] = getattr(
+            self,
+            "_audit_items",
+        )
+        for it in items:
+            new_occ = occ_by_cand.get(str(it.get("candidate", "")).strip().lower())
+            if new_occ:
+                it["occ_lbl"] = new_occ
+        self._render_audit_tree()
+
+    def _update_audit_filter_tabs_counts(self) -> None:
+        """Met à jour les compteurs sur les 4 onglets segmentés de l'Étape 7."""
+        items: List[Dict[str, str]] = getattr(
+            self,
+            "_audit_items",
+        )
+        n_pend: int = sum(1 for it in items if it.get("state") == "pending")
+        n_mask: int = sum(1 for it in items if it.get("state") == "masked")
+        n_ign: int = sum(1 for it in items if it.get("state") == "ignored")
+        tabs = getattr(self, "tabs_audit_view", None)
+        if tabs is not None and hasattr(tabs, "set_option_labels"):
+            tabs.set_option_labels(
+                {
+                    "pending": f"À vérifier ({n_pend})",
+                    "masked": f"Masqués ({n_mask})",
+                    "ignored": f"Ignorés ({n_ign})",
+                    "all": f"Tous ({len(items)})",
+                }
+            )
+        if hasattr(self, "audit_count_var"):
+            self.audit_count_var.set(  # type: ignore[attr-defined]
+                f"{n_pend} à vérifier • {n_mask} masqué(s) • {n_ign} ignoré(s)"
+            )
+
+    def _render_audit_tree(self, keep_index: int = 0) -> None:
+        """Affiche les entrées d'audit filtrées par l'onglet actif."""
         tree = getattr(self, "audit_tree", None)
         if tree is None:
             return
-        occ_by_cand: Dict[str, str] = {
-            cand.lower(): occ_lbl for occ_lbl, cand, _ in exact_rows
-        }
         for iid in tree.get_children():
-            vals = list(tree.item(iid, "values"))
-            if len(vals) >= 3:
-                new_occ = occ_by_cand.get(str(vals[1]).strip().lower())
-                if new_occ and new_occ != vals[0]:
-                    vals[0] = new_occ
-                    tree.item(iid, values=tuple(vals))
+            tree.delete(iid)
+        items: List[Dict[str, str]] = getattr(
+            self,
+            "_audit_items",
+        )
+        view_var = getattr(self, "audit_filter_view_var", None)
+        active_view: str = view_var.get() if view_var is not None else "pending"
+        for idx, it in enumerate(items):
+            st: str = str(it.get("state", "pending"))
+            if active_view != "all" and st != active_view:
+                continue
+            tags = (st,) if st in ("masked", "ignored") else ()
+            tree.insert(
+                "",
+                "end",
+                iid=str(idx),
+                values=(
+                    it.get("occ_lbl", "1x"),
+                    _AUDIT_STATE_LABELS.get(st, "À vérifier"),
+                    it.get("candidate", ""),
+                    it.get("alias", ""),
+                ),
+                tags=tags,
+            )
+        self._update_audit_filter_tabs_counts()
+        self._sync_audit_selection_and_count(keep_index)
+
+    def _on_audit_view_changed(self) -> None:
+        """Rafraîchit le tableau lors du changement d'onglet de statut."""
+        self._render_audit_tree(keep_index=0)
 
     def _refresh_audit_list(self, keep_index: int = 0) -> None:
         """Actualise le tableau des noms propres résiduels sans bloquer l'UI."""
         if hasattr(self, "_ensure_page_built"):
             self._ensure_page_built("audit")  # type: ignore[attr-defined]
-        tree = self.audit_tree  # type: ignore[attr-defined]
-        for item in tree.get_children():
-            tree.delete(item)
+        view_var = getattr(self, "audit_filter_view_var", None)
+        if view_var is not None:
+            view_var.set("pending")
         self.audit_alias_edit_var.set("")  # type: ignore[attr-defined]
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
+            self._audit_items = []
+            self._render_audit_tree(keep_index)
             return
         paths = self.controller.resolve_workspace_paths(ini_path)
         candidates = self.controller.load_audit_candidates(ini_path)
@@ -68,29 +137,21 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
             getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
         ) and not getattr(self, "_force_async_bg", False)
         if is_sync:
-            rows = compute_exact_audit_rows(paths, candidates, counts_map)
+            self._audit_items = compute_exact_audit_items(paths, candidates, counts_map)
         else:
-            rows = build_initial_audit_rows(candidates, counts_map)
-        for row_vals in rows:
-            tree.insert("", "end", values=row_vals)
-        self._sync_audit_selection_and_count(keep_index)
+            self._audit_items = build_initial_audit_items(paths, candidates, counts_map)
+        self._render_audit_tree(keep_index)
         if hasattr(self, "status_var"):
             self.status_var.set(
-                f"Contrôle qualité : {len(rows)} candidat(s) chargé(s)."
+                f"Contrôle qualité : {len(self._audit_items)} candidat(s) chargé(s)."
             )
         if not is_sync and candidates:
             start_audit_bg_recount(self, ini_path, paths, candidates, counts_map)
 
     def _sync_audit_selection_and_count(self, keep_index: int = 0) -> None:
-        """Met à jour le compteur affiché et sélectionne la ligne suivante."""
+        """Sélectionne la ligne suivante dans la vue filtrée."""
         tree = self.audit_tree  # type: ignore[attr-defined]
         children = tree.get_children()
-        self.audit_count_var.set(  # type: ignore[attr-defined]
-            (
-                f"{len(children)} élément(s) à vérifier (Entrée = Aperçu, M ="
-                " Valider remplacement, I = Ignorer)."
-            )
-        )
         if children:
             next_iid = children[min(max(0, keep_index), len(children) - 1)]
             tree.selection_set(next_iid)
@@ -107,22 +168,24 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
         return "break"
 
     def _get_selected_audit_pairs(self) -> List[Tuple[str, str, int]]:
-        """Retourne toutes les paires (candidat, alias, index) sélectionnées."""
+        """Retourne toutes les paires (candidat, alias, index_item) sélectionnées."""
         tree = self.audit_tree  # type: ignore[attr-defined]
         sel = tree.selection()
         if not sel:
             return []
-        children: List[str] = list(tree.get_children())
+        items: List[Dict[str, str]] = getattr(self, "_audit_items", [])
         pairs: List[Tuple[str, str, int]] = []
         for iid in sel:
-            row_idx: int = children.index(iid) if iid in children else 0
-            vals = tuple(tree.item(iid, "values"))
-            if len(vals) >= 3:
-                _, cand_txt, alias_txt = vals[:3]
-                pairs.append((str(cand_txt).strip(), str(alias_txt).strip(), row_idx))
-            elif len(vals) == 2:
-                cand_txt, alias_txt = vals
-                pairs.append((str(cand_txt).strip(), str(alias_txt).strip(), row_idx))
+            if str(iid).isdigit() and 0 <= int(iid) < len(items):
+                idx: int = int(iid)
+                it = items[idx]
+                pairs.append(
+                    (
+                        str(it.get("candidate", "")).strip(),
+                        str(it.get("alias", "")).strip(),
+                        idx,
+                    )
+                )
         return pairs
 
     def _get_selected_audit_pair(self) -> Optional[Tuple[str, str, int]]:
@@ -167,91 +230,59 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
             on_exclude=self._exclude_selected_audit,
         )
 
-    def _remove_selected_audit_rows_immediately(self, first_idx: int) -> None:
-        """Retire immédiatement les lignes traitées du tableau sans rescan disque."""
-        tree = self.audit_tree  # type: ignore[attr-defined]
-        for iid in list(tree.selection()):
-            if tree.exists(iid):
-                tree.delete(iid)
-        self._sync_audit_selection_and_count(first_idx)
-
-    def _run_audit_disk_batch(
-        self, task_label: str, done_msg: str, work_fn: Callable[[], None]
-    ) -> None:
-        """Exécute la persistance audit sur disque sans bloquer l'interface."""
-        is_sync: bool = (
-            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
-        ) and not getattr(self, "_force_async_bg", False)
-        if is_sync:
-            work_fn()
-            self.status_var.set(done_msg)
-            return
-
-        def _bg_worker() -> None:
-            """Écrit les décisions sur disque en arrière-plan."""
-            try:
-                work_fn()
-            finally:
-                if not getattr(self, "_closing", False) and hasattr(self, "after"):
-                    try:
-                        self.after(0, _finish_bg)  # type: ignore[attr-defined]
-                    except (RuntimeError, tk.TclError):
-                        pass
-
-        def _finish_bg() -> None:
-            """Met à jour la barre de statut à la fin de l'écriture disque."""
-            bg_fn = getattr(self, "_set_background_task", None)
-            if callable(bg_fn):
-                bg_fn("audit_decision", "")
-            self.status_var.set(done_msg)
-
-        self.status_var.set(task_label)
-        bg_fn = getattr(self, "_set_background_task", None)
-        if callable(bg_fn):
-            bg_fn("audit_decision", task_label)
-        threading.Thread(target=_bg_worker, daemon=True).start()
-
     def _approve_selected_audit(self) -> None:
         """Valide le remplacement en lot pour les lignes sélectionnées."""
-        pairs = self._get_selected_audit_pairs()
-        if not pairs:
-            return
         ini_path: str = self.current_ini_var.get()
         edit_var = self.audit_alias_edit_var  # type: ignore[attr-defined]
-        custom_alias: str = edit_var.get().strip() if len(pairs) == 1 else ""
-        first_idx: int = min(idx for _, _, idx in pairs)
-        self._remove_selected_audit_rows_immediately(first_idx)
+        custom_alias: str = edit_var.get().strip()
 
-        def _persist() -> None:
-            """Enregistre les règles de masquage et purge le rapport d'audit."""
+        def _persist(pairs: List[Tuple[str, str, int]]) -> None:
+            """Enregistre les règles de masquage sans purger le tableau."""
             for cand_txt, default_alias, _ in pairs:
+                chosen: str = custom_alias if len(pairs) == 1 else ""
                 self.controller.approve_audit_mask(
-                    ini_path, cand_txt, custom_alias or default_alias
+                    ini_path, cand_txt, chosen or default_alias
                 )
 
-        self._run_audit_disk_batch(
+        apply_audit_state_batch(
+            self,
+            "masked",
             "Enregistrement des remplacements...",
-            f"{len(pairs)} remplacement(s) validé(s).",
+            "Remplacement(s) validé(s).",
             _persist,
         )
 
     def _exclude_selected_audit(self) -> None:
         """Ignore en lot tous les faux positifs sélectionnés dans le tableau."""
-        pairs = self._get_selected_audit_pairs()
-        if not pairs:
-            return
         ini_path: str = self.current_ini_var.get()
-        first_idx: int = min(idx for _, _, idx in pairs)
-        self._remove_selected_audit_rows_immediately(first_idx)
 
-        def _persist() -> None:
-            """Ajoute les faux positifs aux exclusions et purge le rapport."""
+        def _persist(pairs: List[Tuple[str, str, int]]) -> None:
+            """Ajoute les faux positifs aux exclusions."""
             for cand_txt, _, _ in pairs:
                 self.controller.exclude_audit_false_positive(ini_path, cand_txt)
 
-        self._run_audit_disk_batch(
+        apply_audit_state_batch(
+            self,
+            "ignored",
             "Enregistrement des faux positifs...",
-            f"{len(pairs)} faux positif(s) ignoré(s).",
+            "Faux positif(s) ignoré(s).",
+            _persist,
+        )
+
+    def _reset_selected_audit(self) -> None:
+        """Remet en lot les lignes sélectionnées en statut 'À vérifier'."""
+        ini_path: str = self.current_ini_var.get()
+
+        def _persist(pairs: List[Tuple[str, str, int]]) -> None:
+            """Retire les règles associées pour remettre à vérifier."""
+            for cand_txt, _, _ in pairs:
+                self.controller.reset_audit_decision(ini_path, cand_txt)
+
+        apply_audit_state_batch(
+            self,
+            "pending",
+            "Réinitialisation des décisions...",
+            "Élément(s) remis à vérifier.",
             _persist,
         )
 

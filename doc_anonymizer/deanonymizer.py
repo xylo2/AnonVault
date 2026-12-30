@@ -66,6 +66,8 @@ class DocumentDeanonymizer:
     def _find_probable_choices(self, token: str, existing: List[str]) -> List[str]:
         """Recherche les correspondances probables dans le catalogue du dossier."""
         choices: List[str] = list(dict.fromkeys(existing))
+        if len(choices) == 1:
+            return choices
         seen_low: Set[str] = {c.lower() for c in choices}
 
         def _add(val: str) -> None:
