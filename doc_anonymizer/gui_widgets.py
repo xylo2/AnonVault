@@ -2,7 +2,8 @@
 # Copyright (C) 2026 Utilisateur_A
 """Façade compatible vers desktop_app_kit pour les widgets et le zoom."""
 
-from typing import Any, Callable
+import tkinter as tk
+from typing import Any, Callable, List
 from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
 
 ensure_sibling_path("DesktopAppKit")
@@ -35,6 +36,35 @@ from desktop_app_kit import (  # noqa: E402, F401
     set_screen_reader_mode as _kit_set_sr,
     set_ui_font_scale as _kit_set_scale,
 )
+
+
+def bind_responsive_wraplength(
+    container: tk.Misc,
+    label: tk.Label,
+    padding: int = 56,
+    min_width: int = 320,
+    min_container_width: int = 120,
+    add: str = "",
+) -> None:
+    """
+    Ajuste wraplength uniquement si la largeur change réellement (anti-boucle X11).
+    """
+    last_w: List[int] = [0]
+
+    def _on_cfg(event: Any) -> None:
+        """Met à jour wraplength lors d'un redimensionnement significatif."""
+        width: int = int(getattr(event, "width", 0) or 0)
+        if width <= min_container_width:
+            return
+        target_w: int = max(min_width, width - padding)
+        if abs(target_w - last_w[0]) >= 4:
+            last_w[0] = target_w
+            label.configure(wraplength=target_w)
+
+    if add:
+        container.bind("<Configure>", _on_cfg, add=add)
+    else:
+        container.bind("<Configure>", _on_cfg)
 
 
 def make_styled_button(

@@ -7,6 +7,7 @@ from doc_anonymizer.gui_loading_banner import create_loading_banner
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from doc_anonymizer.gui_widgets import (
     UI_COLORS,
+    bind_responsive_wraplength,
     make_card,
     make_modern_entry,
     make_styled_button,
@@ -128,14 +129,7 @@ def _build_contact_summary_header(host: object, card_c: tk.Frame) -> None:
     )
     lbl_sum.pack(anchor="w", fill="x", pady=(0, 3))
     register_scalable_font(lbl_sum, "Segoe UI", 9, "bold")
-    card_c.bind(
-        "<Configure>",
-        lambda e, lbl=lbl_sum: (
-            lbl.configure(wraplength=max(300, e.width - 40))
-            if getattr(e, "width", 0) > 120
-            else None
-        ),
-    )
+    bind_responsive_wraplength(card_c, lbl_sum, padding=40, min_width=300)
     banner = create_loading_banner(card_c, "Chargement et analyse des contacts...")
     (
         host.contacts_loading_box,  # type: ignore[attr-defined]

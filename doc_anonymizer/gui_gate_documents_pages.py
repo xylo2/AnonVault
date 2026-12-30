@@ -11,6 +11,7 @@ from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from doc_anonymizer.gui_widgets import (
     HAS_CTK,
     UI_COLORS,
+    bind_responsive_wraplength,
     ctk,
     make_card,
     make_modern_dropdown,
@@ -59,14 +60,7 @@ def build_gate_license_card(page: Any) -> None:
     )
     lbl_b.pack(anchor="w", fill="x")
     register_scalable_font(lbl_b, "Segoe UI", 9, "normal")
-    card_lic.bind(
-        "<Configure>",
-        lambda e, lbl=lbl_b: (
-            lbl.configure(wraplength=max(320, e.width - 56))
-            if getattr(e, "width", 0) > 120
-            else None
-        ),
-    )
+    bind_responsive_wraplength(card_lic, lbl_b, padding=56, min_width=320)
 
 
 def _build_gate_segment_tabs(host: Any, card_ws: tk.Frame, f_tab: tuple) -> None:

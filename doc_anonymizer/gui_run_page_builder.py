@@ -5,7 +5,11 @@
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict, Tuple
-from doc_anonymizer.gui_widgets import register_scalable_font, scaled_size
+from doc_anonymizer.gui_widgets import (
+    bind_responsive_wraplength,
+    register_scalable_font,
+    scaled_size,
+)
 
 PROGRESS_STATE_PALETTE: Dict[str, Tuple[str, str, str, str]] = {
     "idle": ("#f8fafc", "#cbd5e1", "#e2e8f0", "#334155"),
@@ -99,15 +103,8 @@ def build_run_progress_panel(host: Any, card: tk.Frame) -> None:
     box.pack(fill="x", pady=(2, 10))
     host.run_progress_box = box
     _build_progress_header_row(host, box)
-    lbl_detail = host.lbl_run_progress
-    box.bind(
-        "<Configure>",
-        lambda e: (
-            lbl_detail.configure(wraplength=max(240, e.width - 175))
-            if getattr(e, "width", 0) > 120
-            else None
-        ),
-        add="+",
+    bind_responsive_wraplength(
+        box, host.lbl_run_progress, padding=175, min_width=240, add="+"
     )
     style = ttk.Style()
     style.configure("Thick.Horizontal.TProgressbar", thickness=14)

@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Modale d'aperçu des premiers et derniers messages d'une conversation."""
+"""Modale d'aperçu des premiers et derniers messages d'une conversation chat."""
 
 import tkinter as tk
 from tkinter import ttk
 from typing import Callable, Dict, List, Optional
 from doc_anonymizer.gui_widgets import (
     UI_COLORS,
+    bind_responsive_wraplength,
     make_styled_button,
     register_scalable_font,
     scaled_size,
@@ -14,7 +15,7 @@ from doc_anonymizer.gui_widgets import (
 
 
 class ChatConversationPreviewDialog(tk.Toplevel):
-    """Fenêtre modale affichant un extrait chronologique d'un fil de messagerie."""
+    """Fenêtre modale affichant un extrait chronologique d'une conversation chat."""
 
     def __init__(
         self,
@@ -25,9 +26,9 @@ class ChatConversationPreviewDialog(tk.Toplevel):
         on_keep: Optional[Callable[[], None]] = None,
         on_exclude: Optional[Callable[[], None]] = None,
     ) -> None:
-        """Initialise la modale d'aperçu de conversation et ses actions."""
+        """Initialise la modale d'aperçu de messagerie et ses actions."""
         super().__init__(parent)
-        self.title(f"Aperçu des messages — {conversation} ({platform})")
+        self.title(f"Aperçu de la conversation — {conversation} ({platform})")
         self.geometry("820x540")
         self.minsize(640, 420)
         self.configure(bg=UI_COLORS["bg"])
@@ -49,7 +50,7 @@ class ChatConversationPreviewDialog(tk.Toplevel):
         top.pack(fill="x")
         self.lbl_header_title = tk.Label(
             top,
-            text=f"Conversation : {conversation}   •   Plateforme : {platform}",
+            text=f"Conversation : {conversation}   •   Source : {platform}",
             bg=UI_COLORS["sidebar"],
             fg="#ffffff",
             font=("Segoe UI", scaled_size(10), "bold"),
@@ -59,17 +60,16 @@ class ChatConversationPreviewDialog(tk.Toplevel):
         )
         self.lbl_header_title.pack(anchor="w", fill="x")
         register_scalable_font(self.lbl_header_title, "Segoe UI", 10, "bold")
-        top.bind(
-            "<Configure>",
-            lambda e: (
-                self.lbl_header_title.configure(wraplength=max(320, e.width - 36))
-                if getattr(e, "width", 0) > 80
-                else None
-            ),
+        bind_responsive_wraplength(
+            top,
+            self.lbl_header_title,
+            padding=36,
+            min_width=320,
+            min_container_width=80,
         )
         lbl_sub = tk.Label(
             top,
-            text=f"{total_cnt} message(s) extrait(s) dans cet export.",
+            text=f"{total_cnt} message(s) trouvé(s) dans cet export de messagerie.",
             bg=UI_COLORS["sidebar"],
             fg="#94a3b8",
             font=("Segoe UI", scaled_size(8)),
@@ -107,7 +107,6 @@ class ChatConversationPreviewDialog(tk.Toplevel):
             foreground="#047857",
             font=("Segoe UI", scaled_size(8), "bold"),
         )
-
         first_msgs: List[Dict[str, str]] = list(preview_data.get("first") or [])  # type: ignore[arg-type]
         last_msgs: List[Dict[str, str]] = list(preview_data.get("last") or [])  # type: ignore[arg-type]
         if not first_msgs:
@@ -125,12 +124,13 @@ class ChatConversationPreviewDialog(tk.Toplevel):
         """Insère une section horodatée de messages dans le widget texte."""
         self.txt_preview.insert("end", title + "\n\n", ("section",))
         for msg in messages:
-            header_ln: str = f"[{msg.get('date', '')}] {msg.get('sender', '')} :\n"
+            sender: str = msg.get("sender", "Inconnu")
+            header_ln: str = f"[{msg.get('date', '')}] {sender} :\n"
             self.txt_preview.insert("end", header_ln, ("meta_sender",))
             self.txt_preview.insert("end", f"{msg.get('body', '')}\n\n")
 
     def _build_footer(self) -> None:
-        """Construit la barre inférieure avec les boutons Garder et Ignorer."""
+        """Construit la barre inférieure avec les boutons Garder et Exclure."""
         footer = tk.Frame(self, bg=UI_COLORS["bg"], padx=14, pady=10)
         footer.pack(fill="x")
         make_styled_button(
@@ -139,7 +139,7 @@ class ChatConversationPreviewDialog(tk.Toplevel):
         if self._on_exclude is not None:
             make_styled_button(
                 footer,
-                text="✕ Ignorer",
+                text="✕ Exclure",
                 command=self._handle_exclude,
                 variant="danger_soft",
             ).pack(side="left", padx=(0, 8))
@@ -155,7 +155,7 @@ class ChatConversationPreviewDialog(tk.Toplevel):
             self._on_keep()
 
     def _handle_exclude(self) -> None:
-        """Ignore la conversation et ferme la fenêtre d'aperçu."""
+        """Exclut la conversation et ferme la fenêtre d'aperçu."""
         self.destroy()
         if self._on_exclude is not None:
             self._on_exclude()

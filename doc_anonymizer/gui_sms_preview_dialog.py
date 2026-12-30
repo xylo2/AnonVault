@@ -7,6 +7,7 @@ from tkinter import ttk
 from typing import Callable, Dict, List, Optional
 from doc_anonymizer.gui_widgets import (
     UI_COLORS,
+    bind_responsive_wraplength,
     make_styled_button,
     register_scalable_font,
     scaled_size,
@@ -59,13 +60,12 @@ class SmsConversationPreviewDialog(tk.Toplevel):
         )
         self.lbl_header_title.pack(anchor="w", fill="x")
         register_scalable_font(self.lbl_header_title, "Segoe UI", 10, "bold")
-        top.bind(
-            "<Configure>",
-            lambda e: (
-                self.lbl_header_title.configure(wraplength=max(320, e.width - 36))
-                if getattr(e, "width", 0) > 80
-                else None
-            ),
+        bind_responsive_wraplength(
+            top,
+            self.lbl_header_title,
+            padding=36,
+            min_width=320,
+            min_container_width=80,
         )
         lbl_sub = tk.Label(
             top,
