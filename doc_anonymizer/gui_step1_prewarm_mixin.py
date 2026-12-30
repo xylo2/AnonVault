@@ -6,7 +6,8 @@
 import os
 import threading
 import tkinter as tk
-from typing import Any, List
+from typing import Any, List, Optional, Tuple
+from doc_anonymizer.gui_loading_banner import set_loading_banner_state
 
 
 class GuiStep1PrewarmMixin:
@@ -15,8 +16,29 @@ class GuiStep1PrewarmMixin:
     controller: Any
     current_ini_var: tk.StringVar
 
-    def _update_step1_bg_label(self, detail: str, token: int = 0) -> None:
-        """Met à jour la barre globale d'arrière-plan si le jeton est actif."""
+    def _set_step1_loading_visual(
+        self, active: bool, detail: str = "", progress: Optional[Tuple[int, int]] = None
+    ) -> None:
+        """Affiche ou masque le bandeau unifié de l'Étape 1."""
+        if not hasattr(self, "step1_loading_box"):
+            return
+        set_loading_banner_state(
+            self.step1_loading_box,  # type: ignore[attr-defined]
+            self.step1_loading_text_var,  # type: ignore[attr-defined]
+            self.step1_loading_pbar,  # type: ignore[attr-defined]
+            active=active,
+            message=detail,
+            before_widget=getattr(self, "docs_links_box", None),
+            progress=progress,
+        )
+
+    def _update_step1_bg_label(
+        self,
+        detail: str,
+        token: int = 0,
+        progress: Optional[Tuple[int, int]] = None,
+    ) -> None:
+        """Met à jour la barre globale et le bandeau unifié de l'Étape 1."""
         if getattr(self, "_closing", False):
             return
         if token and token != getattr(self, "_step1_scan_token", 0):
@@ -28,13 +50,18 @@ class GuiStep1PrewarmMixin:
         else:
             tasks.pop("step1_scan", None)
         refresh_fn = getattr(self, "_refresh_global_bg_status", None)
-        if refresh_fn is None:
-            return
+
+        def _sync_ui() -> None:
+            """Actualise le bandeau local et global sur le thread UI."""
+            self._set_step1_loading_visual(bool(detail), detail, progress=progress)
+            if callable(refresh_fn):
+                refresh_fn()
+
         if threading.current_thread() is threading.main_thread():
-            refresh_fn()
+            _sync_ui()
         elif hasattr(self, "after"):
             try:
-                self.after(0, refresh_fn)  # type: ignore[attr-defined]
+                self.after(0, _sync_ui)  # type: ignore[attr-defined]
             except (RuntimeError, tk.TclError):
                 pass
 
@@ -49,10 +76,17 @@ class GuiStep1PrewarmMixin:
         dups: List[Any] = []
         try:
             self._update_step1_bg_label(
-                "Étape 1 : classement des carnets, SMS et messageries...", token
+                "Étape 1 : classement des carnets, SMS et messageries...",
+                token,
+                progress=(1, 3),
             )
             moved_c, moved_s, dups = self.controller.ws_manager.scan_workspace_step1(
                 ini_path
+            )
+            self._update_step1_bg_label(
+                "Étape 1 : vérification des doublons terminée.",
+                token,
+                progress=(3, 3),
             )
         except Exception:
             dups = []
@@ -129,7 +163,9 @@ class GuiStep1PrewarmMixin:
         self._step1_scan_token = token
         self._step1_scanning_ini = ini_path
         self._update_step1_bg_label(
-            "Étape 1 : analyse des pièces déposées en cours...", token
+            "Étape 1 : analyse des pièces déposées en cours...",
+            token,
+            progress=(0, 3),
         )
         is_sync: bool = getattr(self, "_sync_docs_tasks", False) and not getattr(
             self, "_force_async_bg", False

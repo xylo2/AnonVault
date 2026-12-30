@@ -1,18 +1,57 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-"""Actions interactives et modales sur les correspondants SMS (Étape 3)."""
+"""Actions interactives, modales et chargement sur les SMS (Étape 3)."""
 
+import os
 import tkinter as tk
 from tkinter import messagebox
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
+from doc_anonymizer.gui_loading_banner import set_loading_banner_state
 
 
 class GuiSmsActionsMixin:
-    """Fournit l'aperçu, l'association de contact et les actions groupées SMS."""
+    """Fournit le bandeau unifié, l'aperçu, l'association et les actions SMS."""
 
     controller: Any
     current_ini_var: tk.StringVar
     status_var: tk.StringVar
+
+    def _toggle_sms_loading_banner(
+        self,
+        active: bool,
+        message: str = "",
+        progress: Optional[Tuple[int, int]] = None,
+    ) -> None:
+        """Affiche ou masque le bandeau unifié de l'Étape 3."""
+        if hasattr(self, "sms_loading_box"):
+            set_loading_banner_state(
+                self.sms_loading_box,  # type: ignore[attr-defined]
+                self.sms_loading_text_var,  # type: ignore[attr-defined]
+                self.sms_loading_pbar,  # type: ignore[attr-defined]
+                active=active,
+                message=message,
+                before_widget=getattr(self, "sms_filter_bars_anchor", None),
+                progress=progress,
+            )
+
+    def _apply_loaded_sms_data(
+        self, ini_path: str, xml_list: List[str], items: List[Dict[str, Any]]
+    ) -> None:
+        """Applique les numéros SMS chargés dans l'interface."""
+        if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
+            return
+        self._toggle_sms_loading_banner(False)
+        names_preview: str = ", ".join(os.path.basename(p) for p in xml_list[:5])
+        summary_txt: str = (
+            f"Exports SMS (.xml) détectés ({len(xml_list)}) : {names_preview}"
+            if xml_list
+            else "Exports SMS (.xml) détectés : aucun."
+        )
+        self.sms_files_summary_var.set(summary_txt)  # type: ignore[attr-defined]
+        self.sms_page_index: int = 0
+        self.sms_filter_items = items
+        render_fn = self._render_sms_filter_tree  # type: ignore[attr-defined]
+        render_fn(reset_scroll=True)
 
     def _open_sms_assign_contact_dialog(self) -> None:
         """Ouvre la modale d'association ou de création de contact pour un SMS."""
@@ -28,7 +67,7 @@ class GuiSmsActionsMixin:
             )
             return
         iid: str = str(next(iter(sel)))
-        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
+        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", list())
         if not iid.isdigit() or not (0 <= int(iid) < len(items_list)):
             return
         idx: int = int(iid)
@@ -36,7 +75,9 @@ class GuiSmsActionsMixin:
         ini_path: str = self.current_ini_var.get()
         contacts: List[Dict[str, Any]] = getattr(
             self, "contact_filter_items", None
-        ) or (self.controller.load_contact_filter_items(ini_path) if ini_path else [])
+        ) or (
+            self.controller.load_contact_filter_items(ini_path) if ini_path else list()
+        )
 
         def _apply_linked(assigned_name: str) -> None:
             """Met à jour immédiatement la ligne SMS et le carnet après liaison."""
@@ -81,7 +122,7 @@ class GuiSmsActionsMixin:
             )
             return
         iid: str = str(next(iter(sel)))
-        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
+        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", list())
         if not iid.isdigit() or not (0 <= int(iid) < len(items_list)):
             return
         idx: int = int(iid)
@@ -90,7 +131,7 @@ class GuiSmsActionsMixin:
         disp: str = str(item.get("display_name") or phone)
         ini_path: str = self.current_ini_var.get()
         xml_files: List[str] = (
-            self.controller.list_sms_export_files(ini_path) if ini_path else []
+            self.controller.list_sms_export_files(ini_path) if ini_path else list()
         )
         preview_data = SmsPreviewService.load_preview_messages(xml_files, phone)
         SmsConversationPreviewDialog(
@@ -105,7 +146,7 @@ class GuiSmsActionsMixin:
     def _toggle_sms_row_by_id(self, row_id: str) -> None:
         """Inverse l'état sélectionné d'une ligne SMS."""
         me: Any = self
-        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
+        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", list())
         if row_id and row_id.isdigit() and 0 <= int(row_id) < len(items_list):
             idx: int = int(row_id)
             items_list[idx]["selected"] = not bool(items_list[idx].get("selected"))
@@ -120,7 +161,7 @@ class GuiSmsActionsMixin:
         """Inverse en lot tous les numéros SMS sélectionnés au clavier."""
         me: Any = self
         tree = me.sms_filter_tree
-        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
+        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", list())
         changed: bool = False
         for iid in tree.selection():
             if str(iid).isdigit() and 0 <= int(iid) < len(items_list):
@@ -137,7 +178,7 @@ class GuiSmsActionsMixin:
     def _deselect_short_sms_numbers(self) -> None:
         """Désélectionne en masse les numéros SMS courts."""
         me: Any = self
-        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
+        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", list())
         changed: int = 0
         for item in items_list:
             if me._is_short_sms_item(item) and item.get("selected"):
@@ -154,7 +195,7 @@ class GuiSmsActionsMixin:
     ) -> None:
         """Coche ou décoche les numéros SMS sélectionnés (ou tous ceux visibles)."""
         me: Any = self
-        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", [])
+        items_list: List[Dict[str, Any]] = getattr(self, "sms_filter_items", list())
         tree = getattr(self, "sms_filter_tree", None)
         sel = tree.selection() if tree is not None else ()
         if sel and not exclusive:

@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 """Exécution parallèle en threads de l'extraction des documents sources."""
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 import json
 import os
 import threading
@@ -25,11 +25,30 @@ def _format_size_mb(file_path: str) -> str:
     return ""
 
 
+def _emit_slots_snapshot(slot_ctx: dict) -> None:
+    """Émet l'état instantané des emplacements fixes par thread actif."""
+    snap: Dict[str, str] = {
+        str(k): v for k, v in sorted(slot_ctx["slots"].items()) if v
+    }
+    print(f"[WORKER_SLOTS] {json.dumps(snap, ensure_ascii=False)}", flush=True)
+
+
+def _alloc_worker_slot(slot_ctx: dict) -> int:
+    """Alloue le premier emplacement libre pour le thread courant."""
+    with slot_ctx["lock"]:
+        for idx in range(slot_ctx["max_workers"]):
+            if idx not in slot_ctx["busy"]:
+                slot_ctx["busy"].add(idx)
+                return idx
+    return 0
+
+
 def _extract_single_with_notice(
     extractor: DocumentExtractionRunner,
     file_path: str,
     idx_hint: int,
     total_f: int,
+    slot_ctx: dict,
     target_phones: Dict[str, str],
     allowed_emails: Set[str],
     already_ext: Set[str],
@@ -37,18 +56,30 @@ def _extract_single_with_notice(
     disc_p: Set[str],
     disc_e: Set[str],
 ) -> List[str]:
-    """Annonce la lecture d'une archive/pièce avant de lancer l'extraction."""
+    """Annonce la lecture sur un emplacement fixe de thread avant extraction."""
+    slot_idx: int = _alloc_worker_slot(slot_ctx)
     label: str = f"{os.path.basename(file_path)}{_format_size_mb(file_path)}"
+    with slot_ctx["lock"]:
+        slot_ctx["slots"][slot_idx] = (
+            f"[Thread {slot_idx + 1}] ({idx_hint}/{total_f}) {label}"
+        )
+        _emit_slots_snapshot(slot_ctx)
     print(f"[{idx_hint}/{total_f}] Lecture en cours : {label}", flush=True)
-    return extractor.process_single_file(
-        file_path,
-        target_phones,
-        allowed_emails,
-        already_ext,
-        sms_proc,
-        disc_p,
-        disc_e,
-    )
+    try:
+        return extractor.process_single_file(
+            file_path,
+            target_phones,
+            allowed_emails,
+            already_ext,
+            sms_proc,
+            disc_p,
+            disc_e,
+        )
+    finally:
+        with slot_ctx["lock"]:
+            slot_ctx["slots"].pop(slot_idx, None)
+            slot_ctx["busy"].discard(slot_idx)
+            _emit_slots_snapshot(slot_ctx)
 
 
 def _emit_extraction_live_counter(
@@ -68,6 +99,33 @@ def _emit_extraction_live_counter(
     print(f"[STATS_LIVE] {json.dumps(stats_empty)}", flush=True)
 
 
+def _drain_extraction_futures(
+    futs: Dict[Future, str],
+    total_f: int,
+    anonymizer: Optional[DocumentAnonymizationRunner],
+) -> int:
+    """Collecte les résultats au fil de l'eau et retourne le total de pièces."""
+    total_gen: int = 0
+    pending: Set[Future] = set(futs.keys())
+    while pending:
+        done_b = [f for f in list(pending) if f.done()]
+        if not done_b:
+            time.sleep(0.1)
+            continue
+        for fut in done_b:
+            pending.remove(fut)
+            added_docs: int = len(fut.result())
+            total_gen += added_docs
+            idx: int = total_f - len(pending)
+            print(
+                f"[{idx}/{total_f}] Extrait : {os.path.basename(futs[fut])} "
+                f"(+{added_docs} pièce(s), total {total_gen})",
+                flush=True,
+            )
+            _emit_extraction_live_counter(anonymizer, total_gen)
+    return total_gen
+
+
 def extract_sources_parallel(
     config: PipelineConfig,
     extractor: DocumentExtractionRunner,
@@ -83,18 +141,24 @@ def extract_sources_parallel(
     """Exécute l'extraction parallèle et retourne le nombre de pièces écrites."""
     workers: int = extractor.get_worker_count()
     executor = ThreadPoolExecutor(max_workers=workers)
-    total_gen: int = 0
+    slot_ctx = {
+        "lock": threading.Lock(),
+        "busy": set(),
+        "slots": {},
+        "max_workers": workers,
+    }
     try:
         files: List[str] = extractor.collect_source_files(already_extracted=already_ext)
         total_f: int = len(files)
         print(f"Inventaire : {total_f} fichier(s) ({workers} thread(s)).", flush=True)
-        futs = {
+        futs: Dict[Future, str] = {
             executor.submit(
                 _extract_single_with_notice,
                 extractor,
                 fp,
                 idx_pos,
                 total_f,
+                slot_ctx,
                 target_phones,
                 allowed_emails,
                 already_ext,
@@ -104,23 +168,7 @@ def extract_sources_parallel(
             ): fp
             for idx_pos, fp in enumerate(files, start=1)
         }
-        pending = set(futs.keys())
-        while pending:
-            done_b = [f for f in list(pending) if f.done()]
-            if not done_b:
-                time.sleep(0.1)
-                continue
-            for f in done_b:
-                pending.remove(f)
-                added_docs: int = len(f.result())
-                total_gen += added_docs
-                idx: int = total_f - len(pending)
-                print(
-                    f"[{idx}/{total_f}] Extrait : {os.path.basename(futs[f])} "
-                    f"(+{added_docs} pièce(s), total {total_gen})",
-                    flush=True,
-                )
-                _emit_extraction_live_counter(anonymizer, total_gen)
+        total_gen: int = _drain_extraction_futures(futs, total_f, anonymizer)
         executor.shutdown(wait=True)
     except KeyboardInterrupt:
         stop_event.set()

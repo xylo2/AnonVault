@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 """
-Actions utilisateur sur les contacts : cycle tri-state, renommage, fusion et défusion.
+Actions utilisateur sur les contacts : aperçu, tri-state, renommage, fusion.
 """
 
 import os
@@ -22,29 +22,53 @@ class GuiContactActionsMixin:
         items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
         tree = getattr(self, "contacts_filter_tree", None)
         sel = tree.selection() if tree is not None else ()
-        indices: List[int] = []
-        for raw_id in sel:
-            sid: str = str(raw_id)
-            if sid.isdigit():
-                idx: int = int(sid)
-                if 0 <= idx < len(items_list):
-                    indices.append(idx)
-        return indices
+        return [
+            int(s) for s in sel if str(s).isdigit() and 0 <= int(s) < len(items_list)
+        ]
+
+    def _open_contact_preview_dialog(self) -> None:
+        """Ouvre la modale d'aperçu du contact et de ses sources (Étape 2)."""
+        from doc_anonymizer.gui_contact_preview_dialog import (
+            ContactSourcePreviewDialog,
+        )
+
+        me: Any = self
+        indices: List[int] = self._selected_contact_indices()
+        items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
+        if not indices:
+            messagebox.showinfo(
+                "Sélection requise",
+                "Sélectionnez un contact dans le tableau pour afficher son aperçu.",
+            )
+            return
+        item: Dict[str, Any] = items_list[next(iter(indices))]
+        ini_path: str = self.current_ini_var.get()
+        src_files: List[str] = (
+            self.controller.list_contact_catalog_files(ini_path)
+            if ini_path and hasattr(self.controller, "list_contact_catalog_files")
+            else []
+        )
+
+        def _on_dec(decision: str) -> None:
+            """Applique la décision choisie depuis la modale d'aperçu."""
+            item["decision"] = decision
+            item["selected"] = decision != "ignore"
+            me._render_contact_filter_tree(reset_scroll=False)
+            me._persist_contact_filter_now()
+
+        ContactSourcePreviewDialog(
+            me, item=item, source_files=src_files, on_decision=_on_dec
+        )
 
     def _cycle_contact_indices(self, indices: List[int]) -> bool:
         """Fait cycler l'état tri-state des contacts d'indices donnés."""
         me: Any = self
         items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
-        cycle: Dict[str, str] = {
-            "undecided": "keep",
-            "keep": "ignore",
-            "ignore": "undecided",
-        }
+        cycle = {"undecided": "keep", "keep": "ignore", "ignore": "undecided"}
         changed: bool = False
         for idx in indices:
             if 0 <= idx < len(items_list):
-                cur: str = me._contact_decision(items_list[idx])
-                nxt: str = cycle[cur]
+                nxt: str = cycle[me._contact_decision(items_list[idx])]
                 items_list[idx]["decision"] = nxt
                 items_list[idx]["selected"] = nxt != "ignore"
                 changed = True
@@ -55,8 +79,9 @@ class GuiContactActionsMixin:
         me: Any = self
         if row_id and row_id.isdigit() and self._cycle_contact_indices([int(row_id)]):
             me._render_contact_filter_tree()
-            tree = me.contacts_filter_tree
-            tree.selection_remove(tree.selection())
+            me.contacts_filter_tree.selection_remove(
+                me.contacts_filter_tree.selection()
+            )
             me._schedule_debounced_save(
                 "_contact_save_after_id", me._persist_contact_filter_now
             )
@@ -64,11 +89,11 @@ class GuiContactActionsMixin:
     def _toggle_selected_contact_filter(self, _event: object = None) -> None:
         """Fait cycler l'état des contacts sélectionnés via la barre d'espace."""
         me: Any = self
-        tree = me.contacts_filter_tree
-        indices: List[int] = self._selected_contact_indices()
-        if self._cycle_contact_indices(indices):
+        if self._cycle_contact_indices(self._selected_contact_indices()):
             me._render_contact_filter_tree()
-            tree.selection_remove(tree.selection())
+            me.contacts_filter_tree.selection_remove(
+                me.contacts_filter_tree.selection()
+            )
             me._schedule_debounced_save(
                 "_contact_save_after_id", me._persist_contact_filter_now
             )
@@ -78,10 +103,9 @@ class GuiContactActionsMixin:
         me: Any = self
         items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
         tree = getattr(self, "contacts_filter_tree", None)
-        targets: List[int] = self._selected_contact_indices()
-        if not targets:
-            for orig_idx, _ in me._iter_filtered_contacts():
-                targets.append(orig_idx)
+        targets: List[int] = self._selected_contact_indices() or [
+            orig_idx for orig_idx, _ in me._iter_filtered_contacts()
+        ]
         for idx in targets:
             items_list[idx]["decision"] = decision
             items_list[idx]["selected"] = decision != "ignore"
@@ -93,13 +117,9 @@ class GuiContactActionsMixin:
     def _set_all_contacts_selected(
         self, selected: bool, exclusive: bool = False
     ) -> None:
-        """
-        Garde ou met de côté en masse les contacts correspondant aux filtres actifs.
-        """
+        """Garde ou met de côté en masse les contacts correspondant aux filtres."""
         me: Any = self
-        matched_set = set()
-        for orig_idx, _ in me._iter_filtered_contacts():
-            matched_set.add(orig_idx)
+        matched_set = {orig_idx for orig_idx, _ in me._iter_filtered_contacts()}
         for idx, item in enumerate(getattr(self, "contact_filter_items", [])):
             if idx in matched_set:
                 item["decision"] = "keep" if selected else "ignore"
@@ -171,7 +191,7 @@ class GuiContactActionsMixin:
     def _apply_local_split_in_memory(
         self, ini_path: str, selected_indices: List[int]
     ) -> int:
-        """Applique la défusion en mémoire et met à jour le cache disque sans rescan."""
+        """Applique la défusion en mémoire et met à jour le cache disque."""
         from contact_normalizer.contact_grouping_service import ContactGroupingService
         from doc_anonymizer.contact_items_cache import ContactItemsDiskCache
 
@@ -184,13 +204,10 @@ class GuiContactActionsMixin:
         new_items: List[Dict[str, Any]] = []
         total_split: int = 0
         for idx, it in enumerate(items_list):
-            if idx not in idx_set:
-                new_items.append(it)
-                continue
             idents = [
                 str(x).strip() for x in it.get("identifiers", []) if str(x).strip()
             ]
-            if len(idents) < 2:
+            if idx not in idx_set or len(idents) < 2:
                 new_items.append(it)
                 continue
             parts = svc.apply_overrides_to_items([it])
@@ -242,10 +259,8 @@ class GuiContactActionsMixin:
     def _select_all_visible_contacts(self, _event: object = None) -> str:
         """Sélectionne toutes les lignes affichées sur la page courante (Ctrl+A)."""
         tree = getattr(self, "contacts_filter_tree", None)
-        if tree is not None:
-            children = tree.get_children()
-            if children:
-                tree.selection_set(children)
+        if tree is not None and tree.get_children():
+            tree.selection_set(tree.get_children())
         return "break"
 
     def _save_contact_filter_and_continue(self) -> None:
@@ -253,11 +268,9 @@ class GuiContactActionsMixin:
         me: Any = self
         me._persist_contact_filter_now()
         ini_path: str = self.current_ini_var.get()
-        was_reviewing: bool = bool(
-            getattr(self, "_reviewing_discovered_contacts", False)
-        )
+        was_rev: bool = bool(getattr(self, "_reviewing_discovered_contacts", False))
         self._reviewing_discovered_contacts = False
-        if was_reviewing and ini_path:
+        if was_rev and ini_path:
             res_dir: str = self.controller.resolve_workspace_paths(ini_path).get(
                 "results_dir", ""
             )
@@ -268,8 +281,7 @@ class GuiContactActionsMixin:
                 "Relancer l'anonymisation ?",
                 "Vos modifications sur les contacts découverts ont été"
                 " enregistrées.\n\n"
-                "Voulez-vous relancer immédiatement l'anonymisation avec ces règles"
-                " mises à jour ?",
+                "Voulez-vous relancer immédiatement l'anonymisation ?",
             ):
                 me._start_job("reset_anonymize_only")
                 return

@@ -4,7 +4,8 @@
 
 import tkinter as tk
 from tkinter import ttk
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Tuple
+from doc_anonymizer.gui_loading_banner import MAX_WORKER_SLOTS
 from doc_anonymizer.gui_widgets import (
     bind_responsive_wraplength,
     register_scalable_font,
@@ -16,6 +17,42 @@ PROGRESS_STATE_PALETTE: Dict[str, Tuple[str, str, str, str]] = {
     "running": ("#eff6ff", "#60a5fa", "#1d4ed8", "#ffffff"),
     "done": ("#ecfdf5", "#34d399", "#047857", "#ffffff"),
 }
+
+
+def update_run_worker_slots(host: Any, slots: Dict[int, str]) -> None:
+    """Met à jour les emplacements fixes par thread actif à l'Étape 6."""
+    slot_vars: List[tk.StringVar] = getattr(host, "run_worker_slot_vars", [])
+    slot_labels: List[tk.Label] = getattr(host, "run_worker_slot_labels", [])
+    if not slot_vars or not slot_labels:
+        return
+    for idx, (s_var, lbl) in enumerate(zip(slot_vars, slot_labels)):
+        text_val: str = slots.get(idx, "")
+        if text_val:
+            if s_var.get() != text_val:
+                s_var.set(text_val)
+            if not lbl.winfo_ismapped():
+                lbl.pack(anchor="w", fill="x")
+        elif lbl.winfo_ismapped():
+            s_var.set("")
+            lbl.pack_forget()
+
+
+def _sync_progress_box_colors(box: tk.Frame, lbl_badge: tk.Label, state: str) -> None:
+    """Applique la palette de couleur au bandeau et à ses enfants."""
+    bg_c, bd_c, tag_bg, tag_fg = PROGRESS_STATE_PALETTE.get(
+        state, PROGRESS_STATE_PALETTE["idle"]
+    )
+    try:
+        box.configure(bg=bg_c, highlightbackground=bd_c)
+        lbl_badge.configure(bg=tag_bg, fg=tag_fg)
+        for child in box.winfo_children():
+            if child is not lbl_badge and isinstance(child, (tk.Frame, tk.Label)):
+                child.configure(bg=bg_c)
+                for sub in child.winfo_children():
+                    if sub is not lbl_badge and isinstance(sub, tk.Label):
+                        sub.configure(bg=bg_c)
+    except tk.TclError:
+        pass
 
 
 def update_run_progress_visual(
@@ -31,20 +68,7 @@ def update_run_progress_visual(
     box = getattr(host, "run_progress_box", None)
     lbl_badge = getattr(host, "lbl_run_phase_badge", None)
     if box is not None and lbl_badge is not None:
-        bg_c, bd_c, tag_bg, tag_fg = PROGRESS_STATE_PALETTE.get(
-            state, PROGRESS_STATE_PALETTE["idle"]
-        )
-        try:
-            box.configure(bg=bg_c, highlightbackground=bd_c)
-            lbl_badge.configure(bg=tag_bg, fg=tag_fg)
-            for child in box.winfo_children():
-                if child is not lbl_badge and isinstance(child, (tk.Frame, tk.Label)):
-                    child.configure(bg=bg_c)
-                    for sub in child.winfo_children():
-                        if sub is not lbl_badge and isinstance(sub, tk.Label):
-                            sub.configure(bg=bg_c)
-        except tk.TclError:
-            pass
+        _sync_progress_box_colors(box, lbl_badge, state)
 
 
 def _build_progress_header_row(host: Any, box: tk.Frame) -> None:
@@ -91,7 +115,7 @@ def _build_progress_header_row(host: Any, box: tk.Frame) -> None:
 
 
 def build_run_progress_panel(host: Any, card: tk.Frame) -> None:
-    """Construit un bandeau d'avancement très lisible avec badge et pourcentage."""
+    """Construit un bandeau d'avancement unifié avec emplacements par thread."""
     box = tk.Frame(
         card,
         bg="#f8fafc",
@@ -116,3 +140,21 @@ def build_run_progress_panel(host: Any, card: tk.Frame) -> None:
         style="Thick.Horizontal.TProgressbar",
     )
     host.progress.pack(fill="x")
+    slots_frame = tk.Frame(box, bg="#f8fafc")
+    slots_frame.pack(fill="x", pady=(6, 0))
+    host.run_worker_slot_vars = []
+    host.run_worker_slot_labels = []
+    for _ in range(MAX_WORKER_SLOTS):
+        s_var = tk.StringVar(value="")
+        lbl_s = tk.Label(
+            slots_frame,
+            textvariable=s_var,
+            bg="#f8fafc",
+            fg="#334155",
+            font=("Consolas", scaled_size(8)),
+            anchor="w",
+            justify="left",
+        )
+        register_scalable_font(lbl_s, "Consolas", 8, "normal")
+        host.run_worker_slot_vars.append(s_var)
+        host.run_worker_slot_labels.append(lbl_s)

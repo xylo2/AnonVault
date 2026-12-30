@@ -65,7 +65,9 @@ def build_contact_actions_row(host: object, card_c: tk.Frame) -> None:
     batch_fn = host._apply_contact_decision_batch  # type: ignore[attr-defined]
     merge_fn = host._merge_selected_contacts_ui  # type: ignore[attr-defined]
     split_fn = host._split_selected_contact_ui  # type: ignore[attr-defined]
+    prev_fn = host._open_contact_preview_dialog  # type: ignore[attr-defined]
     actions = (
+        ("Aperçu", "secondary", prev_fn),
         ("✓ Garder", "primary", lambda: batch_fn("keep")),
         ("✕ Écarter", "danger_soft", lambda: batch_fn("ignore")),
         ("↺ À trier", "secondary", lambda: batch_fn("undecided")),
@@ -79,7 +81,7 @@ def build_contact_actions_row(host: object, card_c: tk.Frame) -> None:
 
 
 def _build_contact_tree_section(host: object, card_c: tk.Frame) -> None:
-    """Construit le Treeview paginé de l'Étape 2 et son menu contextuel."""
+    """Construit le Treeview paginé de l'Étape 2 et ses raccourcis uniformes."""
     cols_c = ("keep", "alias", "source", "domain", "phones", "emails", "count")
     sort_c = host._sort_contacts_by_column  # type: ignore[attr-defined]
     hdrs_c = (
@@ -95,7 +97,7 @@ def _build_contact_tree_section(host: object, card_c: tk.Frame) -> None:
         card_c,
         cols_c,
         hdrs_c,
-        host._toggle_contact_row_by_id,  # type: ignore[attr-defined]
+        None,
         host._toggle_selected_contact_filter,  # type: ignore[attr-defined]
         lambda: host._change_contact_page(-1),  # type: ignore[attr-defined]
         lambda: host._change_contact_page(1),  # type: ignore[attr-defined]
@@ -107,8 +109,12 @@ def _build_contact_tree_section(host: object, card_c: tk.Frame) -> None:
         host.btn_contact_prev_page,  # type: ignore[attr-defined]
         host.btn_contact_next_page,  # type: ignore[attr-defined]
     ) = res
+    tree = host.contacts_filter_tree  # type: ignore[attr-defined]
+    prev_fn = host._open_contact_preview_dialog  # type: ignore[attr-defined]
+    tree.bind("<Double-1>", lambda _e: prev_fn())
+    tree.bind("<Return>", lambda _e: prev_fn())
     TreeviewTableHelper.bind_row_context_menu(
-        host.contacts_filter_tree,  # type: ignore[attr-defined]
+        tree,
         host._build_contact_context_menu,  # type: ignore[attr-defined]
     )
 
@@ -142,8 +148,8 @@ def build_contact_setup_page(host: object) -> None:
     """Construit l'écran complet des contacts (Étape 2) avec barre animée."""
     page = host.pages["setup"]  # type: ignore[attr-defined]
     sub_txt: str = (
-        "Double-clic : À trier -> Garder -> Mis de côté."
-        " Clic droit, Maj/Ctrl+Clic ou Ctrl+A."
+        "Double-clic / Entrée : Aperçu contact & sources • Espace : Basculer statut"
+        " • Clic droit ou Ctrl+A."
     )
     card_c = make_card(
         page,

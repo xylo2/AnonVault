@@ -4,14 +4,11 @@
 """Tableau filtrable, paginé et triable des contacts et carnets."""
 
 import re
-import sys
-import threading
 import tkinter as tk
 from typing import Any, Dict, List, Optional, Tuple
-from doc_anonymizer.contact_items_cache import ContactItemsDiskCache
-from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.gui_chat_table_mixin import GuiChatTableMixin
 from doc_anonymizer.gui_contact_actions_mixin import GuiContactActionsMixin
+from doc_anonymizer.gui_contact_loader_mixin import GuiContactLoaderMixin
 from doc_anonymizer.gui_contact_table_helpers import (
     build_domain_dropdown_options,
     filter_and_sort_contacts,
@@ -21,10 +18,8 @@ from doc_anonymizer.gui_contact_tree_renderer import (
     update_contacts_summary_and_tabs,
 )
 from doc_anonymizer.gui_duplicate_table_mixin import GuiDuplicateTableMixin
-from doc_anonymizer.gui_loading_banner import set_loading_banner_state
 from doc_anonymizer.gui_sms_table_mixin import GuiSmsTableMixin
 from doc_anonymizer.gui_table_utils import (
-    make_throttled_ui_progress,
     matches_search_query,
     paginate_filtered_rows,
     scroll_tree_to_top,
@@ -32,6 +27,7 @@ from doc_anonymizer.gui_table_utils import (
 
 
 class GuiTablesMixin(
+    GuiContactLoaderMixin,
     GuiContactActionsMixin,
     GuiSmsTableMixin,
     GuiChatTableMixin,
@@ -82,115 +78,6 @@ class GuiTablesMixin(
         attrs = (page_attr, info_var_attr, prev_btn_attr, next_btn_attr)
         return paginate_filtered_rows(self, filtered, self.PAGE_SIZE, attrs)
 
-    def _toggle_contacts_loading_banner(
-        self, active: bool, message: str = "", cur: int = 0, tot: int = 0
-    ) -> None:
-        """Affiche ou masque le bandeau animé de chargement de l'étape 2."""
-        if not hasattr(self, "contacts_loading_box"):
-            return
-        prog = (cur, tot) if tot > 0 else None
-        set_loading_banner_state(
-            self.contacts_loading_box,  # type: ignore[attr-defined]
-            self.contacts_loading_text_var,  # type: ignore[attr-defined]
-            self.contacts_loading_pbar,  # type: ignore[attr-defined]
-            active,
-            message=message,
-            before_widget=getattr(self, "contacts_filter_bars_anchor", None),
-            progress=prog,
-        )
-
-    def _apply_loaded_contact_data(
-        self, ini_path: str, items: List[Dict[str, Any]], reset_view: bool = True
-    ) -> None:
-        """Applique les contacts chargés si le dossier est toujours actif."""
-        if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
-            return
-        self._toggle_contacts_loading_banner(False)
-        self._contacts_loaded_ini: str = ini_path
-        if reset_view:
-            self.contact_page_index: int = 0
-        self.contact_filter_items = items
-        self._render_contact_filter_tree(reset_scroll=reset_view)
-
-    def _try_fast_load_cached_contacts(self, ini_path: str) -> bool:
-        """Restitue instantanément les contacts depuis le cache disque si valide."""
-        if not hasattr(self.controller, "resolve_workspace_paths"):
-            return False
-        try:
-            paths = self.controller.resolve_workspace_paths(ini_path)
-            imp = self.controller._contact_importer(ini_path)
-            imp.sync_active_catalog_sources()
-            sig = ContactItemsDiskCache.compute_signature(
-                paths, imp.list_contact_files()
-            )
-            cached = ContactItemsDiskCache.load(paths, sig, imp._load_decisions_map())
-            if cached is not None:
-                self._apply_loaded_contact_data(ini_path, cached, reset_view=False)
-                return True
-        except Exception:
-            pass
-        return False
-
-    def _refresh_contact_filter_list(self) -> None:
-        """Charge les contacts (cache instantané ou arrière-plan) à l'étape 2."""
-        ini_path: str = self.current_ini_var.get()
-        if not ini_path:
-            return
-        is_sync: bool = (
-            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
-        ) and not getattr(self, "_force_async_bg", False)
-        if is_sync:
-            loaded = self.controller.load_contact_filter_items(ini_path)
-            self._apply_loaded_contact_data(ini_path, loaded)
-            return
-        if self._try_fast_load_cached_contacts(ini_path):
-            return
-        if getattr(self, "_contacts_loading_ini", "") == ini_path:
-            return
-        self._contacts_loading_ini = ini_path
-        msg_load: str = "Analyse des carnets, SMS et courriels en cours..."
-        sum_var = getattr(self, "contact_filter_summary_var", None)
-        if sum_var is not None:
-            sum_var.set(msg_load)
-        self._toggle_contacts_loading_banner(True, msg_load)
-        bg_fn = getattr(self, "_set_background_task", None)
-        if callable(bg_fn):
-            bg_fn("contacts_load", msg_load)
-        self._start_contact_bg_loader(ini_path)
-
-    def _start_contact_bg_loader(self, ini_path: str) -> None:
-        """Démarre le thread secondaire de chargement des contacts."""
-        on_prog = make_throttled_ui_progress(
-            self, lambda m, c, t: self._toggle_contacts_loading_banner(True, m, c, t)
-        )
-
-        def _bg() -> None:
-            """Charge les contacts hors du thread principal."""
-            EmailArchiveIndexCache.set_progress_callback(on_prog)
-            try:
-                loaded = self.controller.load_contact_filter_items(ini_path)
-            except Exception:
-                loaded = []
-            finally:
-                EmailArchiveIndexCache.set_progress_callback(None)
-
-            def _ui() -> None:
-                """Finalise le chargement sur le thread Tkinter."""
-                self._contacts_loading_ini = ""
-                self._toggle_contacts_loading_banner(False)
-                bg_fn = getattr(self, "_set_background_task", None)
-                if callable(bg_fn):
-                    bg_fn("contacts_load", "")
-                self._apply_loaded_contact_data(ini_path, loaded)
-
-            if not getattr(self, "_closing", False) and hasattr(self, "after"):
-                try:
-                    self.after(0, _ui)  # type: ignore[attr-defined]
-                except (RuntimeError, tk.TclError):
-                    pass
-
-        threading.Thread(target=_bg, daemon=True).start()
-
     def _persist_contact_filter_now(self) -> None:
         """Sauvegarde immédiatement les décisions de filtrage."""
         ini_path: str = self.current_ini_var.get()
@@ -230,8 +117,9 @@ class GuiTablesMixin(
         """Trie le tableau des contacts selon la colonne cliquée."""
         cur_col: str = getattr(self, "contact_sort_col", "alias")
         cur_rev: bool = getattr(self, "contact_sort_reverse", False)
-        is_rev: bool = (not cur_rev) if cur_col == col_id else (col_id == "count")
-        self.contact_sort_reverse = is_rev
+        self.contact_sort_reverse = (
+            (not cur_rev) if cur_col == col_id else (col_id == "count")
+        )
         self.contact_sort_col = col_id
         self.contact_page_index = 0
         self._render_contact_filter_tree(reset_scroll=True)
@@ -247,7 +135,7 @@ class GuiTablesMixin(
         src = (
             items_list
             if items_list is not None
-            else getattr(self, "contact_filter_items", [])
+            else getattr(self, "contact_filter_items", list())
         )
         options = build_domain_dropdown_options(src)
         combo.configure(values=options)
@@ -280,7 +168,7 @@ class GuiTablesMixin(
             "dom_filter": self._selected_domain_filter(),
             "min_msgs": self._get_contact_min_messages(),
         }
-        items = getattr(self, "contact_filter_items", [])
+        items = getattr(self, "contact_filter_items", list())
         return filter_and_sort_contacts(items, filters, self._matches_search_query)
 
     def _render_contact_filter_tree(self, reset_scroll: bool = False) -> None:
@@ -288,7 +176,7 @@ class GuiTablesMixin(
         tree = getattr(self, "contacts_filter_tree", None)
         if tree is None:
             return
-        items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
+        items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", list())
         self._sync_contact_domain_dropdown(items_list)
         render_contacts_treeview(self, tree, items_list, self._sort_contacts_by_column)
         if reset_scroll:

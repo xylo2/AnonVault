@@ -2,9 +2,14 @@
 # Copyright (C) 2026 Utilisateur_A
 """Écran de gestion des fichiers identiques détectés (Étape 1 bis)."""
 
+import os
 import tkinter as tk
 from tkinter import ttk
-from typing import Any, Dict
+from typing import Any, Dict, List
+from doc_anonymizer.gui_source_preview_dialog import (
+    SourceFilePreviewDialog,
+    extract_source_preview_lines,
+)
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from doc_anonymizer.gui_widgets import (
     UI_COLORS,
@@ -27,8 +32,8 @@ class GuiDuplicatesPageMixin:
             parent,
             title="Fichiers identiques détectés (doublons binaires stricts)",
             subtitle=(
-                "Double-clic : basculer (Vert = garder, Rouge = ignorer). "
-                "Clic droit, Maj/Ctrl+Clic ou Ctrl+A pour un lot."
+                "Double-clic / Entrée : Aperçu rapide • Espace : Basculer "
+                "(Vert = garder, Rouge = ignorer) • Clic droit ou Ctrl+A."
             ),
             accent_color="#d97706",
         )
@@ -40,12 +45,28 @@ class GuiDuplicatesPageMixin:
             fg="#1d4ed8",
             font=("Segoe UI", 8, "bold"),
         ).pack(anchor="w", pady=(0, 6))
-        self._build_duplicates_action_bars(top)
+        self._build_duplicates_folder_bar(top)
+        self._build_duplicates_selection_bar(top)
         self._build_duplicates_table(parent)
         self._build_duplicates_nav_row(parent)
 
-    def _build_duplicates_action_bars(self, top: tk.Frame) -> None:
-        """Construit les deux barres d'actions par dossier et par sélection."""
+    def _preview_selected_duplicate_file(self, _event: object = None) -> None:
+        """Ouvre l'aperçu des 20 premières lignes du doublon sélectionné."""
+        tree = getattr(self, "duplicate_filter_tree", None)
+        sel = tree.selection() if tree is not None else ()
+        if not sel:
+            return
+        iid: str = str(next(iter(sel)))
+        items_list: List[Dict[str, Any]] = getattr(self, "duplicate_filter_items", [])
+        if not iid.isdigit() or not (0 <= int(iid) < len(items_list)):
+            return
+        target_p: str = str(items_list[int(iid)].get("path") or "")
+        if target_p and os.path.isfile(target_p):
+            lines: List[str] = extract_source_preview_lines(target_p, max_lines=20)
+            SourceFilePreviewDialog(self, target_p, lines)  # type: ignore[arg-type]
+
+    def _build_duplicates_folder_bar(self, top: tk.Frame) -> None:
+        """Construit la barre d'actions groupées par dossier discriminant."""
         bar_folder = tk.Frame(top, bg=UI_COLORS["card"])
         bar_folder.pack(fill="x", pady=(0, 6))
         tk.Label(
@@ -73,6 +94,10 @@ class GuiDuplicatesPageMixin:
             command=me._ignore_duplicate_folder,
             variant="danger_soft",
         ).pack(side="left")
+
+    def _build_duplicates_selection_bar(self, top: tk.Frame) -> None:
+        """Construit la barre d'actions sur la sélection de doublons."""
+        me: Any = self
         bar_sel = tk.Frame(top, bg=UI_COLORS["card"])
         bar_sel.pack(fill="x")
         make_styled_button(
@@ -81,6 +106,12 @@ class GuiDuplicatesPageMixin:
             command=me._reset_default_duplicates_selection,
             variant="secondary",
         ).pack(side="left")
+        make_styled_button(
+            bar_sel,
+            text="Aperçu rapide",
+            command=self._preview_selected_duplicate_file,
+            variant="secondary",
+        ).pack(side="left", padx=(6, 0))
         make_styled_button(
             bar_sel,
             text="✕ Ignorer sélection",
@@ -114,37 +145,36 @@ class GuiDuplicatesPageMixin:
             style="Modern.Treeview",
             height=8,
         )
-        headers = (
+        for col_id, lbl, w in (
             ("keep", "STATUT", 95),
             ("group", "GROUPE", 95),
             ("filename", "FICHIER", 200),
             ("size", "TAILLE", 80),
             ("path", "EMPLACEMENT (ABRÉGÉ)", 310),
-        )
-        for col_id, lbl, w in headers:
+        ):
             self.duplicate_filter_tree.heading(col_id, text=lbl)
             anc = "center" if col_id in ("keep", "group", "size") else "w"
             self.duplicate_filter_tree.column(col_id, width=w, anchor=anc)
         sb = ttk.Scrollbar(
-            table_card,
-            orient="vertical",
-            command=self.duplicate_filter_tree.yview,
+            table_card, orient="vertical", command=self.duplicate_filter_tree.yview
         )
         self.duplicate_filter_tree.configure(yscrollcommand=sb.set)
         self.duplicate_filter_tree.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
+        TreeviewTableHelper.enable_selection_checkboxes(self.duplicate_filter_tree)
         self._bind_duplicates_table_events()
 
     def _bind_duplicates_table_events(self) -> None:
         """Associe les événements souris, menu contextuel et clavier au tableau."""
         me: Any = self
         tree = self.duplicate_filter_tree
-        TreeviewTableHelper.bind_trackpad_safe_toggle(
-            tree, me._toggle_duplicate_row_by_id
-        )
+        tree.bind("<Double-1>", self._preview_selected_duplicate_file)
+        tree.bind("<Return>", self._preview_selected_duplicate_file)
         TreeviewTableHelper.bind_row_context_menu(
             tree,
             lambda sel: [
+                ("Aperçu rapide (20 lignes)", self._preview_selected_duplicate_file),
+                None,
                 (
                     f"✓ Garder ({len(sel)})",
                     lambda: me._set_selected_duplicates_state(True),

@@ -29,10 +29,13 @@ class EmailArchiveIndexCache:
 
     @classmethod
     def set_progress_callback(
-        cls, callback: Optional[Callable[[str, int, int], None]]
+        cls,
+        callback: Optional[Callable[..., None]],
+        slots_callback: Optional[Callable[[Dict[int, str]], None]] = None,
     ) -> None:
-        """Définit le rappel de progression sur le thread de chargement actif."""
+        """Définit le rappel de progression et de slots sur le thread actif."""
         cls._TLS.progress_cb = callback
+        cls._TLS.slots_cb = slots_callback
 
     @classmethod
     def notify_progress(cls, message: str, current: int = 0, total: int = 0) -> None:
@@ -43,6 +46,16 @@ class EmailArchiveIndexCache:
                 cb(message, current, total)
             except TypeError:
                 cb(message)
+            except Exception:
+                pass
+
+    @classmethod
+    def notify_worker_slots(cls, slots: Dict[int, str]) -> None:
+        """Notifie l'état courant des emplacements fixes par thread."""
+        cb = getattr(cls._TLS, "slots_cb", None)
+        if callable(cb):
+            try:
+                cb(dict(slots))
             except Exception:
                 pass
 
@@ -168,82 +181,92 @@ class EmailArchiveIndexCache:
         return meta
 
     @classmethod
-    def _format_parallel_status(
-        cls, done_labels: List[str], total_targets: int, active_msg: str
-    ) -> str:
-        """Construit un libellé persistant listant les archives déjà analysées."""
-        done_txt: str = ""
-        if done_labels:
-            preview = ", ".join(done_labels[-4:])
-            more = f" (+{len(done_labels) - 4})" if len(done_labels) > 4 else ""
-            done_txt = f" — Analysées : {preview}{more}"
-        return f"[{len(done_labels)}/{total_targets} terminées] {active_msg}{done_txt}"
+    def _alloc_slot(
+        cls, lock: threading.Lock, busy_slots: set[int], max_slots: int
+    ) -> int:
+        """Alloue le premier emplacement fixe libre pour un thread."""
+        with lock:
+            for idx in range(max_slots):
+                if idx not in busy_slots:
+                    busy_slots.add(idx)
+                    return idx
+        return 0
+
+    @classmethod
+    def _emit_parallel_step(cls, ctx: Dict[str, Any], detail_msg: str) -> None:
+        """Émet les emplacements fixes et la progression globale monotone."""
+        with ctx["lock"]:
+            done_cnt: int = len(ctx["done_labels"])
+            snap_slots = dict(ctx["slot_texts"])
+        total_targets: int = ctx["total_targets"]
+        if callable(ctx["slots_cb"]):
+            ctx["slots_cb"](snap_slots)
+        if callable(ctx["parent_cb"]):
+            ctx["parent_cb"](
+                f"[{done_cnt}/{total_targets}] {detail_msg}",
+                done_cnt,
+                total_targets,
+            )
 
     @classmethod
     def _inspect_parallel_worker(
-        cls,
-        workspace_root: str,
-        fp: str,
-        total_targets: int,
-        done_labels: List[str],
-        lock: threading.Lock,
-        parent_cb: Optional[Callable[[str, int, int], None]],
+        cls, workspace_root: str, fp: str, ctx: Dict[str, Any]
     ) -> Dict[str, Any]:
-        """Exécute inspect_cached sur un thread worker avec suivi partagé."""
+        """Exécute inspect_cached sur un thread worker avec emplacement fixe."""
+        slot_idx: int = cls._alloc_slot(ctx["lock"], ctx["busy_slots"], ctx["workers"])
+        fname: str = os.path.basename(fp)
 
-        def _wrapped_cb(msg: str, cur: int = 0, tot: int = 0) -> None:
-            """Relaye la progression enrichie du bilan des archives terminées."""
-            if callable(parent_cb):
-                with lock:
-                    full = cls._format_parallel_status(done_labels, total_targets, msg)
-                parent_cb(full, cur, tot)
+        def _wrapped_cb(msg: str, _cur: int = 0, _tot: int = 0) -> None:
+            """Met à jour l'emplacement du thread et la progression globale."""
+            with ctx["lock"]:
+                ctx["slot_texts"][slot_idx] = f"[Thread {slot_idx + 1}] {msg}"
+            cls._emit_parallel_step(ctx, msg)
 
-        cls.set_progress_callback(_wrapped_cb if parent_cb else None)
+        cls.set_progress_callback(_wrapped_cb)
         try:
+            _wrapped_cb(f"Ouverture de {fname}...", 0, 0)
             meta = cls.inspect_cached(workspace_root, fp)
         finally:
             cls.set_progress_callback(None)
-        with lock:
+        with ctx["lock"]:
             tot_m: int = int(meta.get("total_messages", 0) or 0)
-            done_labels.append(f"✓ {os.path.basename(fp)} ({tot_m} msgs)")
-            if callable(parent_cb):
-                status_end = cls._format_parallel_status(
-                    done_labels, total_targets, "Finalisation..."
-                )
-                parent_cb(status_end, len(done_labels), total_targets)
+            ctx["done_labels"].append(f"✓ {fname} ({tot_m} msgs)")
+            ctx["slot_texts"].pop(slot_idx, None)
+            ctx["busy_slots"].discard(slot_idx)
+        cls._emit_parallel_step(ctx, "Finalisation...")
         return meta
 
     @classmethod
     def inspect_many_cached(
         cls, workspace_root: str, file_paths: Iterable[str]
     ) -> Dict[str, Dict[str, Any]]:
-        """Indexe en parallèle plusieurs archives e-mails et retourne {chemin: meta}."""
+        """Indexe en parallèle plusieurs archives e-mails avec slots fixes."""
         targets: List[str] = [fp for fp in file_paths if cls.is_email_archive(fp)]
         if not targets:
             return {}
-        parent_cb = getattr(cls._TLS, "progress_cb", None)
         workers: int = min(len(targets), max(1, min(4, os.cpu_count() or 2)))
+        ctx: Dict[str, Any] = {
+            "lock": threading.Lock(),
+            "busy_slots": set(),
+            "slot_texts": {},
+            "done_labels": [],
+            "workers": workers,
+            "total_targets": len(targets),
+            "parent_cb": getattr(cls._TLS, "progress_cb", None),
+            "slots_cb": getattr(cls._TLS, "slots_cb", None),
+        }
         results: Dict[str, Dict[str, Any]] = {}
-        done_labels: List[str] = []
-        lock = threading.Lock()
         with ThreadPoolExecutor(max_workers=workers) as pool:
             fut_map = {
-                pool.submit(
-                    cls._inspect_parallel_worker,
-                    workspace_root,
-                    fp,
-                    len(targets),
-                    done_labels,
-                    lock,
-                    parent_cb,
-                ): fp
+                pool.submit(cls._inspect_parallel_worker, workspace_root, fp, ctx): fp
                 for fp in targets
             }
             for fut in as_completed(fut_map):
                 results[fut_map[fut]] = fut.result()
-        if workspace_root and done_labels:
+        if workspace_root and ctx["done_labels"]:
             ws_k = os.path.normcase(os.path.realpath(workspace_root))
             cls._LAST_SUMMARY_BY_ROOT[ws_k] = (
-                f"Archives analysées ({len(done_labels)}) : " + ", ".join(done_labels)
+                f"Archives analysées ({len(ctx['done_labels'])}) : "
+                + ", ".join(ctx["done_labels"])
             )
         return results

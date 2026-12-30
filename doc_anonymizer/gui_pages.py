@@ -14,6 +14,7 @@ from doc_anonymizer.gui_gate_documents_pages import (
     configure_links_tree,
 )
 from doc_anonymizer.gui_gate_mixin import GuiGateMixin
+from doc_anonymizer.gui_loading_banner import create_loading_banner
 from doc_anonymizer.gui_pages_filters import GuiPagesFiltersMixin
 from doc_anonymizer.gui_pages_secondary import GuiSecondaryPagesMixin
 from doc_anonymizer.gui_widgets import (
@@ -143,6 +144,11 @@ class GuiPagesMixin(
         )
         lbl_ds.pack(anchor="w", pady=(0, 4))
         register_scalable_font(lbl_ds, "Segoe UI", 9, "bold")
+        (
+            self.step1_loading_box,
+            self.step1_loading_text_var,
+            self.step1_loading_pbar,
+        ) = create_loading_banner(card, "Analyse et classement des pièces déposées...")
         self.zip_warning_var = tk.StringVar(value="")
         self.lbl_zip_warn = tk.Label(
             card,
@@ -161,6 +167,7 @@ class GuiPagesMixin(
             highlightbackground=UI_COLORS["border"],
             highlightthickness=1,
         )
+        self.docs_links_box = box
         box.pack(fill="both", expand=True, pady=(2, 0))
         self._configure_links_tree(box)
         self._build_documents_nav_bar(page, use_ctk)

@@ -6,9 +6,12 @@ import os
 import sys
 import threading
 import tkinter as tk
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
-from doc_anonymizer.gui_loading_banner import set_loading_banner_state
+from doc_anonymizer.gui_loading_banner import (
+    set_loading_banner_state,
+    update_banner_worker_slots,
+)
 from doc_anonymizer.gui_table_utils import make_throttled_ui_progress
 
 
@@ -20,9 +23,14 @@ class GuiChatLoaderMixin:
     status_var: tk.StringVar
 
     def _set_chats_loading_visual(
-        self, active: bool, msg: str = "", cur: int = 0, tot: int = 0
+        self,
+        active: bool,
+        msg: str = "",
+        cur: int = 0,
+        tot: int = 0,
+        worker_slots: Optional[Dict[int, str]] = None,
     ) -> None:
-        """Affiche ou masque la barre de progression animée de l'étape 4."""
+        """Affiche ou masque la barre de progression unifiée de l'étape 4."""
         if hasattr(self, "chats_loading_box"):
             prog = (cur, tot) if tot > 0 else None
             set_loading_banner_state(
@@ -31,7 +39,9 @@ class GuiChatLoaderMixin:
                 self.chats_loading_pbar,  # type: ignore[attr-defined]
                 active=active,
                 message=msg,
+                before_widget=getattr(self, "chats_filter_bars_anchor", None),
                 progress=prog,
+                worker_slots=worker_slots,
             )
 
     def _apply_loaded_chat_data(
@@ -73,7 +83,7 @@ class GuiChatLoaderMixin:
         if hasattr(self, "chat_files_summary_var"):
             sum_var = self.chat_files_summary_var  # type: ignore[attr-defined]
             sum_var.set(msg_load)
-        self._set_chats_loading_visual(True, msg_load)
+        self._set_chats_loading_visual(True, msg_load, 0, 0, worker_slots={})
         bg_fn = getattr(self, "_set_background_task", None)
         if bg_fn is not None:
             bg_fn("chats_load", msg_load)
@@ -85,16 +95,34 @@ class GuiChatLoaderMixin:
             self, lambda m, c, t: self._set_chats_loading_visual(True, m, c, t)
         )
 
+        def _on_slots(slots: Dict[int, str]) -> None:
+            """Met à jour les emplacements fixes par thread actif sur l'UI."""
+            if not getattr(self, "_closing", False) and hasattr(self, "after"):
+                try:
+                    self.after(
+                        0,
+                        lambda s=dict(slots): (
+                            update_banner_worker_slots(
+                                self.chats_loading_box,
+                                s,  # type: ignore[attr-defined]
+                            )
+                            if hasattr(self, "chats_loading_box")
+                            else None
+                        ),
+                    )  # type: ignore[attr-defined]
+                except (RuntimeError, tk.TclError):
+                    pass
+
         def _bg() -> None:
             """Inspecte les exports chats hors du thread principal."""
-            EmailArchiveIndexCache.set_progress_callback(on_prog)
+            EmailArchiveIndexCache.set_progress_callback(on_prog, _on_slots)
             try:
                 c_files = self.controller.list_chat_export_files(ini_path)
                 c_items = self.controller.load_chat_conversation_filter_items(ini_path)
             except Exception:
                 c_files, c_items = [], []
             finally:
-                EmailArchiveIndexCache.set_progress_callback(None)
+                EmailArchiveIndexCache.set_progress_callback(None, None)
 
             def _ui() -> None:
                 """Finalise le chargement sur le thread Tkinter."""

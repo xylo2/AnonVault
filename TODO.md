@@ -17,12 +17,6 @@
 
 ## Reste à faire (Prochaines étapes par ordre de criticité)
 
-### Lot 2 bis (UX & SUIVI) — Progression unifiée & Harmonie des tableaux
-* **Commande d'export :**
-  `export AnonVault -m code -s TODO.md doc_anonymizer/email_archive_scanner.py doc_anonymizer/gui_loading_banner.py doc_anonymizer/gui_runner_progress_mixin.py doc_anonymizer/gui_contact_setup_page.py doc_anonymizer/gui_contact_actions_mixin.py doc_anonymizer/gui_duplicates_page.py doc_anonymizer/gui_sms_filter_page.py doc_anonymizer/gui_deanon_page_mixin.py doc_anonymizer/gui_dossier_builder_page.py`
-- [ ] **[Arbitrage validé — `SPECIFICATIONS_FONCTIONNELLES.md` §2.4]** Déployer un composant d'avancement identique sur toutes les étapes longues (Étapes 1, 2, 3, 4 et 6) : barre de progression globale croissante (sans jamais reculer) + 1 emplacement fixe par fichier actif en parallèle (1 par thread) sans clignotement.
-- [ ] **[Arbitrage validé — `SPECIFICATIONS_FONCTIONNELLES.md` §3.1]** Généraliser la règle **Double-clic / Entrée = Aperçu (ou édition à l'Étape 9)** et **Espace = Basculer le statut** à tous les tableaux (Étapes 1, 1 bis, 2 avec nouvelle modale d'aperçu contact/source, 3, 4, 7, 9 et 10).
-
 ### Lot 3 — Architecture : Suppression des rustines et façades transitoires (Option A)
 * **Commandes d'export :**
   - `export AnonVault -m code -s TODO.md tools/check_code_rules.py tools/fix_docs_and_svg_urls.py tools/run_tests_clip.py doc_anonymizer/gui_widgets.py doc_anonymizer/gui_dropdown.py doc_anonymizer/gui_startup_error.py doc_anonymizer/power_manager.py doc_anonymizer/deanon_vault.py doc_anonymizer/contact_grouping_service.py doc_anonymizer/sibling_bootstrap.py`

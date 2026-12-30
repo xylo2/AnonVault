@@ -1,18 +1,25 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Suivi de progression, logs et compteurs de protection (Étape 6)."""
+"""Suivi de progression monotone, slots workers et compteurs (Étape 6)."""
 
-import json
 import re
 import tkinter as tk
 from typing import Any, Optional
-from doc_anonymizer.gui_run_page_builder import update_run_progress_visual
+from doc_anonymizer.gui_run_page_builder import (
+    update_run_progress_visual,
+    update_run_worker_slots,
+)
+from doc_anonymizer.gui_runner_progress_helpers import (
+    append_log_to_widget,
+    apply_live_stats_line,
+    apply_worker_slots_line,
+)
 from doc_anonymizer.log_sanitizer import TechnicalLogSanitizer
 
 
 class GuiRunnerProgressMixin:
-    """Gère la barre de progression, les tuiles statistiques et le journal."""
+    """Gère la barre monotone, les emplacements threads et le journal."""
 
     INVENTORY_LINE_RE = re.compile(r"^Inventaire\s*:\s*(\d+)\s*fichier\(s\)")
     READING_LINE_RE = re.compile(r"^\[(\d+)/(\d+)\]\s*Lecture en cours\s*:\s*(.+)$")
@@ -20,6 +27,7 @@ class GuiRunnerProgressMixin:
     PROGRESS_LINE_RE = re.compile(r"^\[(\d+)/(\d+)\]\s*Extrait\s*:\s*(.+)$")
     ANON_PROGRESS_RE = re.compile(r"^\[Anonymisation\s+(\d+)/(\d+)\]\s*(.+)$")
     STATS_LIVE_PREFIX = "[STATS_LIVE]"
+    WORKER_SLOTS_PREFIX = "[WORKER_SLOTS]"
 
     controller: Any
     current_ini_var: tk.StringVar
@@ -49,37 +57,32 @@ class GuiRunnerProgressMixin:
     def _set_run_progress_visual(
         self, badge: str, detail: str, pct: int, state: str = "running"
     ) -> None:
-        """Met à jour le bandeau d'avancement contrasté de l'Étape 6."""
+        """Met à jour le bandeau d'avancement monotone de l'Étape 6."""
+        if state == "idle":
+            self._last_run_pct = 0
+            self._last_run_phase = ""
+        elif state == "done":
+            self._last_run_pct = 100
+        else:
+            prev_pct: int = int(getattr(self, "_last_run_pct", 0))
+            if badge == getattr(self, "_last_run_phase", ""):
+                pct = max(prev_pct, int(pct))
+            self._last_run_pct = int(pct)
+            self._last_run_phase = badge
+        if state in ("idle", "done"):
+            update_run_worker_slots(self, dict())
         update_run_progress_visual(self, badge, detail, pct, state=state)
 
     def _toggle_log_panel(self) -> None:
         """Affiche ou masque le journal détaillé d'exécution."""
         self._ensure_run_page_ready()
+        self.log_visible = not bool(getattr(self, "log_visible", False))
         log_widget = getattr(self, "log_text", None)
-        if log_widget is None:
-            return
-        self.log_visible = not self.log_visible
-        if self.log_visible:
-            log_widget.pack(fill="both", expand=True, pady=(0, 8))
-        else:
-            log_widget.pack_forget()
-
-    def _apply_live_stats_line(self, stripped: str) -> bool:
-        """Met à jour en direct les 5 tuiles depuis [STATS_LIVE]."""
-        if not stripped.startswith(self.STATS_LIVE_PREFIX):
-            return False
-        self._ensure_run_page_ready()
-        raw_json: str = stripped[len(self.STATS_LIVE_PREFIX) :].strip()
-        try:
-            data = json.loads(raw_json)
-        except (ValueError, json.JSONDecodeError):
-            return True
-        stat_map = getattr(self, "stat_vars", None)
-        if isinstance(data, dict) and isinstance(stat_map, dict):
-            for k in ("docs", "names", "coords", "ids", "locs"):
-                if k in data and k in stat_map:
-                    stat_map[k].set(str(int(data[k])))
-        return True
+        if log_widget is not None:
+            if self.log_visible:
+                log_widget.pack(fill="both", expand=True, pady=(0, 8))
+            else:
+                log_widget.pack_forget()
 
     def _cancel_startup_progress_timer(self) -> None:
         """Annule le timer d'animation initiale de la barre de progression."""
@@ -118,12 +121,11 @@ class GuiRunnerProgressMixin:
             self._startup_prog_after_id = None
 
     def _sync_pipeline_bg_banner(self, summary: str) -> None:
-        """N'affiche la bannière haute que si l'utilisateur a quitté l'écran Étape 6."""
+        """N'affiche la bannière haute que si l'utilisateur a quitté l'Étape 6."""
         bg_fn = getattr(self, "_set_background_task", None)
-        if bg_fn is None:
-            return
-        on_run_page: bool = getattr(self, "active_page_key", "") == "run"
-        bg_fn("pipeline_run", "" if on_run_page else summary)
+        if bg_fn is not None:
+            on_run_page: bool = getattr(self, "active_page_key", "") == "run"
+            bg_fn("pipeline_run", "" if on_run_page else summary)
 
     def _update_phase_progress_ui(
         self,
@@ -133,18 +135,20 @@ class GuiRunnerProgressMixin:
         item_name: str,
         in_flight: bool = False,
     ) -> None:
-        """Synchronise la barre de progression, le libellé et la bannière."""
+        """Synchronise la barre monotone par phase, le libellé et la bannière."""
         self._ensure_run_page_ready()
         self._cancel_startup_progress_timer()
         safe_item: str = self._sanitize_technical_log(item_name)
         done_i: int = max(0, cur_i - 1) if in_flight else cur_i
-        pct: float = min(100.0, max(1.0, (done_i / max(1, tot_i)) * 100.0))
-        pct_int: int = int(round(pct))
-        self._last_run_pct = pct_int
+        pct_int: int = int(
+            round(min(100.0, max(1.0, (done_i / max(1, tot_i)) * 100.0)))
+        )
+        if phase_label.upper() == getattr(self, "_last_run_phase", ""):
+            pct_int = max(int(getattr(self, "_last_run_pct", 0)), pct_int)
         prog = getattr(self, "progress", None)
         if prog is not None:
             prog.stop()
-            prog.configure(mode="determinate", maximum=100.0, value=pct)
+            prog.configure(mode="determinate", maximum=100.0, value=float(pct_int))
         self._set_run_progress_visual(
             phase_label.upper(),
             f"{phase_label} : {pct_int} % ({cur_i}/{tot_i}) — {safe_item}",
@@ -155,15 +159,6 @@ class GuiRunnerProgressMixin:
             self._sync_pipeline_bg_banner(
                 f"{phase_label} : {pct_int} % ({cur_i}/{tot_i})"
             )
-
-    def _append_log_to_widget(self, safe_line: str) -> None:
-        """Écrit une ligne anonymisée dans la zone de journal défilante."""
-        log_widget = getattr(self, "log_text", None)
-        if log_widget is not None:
-            log_widget.configure(state="normal")
-            log_widget.insert("end", safe_line + "\n")
-            log_widget.see("end")
-            log_widget.configure(state="disabled")
 
     def _handle_log_progress_match(self, stripped: str) -> bool:
         """Traite les motifs d'inventaire, lecture, extraction et passe 2."""
@@ -208,7 +203,9 @@ class GuiRunnerProgressMixin:
         """Ajoute une ligne anonymisée au journal et met à jour l'état."""
         self._ensure_run_page_ready()
         stripped: str = line.strip()
-        if self._apply_live_stats_line(stripped):
+        if apply_worker_slots_line(self, stripped, self.WORKER_SLOTS_PREFIX):
+            return
+        if apply_live_stats_line(self, stripped, self.STATS_LIVE_PREFIX):
             return
         if stripped.startswith(self.READING_DETAIL_PREFIX):
             detail: str = self._sanitize_technical_log(
@@ -218,7 +215,7 @@ class GuiRunnerProgressMixin:
                 "LECTURE", f"Lecture : {detail}", int(getattr(self, "_last_run_pct", 8))
             )
             return
-        self._append_log_to_widget(self._sanitize_technical_log(line))
+        append_log_to_widget(self, self._sanitize_technical_log(line))
         self._handle_log_progress_match(stripped)
 
     def _refresh_dashboard_cards(self) -> None:
@@ -232,16 +229,15 @@ class GuiRunnerProgressMixin:
         docs_val: int = int(
             stats.get("documents_traites", stats.get("documents_extraits", 0))
         )
-        pairs = (
-            ("docs", None),
-            ("names", "noms_masques"),
-            ("coords", "coordonnees_masquees"),
-            ("ids", "identifiants_masques"),
-            ("locs", "lieux_dates_masques"),
-        )
         stat_map = getattr(self, "stat_vars", None)
         if isinstance(stat_map, dict):
-            for k_ui, k_st in pairs:
+            for k_ui, k_st in (
+                ("docs", None),
+                ("names", "noms_masques"),
+                ("coords", "coordonnees_masquees"),
+                ("ids", "identifiants_masques"),
+                ("locs", "lieux_dates_masques"),
+            ):
                 if k_ui in stat_map:
                     stat_map[k_ui].set(
                         str(docs_val if k_st is None else int(stats.get(k_st, 0)))
