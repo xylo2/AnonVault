@@ -7,25 +7,7 @@ from tkinter import ttk
 import unittest
 from desktop_app_kit.tree_columns import TreeviewColumnLayoutManager
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
-from doc_anonymizer.gui_widgets import (
-    AccessibleTooltip,
-    CleanDropdown,
-    CleanSegmentedTabs,
-    UI_COLORS,
-    UI_FONT_SCALE,
-    configure_ttk_styles,
-    make_card,
-    make_modern_dropdown,
-    make_modern_entry,
-    make_stat_tile,
-    make_styled_button,
-    make_widget_keyboard_accessible,
-    register_scalable_font,
-    scaled_size,
-    set_button_enabled_style,
-    set_screen_reader_mode,
-    set_ui_font_scale,
-)
+from desktop_app_kit import AccessibleTooltip, CleanDropdown, CleanSegmentedTabs, UI_COLORS, UI_FONT_SCALE, configure_ttk_styles, make_card, make_modern_dropdown, make_modern_entry, make_stat_tile, make_styled_button, make_widget_keyboard_accessible, register_scalable_font, scaled_size, set_button_enabled_style, set_screen_reader_mode, set_ui_font_scale
 
 
 class TestCoverageGuiInternals(unittest.TestCase):

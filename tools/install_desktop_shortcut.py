@@ -9,13 +9,7 @@ ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path  # noqa: E402
-
-ensure_sibling_path("DesktopAppKit")
-
-from desktop_app_kit.desktop_shortcut import (  # noqa: E402
-    DesktopShortcutInstaller,
-)
+from desktop_app_kit.desktop_shortcut import DesktopShortcutInstaller
 
 
 def _prepare_cache_busted_ico(assets_dir: str, ico_path: str) -> str:

@@ -11,7 +11,7 @@ from doc_anonymizer.gui_source_preview_dialog import (
     extract_source_preview_lines,
 )
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     UI_COLORS,
     make_card,
     make_modern_dropdown,

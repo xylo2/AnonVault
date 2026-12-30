@@ -14,7 +14,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
-from doc_anonymizer.gui_widgets import set_ui_font_scale
+from desktop_app_kit import set_ui_font_scale
 import gui_anonymizer
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 

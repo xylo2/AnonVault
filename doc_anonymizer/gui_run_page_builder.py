@@ -6,11 +6,8 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict, List, Tuple
 from doc_anonymizer.gui_loading_banner import MAX_WORKER_SLOTS
-from doc_anonymizer.gui_widgets import (
-    bind_responsive_wraplength,
-    register_scalable_font,
-    scaled_size,
-)
+from desktop_app_kit import register_scalable_font, scaled_size
+from doc_anonymizer.gui_table_utils import bind_responsive_wraplength
 
 PROGRESS_STATE_PALETTE: Dict[str, Tuple[str, str, str, str]] = {
     "idle": ("#f8fafc", "#cbd5e1", "#e2e8f0", "#334155"),

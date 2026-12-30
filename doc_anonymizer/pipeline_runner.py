@@ -28,7 +28,7 @@ from doc_anonymizer.pipeline_pool_helpers import (
     run_optional_pdf_redaction,
     save_extraction_dashboard_state,
 )
-from doc_anonymizer.power_manager import SystemSleepInhibitor
+from desktop_app_kit.power_manager import SystemSleepInhibitor
 
 
 class DocAnonymizerPipelineRunner:

@@ -5,14 +5,8 @@
 
 import tkinter as tk
 from typing import Any, Callable, Dict, List, Tuple
-from doc_anonymizer import gui_widgets as _gw
-from doc_anonymizer.gui_widgets import (
-    HAS_CTK,
-    UI_COLORS,
-    ctk,
-    register_scalable_font,
-    scaled_size,
-)
+import desktop_app_kit as _gw
+from desktop_app_kit import HAS_CTK, UI_COLORS, ctk, register_scalable_font, scaled_size
 
 
 def _create_sidebar_step_btn(

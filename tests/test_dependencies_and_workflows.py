@@ -5,11 +5,9 @@
 import os
 import re
 import unittest
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
+from text_anonymizer.config import AnonymizerConfig
 
 ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ensure_sibling_path("TextAnonymizer")
-from text_anonymizer.config import AnonymizerConfig  # noqa: E402
 
 
 class TestDependenciesAndWorkflows(unittest.TestCase):
@@ -52,13 +50,17 @@ class TestDependenciesAndWorkflows(unittest.TestCase):
             "doc_anonymizer/deanon_vault.py",
             "doc_anonymizer/residual_name_scanner.py",
             "doc_anonymizer/contact_grouping_service.py",
+            "doc_anonymizer/gui_widgets.py",
+            "doc_anonymizer/gui_dropdown.py",
+            "doc_anonymizer/gui_startup_error.py",
+            "doc_anonymizer/power_manager.py",
+            "doc_anonymizer/sibling_bootstrap.py",
         )
         for obs_rel in obsolete_rel_paths:
             self.assertFalse(
                 os.path.exists(os.path.join(ROOT_DIR, obs_rel)),
                 f"Fichier obsolète détecté : {obs_rel}",
             )
-
     def test_requirements_external_libraries_and_versions(self) -> None:
         """Valide les dépendances externes et paquets requis dans requirements.txt."""
         req_path: str = os.path.join(ROOT_DIR, "requirements.txt")

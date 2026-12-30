@@ -7,7 +7,7 @@ import os
 import tempfile
 import tkinter as tk
 import unittest
-from doc_anonymizer import gui_widgets as _gw
+import desktop_app_kit as _gw
 from doc_anonymizer.config_manager import PipelineConfig
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 

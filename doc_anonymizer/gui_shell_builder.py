@@ -5,12 +5,12 @@
 
 import tkinter as tk
 from typing import Any
-from doc_anonymizer import gui_widgets as _gw
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     UI_COLORS,
     make_styled_button,
     register_scalable_font,
     scaled_size,
+    theme as _dak_theme,
 )
 
 
@@ -18,7 +18,7 @@ def build_header_zoom_controls(host: Any, header: tk.Frame) -> None:
     """Construit les boutons de zoom texte A- / 100 % / A+."""
     zoom_bar = tk.Frame(header, bg=UI_COLORS["card"])
     zoom_bar.pack(side="right", padx=(8, 0))
-    init_pct: str = f"{int(round(_gw.UI_FONT_SCALE * 100))} %"
+    init_pct: str = f"{int(round(_dak_theme.UI_FONT_SCALE * 100))} %"
     host.btn_zoom_out = make_styled_button(
         zoom_bar,
         text="A-",

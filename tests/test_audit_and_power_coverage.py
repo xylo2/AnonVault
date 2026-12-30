@@ -11,7 +11,7 @@ from unittest.mock import patch
 from doc_anonymizer.audit_state_manager import AuditAndStateManager
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_rules_loader import ContactRulesLoader
-from doc_anonymizer.power_manager import SystemSleepInhibitor
+from desktop_app_kit.power_manager import SystemSleepInhibitor
 
 
 class TestAuditAndPowerCoverage(unittest.TestCase):

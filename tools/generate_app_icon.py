@@ -11,13 +11,7 @@ ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path  # noqa: E402
-
-ensure_sibling_path("DesktopAppKit")
-
-from desktop_app_kit.app_icon import (  # noqa: E402
-    AppIconGenerator as _KitAppIconGenerator,
-)
+from desktop_app_kit.app_icon import AppIconGenerator as _KitAppIconGenerator
 
 
 class AppIconGenerator(_KitAppIconGenerator):

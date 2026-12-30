@@ -5,7 +5,7 @@
 
 import tkinter as tk
 from typing import Any, Dict
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     UI_COLORS,
     make_card,
     make_modern_dropdown,

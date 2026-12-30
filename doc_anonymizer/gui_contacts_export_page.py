@@ -6,9 +6,9 @@ import os
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from typing import Any, Dict, List
-from doc_anonymizer import gui_widgets as _gw
+import desktop_app_kit as _gw
 from doc_anonymizer.clean_contacts_exporter import CleanContactsRosterExporter
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     HAS_CTK,
     UI_COLORS,
     ctk,

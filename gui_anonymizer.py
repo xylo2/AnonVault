@@ -17,25 +17,18 @@ ROOT_DIR: str = os.path.dirname(os.path.abspath(__file__))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-from doc_anonymizer import gui_widgets as _gw
+import desktop_app_kit as _gw
 from doc_anonymizer.gui_audit_export_mixin import GuiAuditExportMixin
 from doc_anonymizer.gui_controller import AnonymizerGuiController
 from doc_anonymizer.gui_navigation_mixin import GuiNavigationMixin
 from doc_anonymizer.gui_pages import GuiPagesMixin
 from doc_anonymizer.gui_runner_mixin import GuiRunnerMixin
-from doc_anonymizer.gui_startup_error import (
+from desktop_app_kit.startup_error import (
     run_with_optional_error_dialog as _run_with_optional_error_dialog,
     show_startup_error_dialog as _show_startup_error_dialog,
 )
 from doc_anonymizer.gui_tables_mixin import GuiTablesMixin
-from doc_anonymizer.gui_widgets import (
-    HAS_CTK,
-    UI_COLORS,
-    configure_ttk_styles,
-    ctk,
-    load_saved_ui_font_scale,
-    set_screen_reader_mode,
-)
+from desktop_app_kit import HAS_CTK, UI_COLORS, configure_ttk_styles, ctk, load_saved_ui_font_scale, set_screen_reader_mode
 from doc_anonymizer.gui_window_lifecycle import GuiWindowLifecycleMixin
 
 _ENV_SR: str = os.environ.get("ANONYMIZER_SCREEN_READER", "").strip().lower()
@@ -188,7 +181,8 @@ class AnonymizerGuiApp(
 
 def show_startup_error_dialog(exc: BaseException, details: str) -> None:
     """Affiche une boîte de dialogue en cas d'erreur critique au démarrage."""
-    _show_startup_error_dialog(exc, details, ROOT_DIR)
+    _ico = os.path.join(ROOT_DIR, "assets", "anonvault_icon.ico")
+    _show_startup_error_dialog(exc, details, app_title="AnonVault — Pièces protégées", ico_path=_ico)
 
 
 def _run_app_loop() -> None:
@@ -203,8 +197,12 @@ def _run_app_loop() -> None:
 
 def run_with_optional_error_dialog(enable_gui_errors: bool = False) -> int:
     """Exécute l'application avec capture optionnelle des exceptions de démarrage."""
+    _ico = os.path.join(ROOT_DIR, "assets", "anonvault_icon.ico")
     return _run_with_optional_error_dialog(
-        _run_app_loop, ROOT_DIR, enable_gui_errors=enable_gui_errors
+        _run_app_loop,
+        enable_gui_errors=enable_gui_errors,
+        app_title="AnonVault — Pièces protégées",
+        ico_path=_ico,
     )
 
 

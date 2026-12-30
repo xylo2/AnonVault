@@ -9,7 +9,7 @@ from tkinter import messagebox
 from typing import Any, Callable, Dict, List, Tuple
 from doc_anonymizer.gui_page_titles import PAGE_TITLES
 from doc_anonymizer.gui_sidebar_mixin import GuiSidebarMixin
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     ScrollablePageContainer,
     UI_COLORS,
     register_scalable_font,

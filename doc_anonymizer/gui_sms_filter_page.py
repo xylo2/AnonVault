@@ -4,10 +4,10 @@
 
 import tkinter as tk
 from typing import Any, Dict, List, Optional, Tuple
-from doc_anonymizer import gui_widgets as _gw
+import desktop_app_kit as _gw
 from doc_anonymizer.gui_loading_banner import create_loading_banner
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     CleanSegmentedTabs,
     HAS_CTK,
     UI_COLORS,

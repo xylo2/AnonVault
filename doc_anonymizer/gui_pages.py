@@ -5,7 +5,7 @@
 
 import tkinter as tk
 from typing import Any, Dict
-from doc_anonymizer import gui_widgets as _gw
+import desktop_app_kit as _gw
 from doc_anonymizer.gui_contacts_export_page import GuiContactsExportPageMixin
 from doc_anonymizer.gui_gate_documents_pages import (
     build_gate_license_card,
@@ -17,7 +17,7 @@ from doc_anonymizer.gui_gate_mixin import GuiGateMixin
 from doc_anonymizer.gui_loading_banner import create_loading_banner
 from doc_anonymizer.gui_pages_filters import GuiPagesFiltersMixin
 from doc_anonymizer.gui_pages_secondary import GuiSecondaryPagesMixin
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     HAS_CTK,
     UI_COLORS,
     ctk,

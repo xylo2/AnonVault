@@ -5,15 +5,15 @@
 import tkinter as tk
 from doc_anonymizer.gui_loading_banner import create_loading_banner
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     UI_COLORS,
-    bind_responsive_wraplength,
     make_card,
     make_modern_entry,
     make_styled_button,
     register_scalable_font,
     scaled_size,
 )
+from doc_anonymizer.gui_table_utils import bind_responsive_wraplength
 
 
 def _build_contact_search_strip(host: object, bar_actions: tk.Frame) -> None:

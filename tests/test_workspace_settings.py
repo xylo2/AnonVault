@@ -14,7 +14,7 @@ if ROOT_DIR not in sys.path:
 
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.gui_controller import AnonymizerGuiController
-from doc_anonymizer.gui_widgets import set_ui_font_scale
+from desktop_app_kit import set_ui_font_scale
 from doc_anonymizer.workspace_settings_dialog import (
     WorkspaceSettingsDialog,
     WorkspaceSettingsManager,

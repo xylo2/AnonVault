@@ -18,7 +18,7 @@ from doc_anonymizer.audit_review_service import AuditReviewService
 from doc_anonymizer.deanon_catalog_loader import DeanonCatalogLoader
 from doc_anonymizer.deanon_file_io import DeanonFileIO
 from doc_anonymizer.gui_duplicate_table_mixin import GuiDuplicateTableMixin
-from doc_anonymizer.power_manager import SystemSleepInhibitor
+from desktop_app_kit.power_manager import SystemSleepInhibitor
 from tools import install_desktop_shortcut as ids
 
 

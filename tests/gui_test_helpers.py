@@ -15,7 +15,7 @@ if os.name != "nt" and sys.__stderr__ is not None:
 
 os.environ.setdefault("ANONYMIZER_SCREEN_READER", "1")
 import gui_anonymizer  # noqa: E402
-from doc_anonymizer.gui_widgets import set_screen_reader_mode  # noqa: E402
+from desktop_app_kit import set_screen_reader_mode
 
 _BOOT_DIR: str = ""
 _SHARED_APP: Optional[gui_anonymizer.AnonymizerGuiApp] = None

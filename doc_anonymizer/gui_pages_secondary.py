@@ -5,7 +5,7 @@
 
 import tkinter as tk
 from typing import Any, Dict
-from doc_anonymizer import gui_widgets as _gw
+import desktop_app_kit as _gw
 from doc_anonymizer.gui_audit_page import GuiAuditPageMixin
 from doc_anonymizer.gui_deanon_page_mixin import GuiDeanonPageMixin
 from doc_anonymizer.gui_dossier_builder_page import GuiDossierBuilderPageMixin
@@ -16,7 +16,7 @@ from doc_anonymizer.gui_mode_cards_helper import (
     build_tk_mode_card,
 )
 from doc_anonymizer.gui_run_page_builder import build_run_progress_panel
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     HAS_CTK,
     UI_COLORS,
     ctk,

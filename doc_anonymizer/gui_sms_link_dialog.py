@@ -5,7 +5,7 @@
 import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import Any, Callable, Dict, List, Optional
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     UI_COLORS,
     make_modern_entry,
     make_styled_button,

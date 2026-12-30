@@ -5,13 +5,13 @@
 import tkinter as tk
 from tkinter import ttk
 from typing import Callable, Dict, List, Optional
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     UI_COLORS,
-    bind_responsive_wraplength,
     make_styled_button,
     register_scalable_font,
     scaled_size,
 )
+from doc_anonymizer.gui_table_utils import bind_responsive_wraplength
 
 
 class SmsConversationPreviewDialog(tk.Toplevel):

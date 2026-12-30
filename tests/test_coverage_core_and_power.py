@@ -10,7 +10,7 @@ from unittest.mock import patch
 from doc_anonymizer.audit_review_service import AuditReviewService
 from doc_anonymizer.deanon_file_io import DeanonFileIO
 from doc_anonymizer.metadata_cleaner import MetadataCleaner
-from doc_anonymizer.power_manager import SystemSleepInhibitor
+from desktop_app_kit.power_manager import SystemSleepInhibitor
 from doc_anonymizer.workspace_manager import WorkspaceManager
 
 

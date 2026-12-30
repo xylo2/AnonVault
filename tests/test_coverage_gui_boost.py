@@ -8,11 +8,7 @@ import tkinter as tk
 from tkinter import ttk
 import unittest
 from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
-from doc_anonymizer.gui_widgets import (
-    ScrollablePageContainer,
-    UI_COLORS,
-    make_modern_entry,
-)
+from desktop_app_kit import ScrollablePageContainer, UI_COLORS, make_modern_entry
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 

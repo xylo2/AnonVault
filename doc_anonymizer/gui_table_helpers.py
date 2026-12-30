@@ -4,15 +4,13 @@
 
 from typing import List, Tuple
 from doc_anonymizer.contact_csv_importer import normalize_phone_identifier
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
-from document_extractor.exchange_address_decoder import is_exchange_technical_address
-
-ensure_sibling_path("DesktopAppKit")
-
-from desktop_app_kit.table_helpers import (  # noqa: E402
+from desktop_app_kit.table_helpers import (
     TreeviewTableHelper as _KitTreeviewTableHelper,
 )
-from desktop_app_kit.theme import checkbox_col_width  # noqa: E402
+from desktop_app_kit.theme import checkbox_col_width
+from document_extractor.exchange_address_decoder import (
+    is_exchange_technical_address,
+)
 
 
 class TreeviewTableHelper(_KitTreeviewTableHelper):

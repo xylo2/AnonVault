@@ -12,7 +12,7 @@ from doc_anonymizer.gui_contact_setup_page import (
     build_contact_setup_page,
 )
 from doc_anonymizer.gui_sms_filter_page import GuiSmsFilterPageMixin
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     CleanSegmentedTabs,
     UI_COLORS,
     make_modern_dropdown,

@@ -12,10 +12,7 @@ from doc_anonymizer.gui_deanon_table_helpers import (
     render_deanon_treeview,
     sync_deanon_row_selection,
 )
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
-
-ensure_sibling_path("TextAnonymizer")
-from text_anonymizer import AiFollowupPromptBuilder  # noqa: E402
+from text_anonymizer import AiFollowupPromptBuilder
 
 
 class GuiDeanonActionsMixin:

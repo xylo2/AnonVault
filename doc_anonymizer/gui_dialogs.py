@@ -5,7 +5,7 @@
 import tkinter as tk
 from typing import Callable, Dict, List, Optional, Tuple
 from doc_anonymizer.gui_export_guide_dialog import ExportGuideDialog
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     UI_COLORS,
     make_styled_button,
     register_scalable_font,

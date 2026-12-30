@@ -7,14 +7,14 @@ import tempfile
 import tkinter as tk
 import unittest
 from unittest.mock import MagicMock, patch
-from doc_anonymizer.contact_merger import ContactCatalogMerger
-from doc_anonymizer.deanon_catalog_loader import DeanonCatalogLoader
-from doc_anonymizer.gui_dropdown import CleanDropdown, make_modern_dropdown
-from doc_anonymizer.gui_duplicate_table_mixin import GuiDuplicateTableMixin
-from doc_anonymizer.gui_startup_error import (
+from desktop_app_kit.dropdown import CleanDropdown, make_modern_dropdown
+from desktop_app_kit.startup_error import (
     run_with_optional_error_dialog,
     show_startup_error_dialog,
 )
+from doc_anonymizer.contact_merger import ContactCatalogMerger
+from doc_anonymizer.deanon_catalog_loader import DeanonCatalogLoader
+from doc_anonymizer.gui_duplicate_table_mixin import GuiDuplicateTableMixin
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
@@ -53,10 +53,9 @@ class TestGuiMixinsAndDialogs(unittest.TestCase):
             "Tk",
             side_effect=lambda: MagicMock(mainloop=lambda: None, destroy=lambda: None),
         ):
-            show_startup_error_dialog(RuntimeError("Test boom"), "Trace", ".")
+            show_startup_error_dialog(RuntimeError("Test boom"), "Trace")
             rc = run_with_optional_error_dialog(
                 lambda: (_ for _ in ()).throw(ValueError("Err")),
-                ".",
                 enable_gui_errors=True,
             )
             self.assertEqual(rc, 1)

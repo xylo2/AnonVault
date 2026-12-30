@@ -5,7 +5,7 @@
 import tkinter as tk
 from tkinter import ttk
 from typing import Dict, List, Optional, Tuple
-from doc_anonymizer.gui_widgets import register_scalable_font, scaled_size
+from desktop_app_kit import register_scalable_font, scaled_size
 
 MAX_WORKER_SLOTS: int = 4
 

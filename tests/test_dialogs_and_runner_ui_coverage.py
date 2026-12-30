@@ -8,7 +8,7 @@ import tkinter as tk
 import unittest
 from unittest.mock import patch
 from doc_anonymizer.gui_dialogs import BeforeAfterPreviewDialog, ExportGuideDialog
-from doc_anonymizer.gui_dropdown import CleanDropdown
+from desktop_app_kit.dropdown import CleanDropdown
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 

@@ -8,7 +8,7 @@ import tkinter as tk
 import unittest
 from unittest.mock import patch
 from desktop_app_kit.tree_columns import TreeviewColumnLayoutManager
-from doc_anonymizer import gui_widgets as _gw
+import desktop_app_kit as _gw
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 

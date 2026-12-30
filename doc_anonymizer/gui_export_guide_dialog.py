@@ -6,7 +6,7 @@ import re
 import tkinter as tk
 from typing import List, Tuple
 import webbrowser
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     UI_COLORS,
     make_styled_button,
     register_scalable_font,

@@ -8,7 +8,7 @@ import threading
 import tkinter as tk
 from tkinter import messagebox
 from typing import Any, Dict
-from doc_anonymizer.gui_widgets import set_button_enabled_style
+from desktop_app_kit import set_button_enabled_style
 
 
 class GuiRunnerActionsMixin:

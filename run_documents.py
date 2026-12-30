@@ -18,7 +18,7 @@ from common.core_utils import SharedCoreUtils
 from doc_anonymizer.anonymization_runner import DocumentAnonymizationRunner
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.pipeline_runner import DocAnonymizerPipelineRunner
-from doc_anonymizer.power_manager import SystemSleepInhibitor
+from desktop_app_kit.power_manager import SystemSleepInhibitor
 import run_contacts
 
 
@@ -107,7 +107,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     prevent_sleep: bool = not args.allow_sleep
     try:
         if args.manual_only:
-            with SystemSleepInhibitor(enabled=prevent_sleep):
+            with SystemSleepInhibitor(enabled=prevent_sleep, app_name="doc_anonymizer", reason="Transcription et anonymisation en cours"):
                 DocumentAnonymizationRunner(
                     config=config, manual_only=True
                 ).run_on_existing_results()

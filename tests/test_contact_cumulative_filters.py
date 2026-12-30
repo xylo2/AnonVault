@@ -7,7 +7,7 @@ import shutil
 import tempfile
 import tkinter as tk
 import unittest
-from doc_anonymizer.gui_dropdown import CleanDropdown
+from desktop_app_kit.dropdown import CleanDropdown
 import gui_anonymizer
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 

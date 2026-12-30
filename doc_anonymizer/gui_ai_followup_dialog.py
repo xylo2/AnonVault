@@ -5,17 +5,14 @@
 import tkinter as tk
 from tkinter import messagebox
 from typing import Callable, List
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     UI_COLORS,
     make_card,
     make_styled_button,
     register_scalable_font,
     scaled_size,
 )
-from doc_anonymizer.sibling_bootstrap import ensure_sibling_path
-
-ensure_sibling_path("TextAnonymizer")
-from text_anonymizer import AiFollowupPromptBuilder  # noqa: E402
+from text_anonymizer import AiFollowupPromptBuilder
 
 
 class AiFollowupPromptDialog(tk.Toplevel):

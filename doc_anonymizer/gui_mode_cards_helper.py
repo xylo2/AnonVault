@@ -5,7 +5,7 @@
 
 import tkinter as tk
 from typing import Callable
-from doc_anonymizer.gui_widgets import UI_COLORS, ctk, make_styled_button
+from desktop_app_kit import UI_COLORS, ctk, make_styled_button
 
 
 def build_ctk_mode_card(

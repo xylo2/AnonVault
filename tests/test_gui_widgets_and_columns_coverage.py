@@ -9,8 +9,8 @@ from tkinter import ttk
 import unittest
 from unittest.mock import patch
 from desktop_app_kit.tree_columns import TreeviewColumnLayoutManager
-from doc_anonymizer import gui_widgets as _gw
-from doc_anonymizer.power_manager import SystemSleepInhibitor
+import desktop_app_kit as _gw
+from desktop_app_kit.power_manager import SystemSleepInhibitor
 
 
 class TestGuiWidgetsAndColumnsCoverage(unittest.TestCase):

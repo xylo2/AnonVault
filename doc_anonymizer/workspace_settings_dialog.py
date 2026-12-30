@@ -4,8 +4,7 @@
 
 import tkinter as tk
 from typing import Any, Callable, Dict, Optional, Tuple
-from doc_anonymizer import gui_widgets as _gw
-from doc_anonymizer.gui_widgets import (
+from desktop_app_kit import (
     UI_COLORS,
     make_card,
     make_modern_dropdown,
@@ -13,12 +12,13 @@ from doc_anonymizer.gui_widgets import (
     make_styled_button,
     register_scalable_font,
     scaled_size,
+    theme as _dak_theme,
 )
 from doc_anonymizer.workspace_settings_store import WorkspaceSettingsManager
 
 
 class WorkspaceSettingsDialog(tk.Toplevel):
-    """Fenêtre modale permettant de configurer les paramètres du dossier actif."""
+    """Fenêtre modale permettant de configurer les paramètres du dossier."""
 
     def __init__(
         self,
@@ -26,12 +26,12 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         ini_path: str,
         on_saved: Optional[Callable[[], None]] = None,
     ) -> None:
-        """Initialise la fenêtre modale avec dimensions adaptées au facteur de zoom."""
+        """Initialise la fenêtre modale avec dimensions adaptées au zoom."""
         super().__init__(parent)
         self.ini_path: str = ini_path
         self.on_saved = on_saved
         self.title("Paramètres du dossier actif")
-        scale: float = max(1.0, float(getattr(_gw, "UI_FONT_SCALE", 1.0)))
+        scale: float = max(1.0, float(getattr(_dak_theme, "UI_FONT_SCALE", 1.0)))
         win_w: int = min(
             int(round(760 * scale)), max(640, self.winfo_screenwidth() - 60)
         )
@@ -90,25 +90,14 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         items = (
             (
                 self.numbered_var,
-                "Balises numérotées ([LIEU_01], [DATE_01]) pour désanonymisation"
-                " exacte",
+                "Balises numérotées ([LIEU_01], [DATE_01]) pour désanonymisation",
             ),
             (self.ssn_var, "Masquer les numéros de Sécurité sociale (NIR)"),
             (self.addr_var, "Masquer les adresses postales et établissements"),
-            (
-                self.fin_var,
-                "Masquer IBAN, références bancaires, CNI, plaques et dossiers",
-            ),
+            (self.fin_var, "Masquer IBAN, références bancaires, CNI et plaques"),
             (self.url_var, "Masquer les liens web (URLs)"),
-            (
-                self.visual_pdf_var,
-                "Caviardage PDF visuel irréversible (rectangles noirs sur copies PDF)",
-            ),
-            (
-                self.clean_meta_var,
-                "Nettoyer les métadonnées cachées avant export (EXIF/GPS, auteur"
-                " Word/PDF)",
-            ),
+            (self.visual_pdf_var, "Caviardage PDF visuel irréversible"),
+            (self.clean_meta_var, "Nettoyer les métadonnées cachées avant export"),
         )
         for var, txt in items:
             tk.Checkbutton(
@@ -228,8 +217,7 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         ).pack(side="left", padx=(8, 0))
         tk.Checkbutton(
             card_ext,
-            text="Distinguer automatiquement les interlocuteurs (Interlocuteur_1,"
-            " Interlocuteur_2...)",
+            text="Distinguer automatiquement les interlocuteurs (Interlocuteur_1...)",
             variable=self.diarization_var,
             bg=UI_COLORS["card"],
             fg=UI_COLORS["text"],

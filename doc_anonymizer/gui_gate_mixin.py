@@ -7,8 +7,8 @@ import os
 import tkinter as tk
 from tkinter import messagebox
 from typing import Any, List, Optional, Tuple
-from doc_anonymizer import gui_widgets as _gw
-from doc_anonymizer.gui_widgets import HAS_CTK, UI_COLORS, ctk
+import desktop_app_kit as _gw
+from desktop_app_kit import HAS_CTK, UI_COLORS, ctk
 
 
 class GuiGateMixin:

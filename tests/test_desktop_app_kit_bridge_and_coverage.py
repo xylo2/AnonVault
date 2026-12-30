@@ -7,43 +7,29 @@ import tempfile
 import tkinter as tk
 import unittest
 from unittest.mock import patch
-from doc_anonymizer import gui_widgets as _gw
-from doc_anonymizer.chat_preview_service import ChatPreviewService
-from doc_anonymizer.config_manager import PipelineConfig
-from doc_anonymizer.gui_ai_prompt_templates import AI_PROMPT_TEMPLATES
-from doc_anonymizer.gui_chat_preview_dialog import ChatConversationPreviewDialog
-from doc_anonymizer.gui_page_titles import PAGE_TITLES
-from doc_anonymizer.gui_startup_error import (
-    run_with_optional_error_dialog,
-    show_startup_error_dialog,
-)
-from doc_anonymizer.gui_widgets import (
+import desktop_app_kit as _gw
+from desktop_app_kit import (
     load_saved_ui_font_scale,
     save_ui_font_scale,
     set_screen_reader_mode,
     set_ui_font_scale,
 )
+from doc_anonymizer.chat_preview_service import ChatPreviewService
+from doc_anonymizer.config_manager import PipelineConfig
+from doc_anonymizer.gui_ai_prompt_templates import AI_PROMPT_TEMPLATES
+from doc_anonymizer.gui_chat_preview_dialog import ChatConversationPreviewDialog
+from doc_anonymizer.gui_page_titles import PAGE_TITLES
 from doc_anonymizer.pipeline_runner import DocAnonymizerPipelineRunner
-from doc_anonymizer.sibling_bootstrap import (
-    ensure_all_sibling_paths,
-    ensure_sibling_path,
-    resolve_sibling_paths,
-)
 from doc_anonymizer.workspace_manager import WorkspaceManager
+import gui_anonymizer
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
+
 class TestDesktopAppKitBridgeAndCoverage(unittest.TestCase):
-    """Couvre les ponts DesktopAppKit, aperçus chats et pipeline bout-en-bout."""
+    """Couvre l'intégration directe DesktopAppKit, aperçus chats et pipeline."""
 
-    def test_sibling_bootstrap_startup_error_and_scale_prefs(self) -> None:
-        """Exerce sibling_bootstrap, gui_startup_error et la persistance du zoom."""
-        paths = resolve_sibling_paths("DesktopAppKit")
-        self.assertTrue(
-            any("DesktopAppKit" in p or "desktop_app_kit" in p for p in paths)
-        )
-        ensure_sibling_path("DesktopAppKit", purge_cached_module=False)
-        ensure_all_sibling_paths()
-
+    def test_startup_error_and_scale_prefs(self) -> None:
+        """Exerce les dialogues de démarrage de gui_anonymizer et le zoom."""
         prev_sr: bool = _gw.SCREEN_READER_MODE
         try:
             with tempfile.TemporaryDirectory() as tmpdir:
@@ -53,17 +39,17 @@ class TestDesktopAppKitBridgeAndCoverage(unittest.TestCase):
                 set_ui_font_scale(1.0, prefs_path=prefs_p)
                 self.assertTrue(set_screen_reader_mode(True))
                 self.assertFalse(set_screen_reader_mode(False))
-                with patch(
-                    "doc_anonymizer.gui_startup_error._kit_show_error_dialog"
-                ) as m_dlg:
-                    show_startup_error_dialog(RuntimeError("Boom"), "Trace", tmpdir)
+                with patch("gui_anonymizer._show_startup_error_dialog") as m_dlg:
+                    gui_anonymizer.show_startup_error_dialog(
+                        RuntimeError("Boom"), "Trace"
+                    )
                     self.assertEqual(m_dlg.call_count, 1)
                 with patch(
-                    "doc_anonymizer.gui_startup_error._kit_run_with_dialog",
+                    "gui_anonymizer._run_with_optional_error_dialog",
                     return_value=0,
                 ) as m_run:
-                    rc = run_with_optional_error_dialog(
-                        lambda: None, tmpdir, enable_gui_errors=True
+                    rc = gui_anonymizer.run_with_optional_error_dialog(
+                        enable_gui_errors=True
                     )
                     self.assertEqual(rc, 0)
                     self.assertEqual(m_run.call_count, 1)

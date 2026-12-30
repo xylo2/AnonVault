@@ -8,6 +8,37 @@ import tkinter as tk
 from typing import Any, Callable, Dict, List, Tuple
 
 
+def bind_responsive_wraplength(
+    container: tk.Misc,
+    label: tk.Label,
+    padding: int = 56,
+    min_width: int = 320,
+    min_container_width: int = 120,
+    add: str = "",
+) -> None:
+    """Ajuste wraplength sur changement réel de largeur (anti-boucle X11)."""
+    state: List[int] = [0, 0, 0]
+
+    def _on_cfg(event: Any) -> None:
+        """Met à jour wraplength lors d'un redimensionnement significatif."""
+        width: int = int(getattr(event, "width", 0) or 0)
+        if width <= min_container_width or abs(width - state[0]) < 8:
+            return
+        state[0] = width
+        if state[2] >= 6:
+            return
+        target_w: int = max(min_width, width - padding)
+        if abs(target_w - state[1]) >= 8:
+            state[1] = target_w
+            state[2] += 1
+            label.configure(wraplength=target_w)
+
+    if add:
+        container.bind("<Configure>", _on_cfg, add=add)
+    else:
+        container.bind("<Configure>", _on_cfg)
+
+
 def matches_search_query(query: str, *fields: str) -> bool:
     """Retourne True si tous les mots de la requête apparaissent."""
     if not query:

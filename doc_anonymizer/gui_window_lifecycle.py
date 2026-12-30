@@ -11,7 +11,7 @@ import time
 import tkinter as tk
 from tkinter import messagebox
 from typing import Any, Optional
-from doc_anonymizer import gui_widgets as _gw
+from desktop_app_kit import set_ui_font_scale, theme as _dak_theme
 from doc_anonymizer.gui_dialogs import ExportGuideDialog
 from doc_anonymizer.gui_shortcuts_helper import (
     bind_global_window_shortcuts,
@@ -20,7 +20,6 @@ from doc_anonymizer.gui_shortcuts_helper import (
     maximize_window_once,
     step_workflow_page,
 )
-from doc_anonymizer.gui_widgets import set_ui_font_scale
 from doc_anonymizer.workspace_settings_dialog import WorkspaceSettingsDialog
 
 
@@ -160,7 +159,7 @@ class GuiWindowLifecycleMixin:
     def _adjust_font_scale(self, delta: float) -> None:
         """Augmente ou réduit la taille globale des polices."""
         new_scale: float = set_ui_font_scale(
-            _gw.UI_FONT_SCALE + delta, prefs_path=self._ui_prefs_file
+            _dak_theme.UI_FONT_SCALE + delta, prefs_path=self._ui_prefs_file
         )
         self._sync_sidebar_width_for_scale(new_scale)
         self.status_var.set(
@@ -185,8 +184,7 @@ class GuiWindowLifecycleMixin:
         if has_existing_lots and messagebox.askyesno(
             "Recalculer les lots anonymisés ?",
             "Les paramètres d'anonymisation ont été mis à jour.\n\n"
-            "Voulez-vous recalculer immédiatement tous les lots déjà générés "
-            "avec ces nouveaux réglages ?",
+            "Voulez-vous recalculer immédiatement tous les lots déjà générés ?",
         ):
             me._start_job("reset_anonymize_only")
 
@@ -207,28 +205,24 @@ class GuiWindowLifecycleMixin:
 
     def _show_calendar_export_popup(self) -> None:
         """Affiche l'aide d'export sur l'onglet Agenda."""
-        me: Any = self
-        ExportGuideDialog(me, initial_tab=0)
+        ExportGuideDialog(self, initial_tab=0)  # type: ignore[arg-type]
 
     def _open_help_dialog(self, initial_tab: int = 0) -> None:
         """Affiche la fenêtre d'aide sur l'onglet demandé."""
-        me: Any = self
-        ExportGuideDialog(me, initial_tab=initial_tab)
+        ExportGuideDialog(self, initial_tab=initial_tab)  # type: ignore[arg-type]
 
     def _show_export_guide_popup(self) -> None:
         """Affiche le guide pas-à-pas d'export des données."""
-        me: Any = self
-        ExportGuideDialog(me, initial_tab=0)
+        ExportGuideDialog(self, initial_tab=0)  # type: ignore[arg-type]
 
     def _flush_and_cancel_pending_timers(self) -> None:
         """Sauvegarde les sélections en attente et annule les timers Tkinter."""
         me: Any = self
-        timers = (
+        for timer_attr, flush_fn in (
             ("_contact_save_after_id", me._persist_contact_filter_now),
             ("_sms_save_after_id", me._persist_sms_filter_now),
             ("_chat_save_after_id", me._persist_chat_filter_now),
-        )
-        for timer_attr, flush_fn in timers:
+        ):
             tid = getattr(self, timer_attr, None)
             if tid is not None:
                 try:
