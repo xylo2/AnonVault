@@ -79,28 +79,29 @@ ne doit plus être remise en question lors des sessions suivantes.
     deux étapes), et n'est réinitialisé que lors du changement
     de dossier.
 
----
-
-## 3. Étapes 1 & 4 — Aperçu rapide des pièces et messageries
-
-### 3.1 Action au double-clic et au clavier (Étapes 1 & 4)
+### 2.4 Affichage unifié de l'avancement sur toutes les étapes
 * **Règle validée (Option A)** :
-  * **Étape 1 (Dépôt des pièces)** : le **double-clic** ou la
-    touche **`Entrée`** sur un fichier référencé ouvre une modale
-    d'aperçu rapide des **20 premières lignes** extraites (lecture
-    seule).
-  * **Étape 4 (Messageries & Chats)** : le **double-clic** ou la
-    touche **`Entrée`** sur une conversation ouvre la fenêtre
-    d'aperçu des messages (`ChatConversationPreviewDialog`, dotée
-    des boutons **✓ Garder** et **✕ Ignorer**), tandis que la
-    touche **`Espace`** continue de basculer directement le
-    statut (`✓ Garder` ↔ `✕ Ignorer`) dans le tableau.
+  * Toutes les étapes comportant un traitement long (Étapes 1, 2,
+    3, 4 et 6) utilisent un composant et un format d'affichage
+    identiques : une barre de progression **globalement croissante**
+    (pondérée sur l'ensemble des fichiers à traiter, sans jamais
+    reculer) accompagnée d'un emplacement fixe par fichier actif
+    en parallèle (1 par thread) affichant son compteur individuel
+    sans clignotement ni écrasement.
 
 ---
 
-## 4. Navigation clavier & Accessibilité
+## 3. Navigation clavier, Tableaux & Accessibilité
 
-### 4.1 Raccourcis de tri rapide (`Ctrl+G` / `Ctrl+I` / `Ctrl+U`)
+### 3.1 Règle uniforme Double-clic / Entrée / Espace sur tous les tableaux
+* **Règle validée (Option A)** :
+  * Sur **tous** les tableaux de l'application (Étapes 1, 1 bis,
+    2, 3, 4, 7, 9 et 10), le **double-clic** et la touche
+    **`Entrée`** ouvrent systématiquement la fenêtre d'aperçu
+    (ou l'édition de la correspondance à l'Étape 9), tandis que
+    la touche **`Espace`**, les boutons dédiés et le clic droit
+    servent à basculer le statut de sélection/tri.
+### 3.2 Raccourcis de tri rapide (`Ctrl+G` / `Ctrl+I` / `Ctrl+U`)
 * **Règle validée (Mélange A + B)** :
   * Sur les tableaux de tri (Étapes 2 Contacts, 3 SMS et 4
     Messageries), les combinaisons **`Ctrl+G`** (Garder),
@@ -110,7 +111,7 @@ ne doit plus être remise en question lors des sessions suivantes.
   * La touche **`F1`** ouvre depuis n'importe quel écran une
     modale d'aide-mémoire listant tous les raccourcis clavier.
 
-### 4.2 Thèmes « Contraste élevé » (Clair et Sombre)
+### 3.3 Thèmes « Contraste élevé » (Clair et Sombre)
 * **Règle validée (Option A + B)** :
   * Un bouton **`Contraste élevé...`** dans la barre latérale
     ouvre un menu proposant : **Standard**, **Contraste élevé
@@ -120,40 +121,83 @@ ne doit plus être remise en question lors des sessions suivantes.
 
 ---
 
-## 5. Découpage des lots de sortie IA (Étapes 6 & 8)
+## 4. Découpage, Relance & Réorganisation des lots IA (Étapes 6 & 8)
 
-### 5.1 Sélecteur de volume de lot à l'Étape 6 (Option B)
-* **Règle validée (Option B)** :
-  * Sur l'écran **Étape 6 — Extraction et traitement** (uniquement
-    en **Mode IA**), un menu déroulant propose 3 gabarits fixes :
+### 4.1 Sélecteur de volume de lot & Relance depuis l'Étape 6
+* **Règle validée (Options A & B)** :
+  * Sur l'écran **Étape 6 — Extraction et traitement** (en
+    **Mode IA**), un menu déroulant propose 3 gabarits fixes :
     **`Lot léger (~25 000 tokens)`**, **`Lot standard (~60 000 tokens)`**
     *(par défaut)* et **`Grand contexte (~150 000 tokens)`**.
-  * La saisie d'un plafond personnalisé en tokens reste réservée à
-    la fenêtre **Paramètres du dossier**.
+  * Lors d'une relance depuis l'Étape 7 ou via « Ré-anonymiser
+    uniquement », l'outil repart toujours des textes déjà extraits
+    (sans relire les archives ni refaire l'OCR/transcription) et
+    reconstruit proprement les lots selon le gabarit actif.
 
-### 5.2 Budget par dossier `batch_XX/` et scission propre (Option A)
+### 4.2 Regroupement par budget de tokens & Scission propre
 * **Règle validée (Option A)** :
   * Chaque répertoire `batch_XX/` cumule des fichiers anonymisés
-    jusqu'à atteindre le budget global en tokens sélectionné, puis
-    bascule sur le répertoire suivant.
+    jusqu'à atteindre le budget global en tokens sélectionné (sans
+    créer un dossier par fichier lorsqu'ils peuvent être regroupés),
+    puis bascule sur le répertoire suivant.
   * Lorsqu'une pièce unique dépasse le budget d'un lot, elle est
     scindée automatiquement en parties numérotées (`_partie_01.txt`,
-    `_partie_02.txt`...) en coupant uniquement entre deux messages,
-    e-mails ou paragraphes (jamais au milieu d'un échange), avec
-    répétition de l'en-tête source en tête de chaque partie.
-
-### 5.3 Exploitation des lots par dossier à l'Étape 8 (Option A)
+    `_partie_02.txt`...) entre deux messages ou paragraphes.
+### 4.3 Séries de lots & Réorganisation à la volée à l'Étape 8
 * **Règle validée (Option A)** :
-  * L'Étape 8 liste chaque répertoire `batch_XX/` généré avec son
-    nombre de fichiers et son **poids estimé en tokens**, ainsi que
-    deux actions directes : **« Ouvrir le dossier »** et **« Copier
-    la requête IA avec ce lot »** (pré-remplissant le modèle de
-    requête choisi avec la référence exacte du lot).
+  * Si des lots ciblés (Étape 10) existent, un sélecteur de série
+    en haut de l'Étape 8 distingue clairement **`Lots complets
+    (Étape 6)`** et **`Lot ciblé IA #N (Étape 10)`** (activé
+    automatiquement après génération), et reste masqué sinon.
+  * Un bouton **« Réorganiser les lots... »** permet sur la série
+    active de **regrouper** des lots trop fragmentés ou
+    d'**exploser** des lots trop volumineux selon un nombre fixe
+    de fichiers par dossier (**`1`**, **`5`**, **`10`**, **`20`**
+    ou **`Tout dans 1 seul dossier`**) sans relancer l'anonymisation.
 
 ---
 
-## 6. Fonctionnalités explicitement abandonnées
+## 5. Étape 7 — Contrôle qualité humain & Enrichissement lexical
 
-### 6.1 Journal d'audit horodaté des actions utilisateur
+### 5.1 Signalement des villes et mots courants par dossier
+* **Règle validée (Option A)** :
+  * À l'Étape 7, l'action **« C'est une ville »** (bouton et menu
+    contextuel) enregistre la commune dans un fichier dédié du
+    dossier (`contacts/villes_ajoutees_dossier.txt`) et la masque
+    immédiatement, tandis que **« Ignorer »** alimente
+    `contacts/mots_exclus_dossier.txt`.
+
+### 5.2 Barre de filtres uniforme pour revoir les noms traités
+* **Règle validée (Option A)** :
+  * Tous les noms détectés restent dans le tableau de l'Étape 7
+    avec la même barre de filtres segmentée que les Étapes 2 à 4
+    (`Afficher : À vérifier (N) | Masqués (N) | Ignorés (N) |
+    Tous (N)`) afin de pouvoir revoir et modifier une décision à
+    tout moment avant relance.
+
+---
+
+## 6. Étapes 9 & 10 — Désanonymisation & Boucle itérative IA
+
+### 6.1 Correspondance unique automatique à l'Étape 9
+* **Règle validée (Option A)** :
+  * Lorsqu'un alias ou jeton correspond à une seule identité
+    connue dans le dossier, l'outil sélectionne automatiquement
+    cette identité unique sans proposer d'homonymes théoriques ;
+    la liste déroulante n'est affichée qu'en cas d'ambiguïté réelle.
+
+### 6.2 Génération de lots ciblés depuis l'Étape 10
+* **Règle validée (Option A)** :
+  * À l'Étape 10, un bouton **« Générer un lot IA ciblé »** crée
+    dans un sous-dossier isolé (`results/cible_ia_01/batch_01/`…)
+    un nouveau jeu de lots contenant uniquement les pièces citées
+    et cochées dans le retour IA, sans mélanger ni écraser les
+    lots initiaux.
+
+---
+
+## 7. Fonctionnalités explicitement abandonnées
+
+### 7.1 Journal d'audit horodaté des actions utilisateur
 * **Statut : Abandonné** — Ne pas implémenter de journal
   d'historique des actions utilisateur (`audits/user_actions.log`).
