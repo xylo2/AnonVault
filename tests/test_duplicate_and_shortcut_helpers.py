@@ -39,8 +39,12 @@ class TestDuplicateAndShortcutHelpers(unittest.TestCase):
             self.assertIn(
                 "Lot_2023", GuiDuplicateTableMixin._format_abbreviated_path(p_a, common)
             )
-            self.assertEqual(GuiDuplicateTableMixin._compute_common_parent_dir([p_a]), "")
-            self.assertEqual(GuiDuplicateTableMixin._format_abbreviated_path(p_a, ""), p_a)
+            self.assertEqual(
+                GuiDuplicateTableMixin._compute_common_parent_dir([p_a]), ""
+            )
+            self.assertEqual(
+                GuiDuplicateTableMixin._format_abbreviated_path(p_a, ""), p_a
+            )
 
             shown_pages: list[str] = []
             dummy = SimpleNamespace(
@@ -60,9 +64,11 @@ class TestDuplicateAndShortcutHelpers(unittest.TestCase):
                 _show_page=shown_pages.append,
                 _format_abbreviated_path=GuiDuplicateTableMixin._format_abbreviated_path,
             )
-            dummy._item_matches_folder_tag = (
-                lambda it, tag: GuiDuplicateTableMixin._item_matches_folder_tag(
-                    dummy, it, tag  # type: ignore[arg-type]
+            dummy._item_matches_folder_tag = lambda it, tag: (
+                GuiDuplicateTableMixin._item_matches_folder_tag(
+                    dummy,
+                    it,
+                    tag,  # type: ignore[arg-type]
                 )
             )
             GuiDuplicateTableMixin._prioritize_duplicate_folder(dummy)  # type: ignore[arg-type]
@@ -97,8 +103,12 @@ class TestDuplicateAndShortcutHelpers(unittest.TestCase):
             )
             out_dir: str = os.path.join(tmp_d, "out")
             rep_fn = lambda s, _p: s.replace("Camille D.", "Camille Dupont")
-            e1: str = DeanonFileIO.export_deanonymized_file(src_txt, out_dir, [], rep_fn)
-            e2: str = DeanonFileIO.export_deanonymized_file(src_txt, out_dir, [], rep_fn)
+            e1: str = DeanonFileIO.export_deanonymized_file(
+                src_txt, out_dir, [], rep_fn
+            )
+            e2: str = DeanonFileIO.export_deanonymized_file(
+                src_txt, out_dir, [], rep_fn
+            )
             self.assertNotEqual(e1, e2)
 
             loader = DeanonCatalogLoader({"workspace_root": tmp_d})
@@ -117,27 +127,34 @@ class TestDuplicateAndShortcutHelpers(unittest.TestCase):
                 "Valmont",
                 "",
             )
-            with patch.object(os, "name", "nt"), patch(
-                "os.path.expanduser", return_value=tmp_d
-            ), patch(
-                "tools.install_desktop_shortcut.create_windows_shortcut",
-                return_value="ok.lnk",
+            with (
+                patch.object(os, "name", "nt"),
+                patch("os.path.expanduser", return_value=tmp_d),
+                patch(
+                    "tools.install_desktop_shortcut.create_windows_shortcut",
+                    return_value="ok.lnk",
+                ),
             ):
                 self.assertEqual(ids.main(), 0)
-            with patch.object(os, "name", "posix"), patch(
-                "os.path.expanduser", return_value=tmp_d
-            ), patch(
-                "tools.install_desktop_shortcut.create_linux_desktop_entry",
-                return_value="ok.desktop",
+            with (
+                patch.object(os, "name", "posix"),
+                patch("os.path.expanduser", return_value=tmp_d),
+                patch(
+                    "tools.install_desktop_shortcut.create_linux_desktop_entry",
+                    return_value="ok.desktop",
+                ),
             ):
                 self.assertEqual(ids.main(), 0)
 
-        self.assertEqual(SharedCoreUtils.normalize_fr_phone("0033612345678"), "0612345678")
+        self.assertEqual(
+            SharedCoreUtils.normalize_fr_phone("0033612345678"), "0612345678"
+        )
         self.assertEqual(SharedCoreUtils.normalize_fr_phone("invalid"), "")
         self.assertEqual(SharedCoreUtils.normalize_email_alias("abc", False), "abc")
         self.assertEqual(SharedCoreUtils.format_duration(45.2), "45.2s")
-        with patch.object(os, "name", "posix"), patch(
-            "subprocess.Popen", side_effect=OSError("no systemd")
+        with (
+            patch.object(os, "name", "posix"),
+            patch("subprocess.Popen", side_effect=OSError("no systemd")),
         ):
             SharedCoreUtils._sleep_process = None
             SharedCoreUtils.prevent_sleep(True)

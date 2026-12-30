@@ -38,9 +38,13 @@ class TestGoogleChatPipeline(unittest.TestCase):
                 "enable_ocr = false\n"
                 "enable_audio = false\n"
             )
-        with open(os.path.join(self.test_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.test_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("jean\nsophie\nclaire\n")
-        with open(os.path.join(self.test_dir, "contacts.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.test_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("jean.dupont@exemple.fr = Jean D.\n")
 
     def tearDown(self) -> None:
@@ -57,7 +61,9 @@ class TestGoogleChatPipeline(unittest.TestCase):
         )
         os.makedirs(chat_dir, exist_ok=True)
 
-        with open(os.path.join(chat_dir, "group_info.json"), "w", encoding="utf-8") as f_gi:
+        with open(
+            os.path.join(chat_dir, "group_info.json"), "w", encoding="utf-8"
+        ) as f_gi:
             json.dump(
                 {
                     "name": "Projet Cabinet",
@@ -68,7 +74,9 @@ class TestGoogleChatPipeline(unittest.TestCase):
                 },
                 f_gi,
             )
-        with open(os.path.join(chat_dir, "messages.json"), "w", encoding="utf-8") as f_msg:
+        with open(
+            os.path.join(chat_dir, "messages.json"), "w", encoding="utf-8"
+        ) as f_msg:
             json.dump(
                 {
                     "messages": [
@@ -79,7 +87,9 @@ class TestGoogleChatPipeline(unittest.TestCase):
                             },
                             "created_date": "mardi 14 mai 2024 à 10:15:00 UTC",
                             "text": "Bonjour Jean Dupont, voici le compte rendu.",
-                            "attached_files": [{"original_name": "note_confidentielle.pdf"}],
+                            "attached_files": [
+                                {"original_name": "note_confidentielle.pdf"}
+                            ],
                         },
                         {
                             "creator": {
@@ -94,7 +104,9 @@ class TestGoogleChatPipeline(unittest.TestCase):
                 f_msg,
             )
 
-        with open(os.path.join(chat_dir, "user_info.json"), "w", encoding="utf-8") as f_ui:
+        with open(
+            os.path.join(chat_dir, "user_info.json"), "w", encoding="utf-8"
+        ) as f_ui:
             json.dump({"user": {"email": "jean.dupont@exemple.fr"}}, f_ui)
 
         with open(os.path.join(chat_dir, "piece_jointe_inutile.jpg"), "wb") as f_img:
@@ -105,14 +117,22 @@ class TestGoogleChatPipeline(unittest.TestCase):
         DocAnonymizerPipelineRunner(config=config, prevent_sleep=False).run_all()
 
         may_txt: str = os.path.join(
-            config.transcriptions_dir, "2024-05", "Chats", "chat_DM_Test123_messages.txt"
+            config.transcriptions_dir,
+            "2024-05",
+            "Chats",
+            "chat_DM_Test123_messages.txt",
         )
         june_txt: str = os.path.join(
-            config.transcriptions_dir, "2024-06", "Chats", "chat_DM_Test123_messages.txt"
+            config.transcriptions_dir,
+            "2024-06",
+            "Chats",
+            "chat_DM_Test123_messages.txt",
         )
         self.assertTrue(os.path.exists(may_txt))
         self.assertTrue(os.path.exists(june_txt))
-        self.assertFalse(os.path.exists(os.path.join(config.transcriptions_dir, "2024-05", "Images")))
+        self.assertFalse(
+            os.path.exists(os.path.join(config.transcriptions_dir, "2024-05", "Images"))
+        )
 
         result_files = [
             os.path.join(rp, fn)

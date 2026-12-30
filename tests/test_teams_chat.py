@@ -38,9 +38,13 @@ class TestTeamsChatExtraction(unittest.TestCase):
                 "enable_ocr = false\n"
                 "enable_audio = false\n"
             )
-        with open(os.path.join(self.test_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.test_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("jean\nsophie\nclaire\n")
-        with open(os.path.join(self.test_dir, "contacts.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.test_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("jean.dupont@exemple.fr = Jean D.\n")
 
     def tearDown(self) -> None:
@@ -70,9 +74,7 @@ class TestTeamsChatExtraction(unittest.TestCase):
                             "messagetype": "RichText/Html",
                             "originalarrivaltime": "2024-11-05T14:12:30.000Z",
                             "content": "<p>Bonjour <at>Jean Dupont</at>, ci-joint le bilan.</p>",
-                            "properties": {
-                                "files": '[{"fileName": "bilan_2024.pdf"}]'
-                            },
+                            "properties": {"files": '[{"fileName": "bilan_2024.pdf"}]'},
                         },
                         {
                             "id": "1002",
@@ -85,7 +87,9 @@ class TestTeamsChatExtraction(unittest.TestCase):
                 }
             ],
         }
-        with open(os.path.join(teams_dir, "messages.json"), "w", encoding="utf-8") as f_js:
+        with open(
+            os.path.join(teams_dir, "messages.json"), "w", encoding="utf-8"
+        ) as f_js:
             json.dump(teams_payload, f_js, ensure_ascii=False)
 
         vtt_content: str = (

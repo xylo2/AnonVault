@@ -20,7 +20,9 @@ class TestAuditOccurrencesSync(unittest.TestCase):
             ini_path = ctrl.create_workspace("Affaire_Audit_Sync")
             paths = ctrl.resolve_workspace_paths(ini_path)
 
-            tr_file = os.path.join(paths["transcriptions_dir"], "2026-01", "PDF", "note.txt")
+            tr_file = os.path.join(
+                paths["transcriptions_dir"], "2026-01", "PDF", "note.txt"
+            )
             os.makedirs(os.path.dirname(tr_file), exist_ok=True)
             with open(tr_file, "w", encoding="utf-8") as f_tr:
                 f_tr.write(
@@ -56,7 +58,9 @@ class TestAuditOccurrencesSync(unittest.TestCase):
                     for iid in app.audit_tree.get_children()
                 ]
                 self.assertEqual(rows[0], ("2x", "Elodie Valmont", "Elodie V."))
-                self.assertEqual(rows[1], ("0x (obsolète)", "Ancien Fantome", "Ancien F."))
+                self.assertEqual(
+                    rows[1], ("0x (obsolète)", "Ancien Fantome", "Ancien F.")
+                )
                 self.assertEqual(app.audit_alias_edit_var.get(), "Elodie V.")
 
                 first_iid = app.audit_tree.get_children()[0]
@@ -66,7 +70,9 @@ class TestAuditOccurrencesSync(unittest.TestCase):
                     tuple(app.audit_tree.item(iid, "values"))
                     for iid in app.audit_tree.get_children()
                 ]
-                self.assertEqual(rem_rows, [("0x (obsolète)", "Ancien Fantome", "Ancien F.")])
+                self.assertEqual(
+                    rem_rows, [("0x (obsolète)", "Ancien Fantome", "Ancien F.")]
+                )
                 with open(paths["excluded_words_file"], "r", encoding="utf-8") as f_ex:
                     ex_txt = f_ex.read()
                 self.assertIn("elodie", ex_txt)

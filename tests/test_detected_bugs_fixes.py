@@ -37,7 +37,9 @@ class TestDetectedBugsFixes(unittest.TestCase):
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
 
-    def test_step1_counter_keeps_total_after_auto_sorting_contacts_and_sms(self) -> None:
+    def test_step1_counter_keeps_total_after_auto_sorting_contacts_and_sms(
+        self,
+    ) -> None:
         """Vérifie que revenir à l'étape 1 après tri affiche le total des pièces."""
         try:
             app = acquire_shared_gui_app(self.tmp_dir)
@@ -69,6 +71,7 @@ class TestDetectedBugsFixes(unittest.TestCase):
             self.assertIn("1 SMS", summary)
         finally:
             release_shared_gui_app(app)
+
     def test_extraction_runner_full_pipeline_and_finalize_reports(self) -> None:
         """Vérifie l'extraction multi-formats et finalize_reports."""
         ini_path: str = os.path.join(self.tmp_dir, "config.ini")
@@ -81,14 +84,21 @@ class TestDetectedBugsFixes(unittest.TestCase):
                 "all_emails_file = audits/emails.txt\n"
             )
         src_dir: str = os.path.join(self.tmp_dir, "input_documents")
-        with open(os.path.join(src_dir, "2024-06_note.txt"), "w", encoding="utf-8") as f_n:
+        with open(
+            os.path.join(src_dir, "2024-06_note.txt"), "w", encoding="utf-8"
+        ) as f_n:
             f_n.write("Note avec Camille Dupont au +32 470 12 34 56.\n")
-        with open(os.path.join(src_dir, "messages.json"), "w", encoding="utf-8") as f_gc:
+        with open(
+            os.path.join(src_dir, "messages.json"), "w", encoding="utf-8"
+        ) as f_gc:
             json.dump(
                 {
                     "messages": [
                         {
-                            "creator": {"name": "Sophie Martin", "email": "sophie@ex.fr"},
+                            "creator": {
+                                "name": "Sophie Martin",
+                                "email": "sophie@ex.fr",
+                            },
                             "created_date": "2024-06-01T10:00:00",
                             "text": "Salut",
                         }
@@ -96,7 +106,9 @@ class TestDetectedBugsFixes(unittest.TestCase):
                 },
                 f_gc,
             )
-        with open(os.path.join(src_dir, "message_1.json"), "w", encoding="utf-8") as f_fb:
+        with open(
+            os.path.join(src_dir, "message_1.json"), "w", encoding="utf-8"
+        ) as f_fb:
             json.dump(
                 {
                     "title": "Claire Bernard",
@@ -119,7 +131,9 @@ class TestDetectedBugsFixes(unittest.TestCase):
         disc_p: set[str] = set()
         disc_e: set[str] = set()
         for fp in ext_runner.collect_source_files():
-            ext_runner.process_single_file(fp, {}, set(), already, sms_done, disc_p, disc_e)
+            ext_runner.process_single_file(
+                fp, {}, set(), already, sms_done, disc_p, disc_e
+            )
         ext_runner.finalize_reports(disc_p, disc_e)
 
         self.assertEqual(len(already), 3)
@@ -132,7 +146,9 @@ class TestDetectedBugsFixes(unittest.TestCase):
         ctrl = AnonymizerGuiController(self.tmp_dir)
         ini_path: str = ctrl.create_workspace("Test_Ctrl_Full")
         paths = ctrl.resolve_workspace_paths(ini_path)
-        with open(os.path.join(paths["sources_dir"], "sms.xml"), "w", encoding="utf-8") as f_s:
+        with open(
+            os.path.join(paths["sources_dir"], "sms.xml"), "w", encoding="utf-8"
+        ) as f_s:
             f_s.write('<smses><sms address="0611223344" body="Bonjour" /></smses>')
         self.assertEqual(ctrl.detect_zip_files(ini_path), [])
         self.assertEqual(len(ctrl.list_sms_export_files(ini_path)), 1)

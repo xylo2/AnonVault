@@ -35,9 +35,13 @@ class TestCoreManagersAndToolsEdges(unittest.TestCase):
                     "[anonymization]\nmax_batch_bytes = 50\nmax_batch_files = 1\n"
                     "[extraction]\nenable_audio = false\n"
                 )
-            with open(os.path.join(tmpdir, "prenoms.txt"), "w", encoding="utf-8") as f_p:
+            with open(
+                os.path.join(tmpdir, "prenoms.txt"), "w", encoding="utf-8"
+            ) as f_p:
                 f_p.write("camille\nsophie\nmarc\n")
-            with open(os.path.join(tmpdir, "contacts.txt"), "w", encoding="utf-8") as f_c:
+            with open(
+                os.path.join(tmpdir, "contacts.txt"), "w", encoding="utf-8"
+            ) as f_c:
                 f_c.write("Camille Dupont = Camille D.\n")
 
             cfg = PipelineConfig(ini_p)
@@ -45,7 +49,9 @@ class TestCoreManagersAndToolsEdges(unittest.TestCase):
             self.assertTrue(runner.initialize())
             self.assertEqual(runner.current_chunk, [])
             self.assertEqual(runner.current_size, 0)
-            self.assertFalse(runner.anonymize_single_file(os.path.join(tmpdir, "absent.txt")))
+            self.assertFalse(
+                runner.anonymize_single_file(os.path.join(tmpdir, "absent.txt"))
+            )
 
             rules = ContactRulesLoader(cfg)
             rules.load_all()
@@ -63,6 +69,7 @@ class TestCoreManagersAndToolsEdges(unittest.TestCase):
             txt_v, err_v = comm.extract_video(os.path.join(tmpdir, "video.mp4"))
             self.assertIsNone(txt_v)
             self.assertIn("désactivée", err_v or "")
+
     def test_extraction_helpers_and_tools_error_branches(self) -> None:
         """Exerce ExtractionFilterLoader, ContactsSynchronizer et AppIconGenerator."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -72,7 +79,9 @@ class TestCoreManagersAndToolsEdges(unittest.TestCase):
             cfg = PipelineConfig(ini_p)
             loader = ExtractionFilterLoader(cfg)
             self.assertEqual(loader.normalize_any_phone("abc"), "")
-            self.assertEqual(loader.normalize_any_phone("+44 20 7946 0958"), "+442079460958")
+            self.assertEqual(
+                loader.normalize_any_phone("+44 20 7946 0958"), "+442079460958"
+            )
             self.assertIsNone(loader.load_allowed_chat_names())
             self.assertIsNone(loader.load_allowed_chat_titles())
             self.assertTrue(loader.is_chat_file_allowed_by_whitelist("note.txt", None))
@@ -90,9 +99,13 @@ class TestCoreManagersAndToolsEdges(unittest.TestCase):
             empty_src = os.path.join(tmpdir, "empty.txt")
             open(empty_src, "w", encoding="utf-8").close()
             with self.assertRaises(ValueError):
-                ContactsSynchronizer.merge_and_sync(empty_src, os.path.join(tmpdir, "dst.txt"))
+                ContactsSynchronizer.merge_and_sync(
+                    empty_src, os.path.join(tmpdir, "dst.txt")
+                )
 
-            png_p, ico_p = AppIconGenerator.export_icons(output_dir=os.path.join(tmpdir, "icons"))
+            png_p, ico_p = AppIconGenerator.export_icons(
+                output_dir=os.path.join(tmpdir, "icons")
+            )
             self.assertTrue(os.path.isfile(png_p))
             self.assertTrue(os.path.isfile(ico_p))
 

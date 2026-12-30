@@ -29,7 +29,9 @@ class TestChatContactPrescanner(unittest.TestCase):
 
         self.contacts_txt: str = os.path.join(self.out_dir, "contacts.txt")
         self.chats_txt: str = os.path.join(self.out_dir, "discovered_chat_contacts.txt")
-        self.emails_txt: str = os.path.join(self.out_dir, "discovered_email_contacts.txt")
+        self.emails_txt: str = os.path.join(
+            self.out_dir, "discovered_email_contacts.txt"
+        )
 
         with open(self.contacts_txt, "w", encoding="utf-8") as f_c:
             f_c.write("Jean Dupont = Jean D.\n")
@@ -37,13 +39,18 @@ class TestChatContactPrescanner(unittest.TestCase):
         gchat_payload = {
             "messages": [
                 {
-                    "creator": {"name": "Jean Durand", "email": "jean.durand@exemple.fr"},
+                    "creator": {
+                        "name": "Jean Durand",
+                        "email": "jean.durand@exemple.fr",
+                    },
                     "created_date": "Tuesday, May 14, 2024 at 10:15:00 AM UTC",
                     "text": "Bonjour à tous",
                 }
             ]
         }
-        with open(os.path.join(self.src_dir, "messages.json"), "w", encoding="utf-8") as f_j:
+        with open(
+            os.path.join(self.src_dir, "messages.json"), "w", encoding="utf-8"
+        ) as f_j:
             json.dump(gchat_payload, f_j, ensure_ascii=False)
 
     def tearDown(self) -> None:

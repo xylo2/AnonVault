@@ -26,7 +26,9 @@ class TestOutlookArchivesExtraction(unittest.TestCase):
         self.tmp_dir: str = tempfile.mkdtemp(prefix="test_outlook_")
         self.src_dir: str = os.path.join(self.tmp_dir, "input_documents")
         os.makedirs(self.src_dir, exist_ok=True)
-        with open(os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("camille\nmarc\nsophie\n")
         self.ini_path: str = os.path.join(self.tmp_dir, "config.ini")
         with open(self.ini_path, "w", encoding="utf-8") as f_ini:
@@ -92,7 +94,9 @@ class TestOutlookArchivesExtraction(unittest.TestCase):
         fake_extract_msg = types.SimpleNamespace(Message=FakeMsg)
         fake_pypff = types.SimpleNamespace(file=FakePstFile)
 
-        with patch.dict(sys.modules, {"extract_msg": fake_extract_msg, "pypff": fake_pypff}):
+        with patch.dict(
+            sys.modules, {"extract_msg": fake_extract_msg, "pypff": fake_pypff}
+        ):
             prescanner = ChatContactPrescanner(
                 sources_dir=self.src_dir,
                 discovered_chats_file=self.config.discovered_chats_file,
@@ -103,12 +107,18 @@ class TestOutlookArchivesExtraction(unittest.TestCase):
 
             runner = DocumentExtractionRunner(self.config)
             already: set[str] = set()
-            out_msg = runner.process_single_file(msg_path, {}, set(), already, set(), set(), set())
-            out_pst = runner.process_single_file(pst_path, {}, set(), already, set(), set(), set())
+            out_msg = runner.process_single_file(
+                msg_path, {}, set(), already, set(), set(), set()
+            )
+            out_pst = runner.process_single_file(
+                pst_path, {}, set(), already, set(), set(), set()
+            )
             self.assertEqual(len(out_msg), 1)
             self.assertEqual(len(out_pst), 1)
             with open(next(iter(out_pst)), "r", encoding="utf-8") as f_res:
-                self.assertIn("Contenu extrait depuis le fichier PST Outlook.", f_res.read())
+                self.assertIn(
+                    "Contenu extrait depuis le fichier PST Outlook.", f_res.read()
+                )
 
 
 if __name__ == "__main__":

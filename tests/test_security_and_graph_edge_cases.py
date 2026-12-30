@@ -19,11 +19,17 @@ class TestSecurityAndGraphEdgeCases(unittest.TestCase):
 
     def setUp(self) -> None:
         self.tmp_dir: str = tempfile.mkdtemp(prefix="test_sec_graph_")
-        with open(os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("claire\njean\n")
-        with open(os.path.join(self.tmp_dir, "villes_masquees.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "villes_masquees.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("caen\n")
-        with open(os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("Jean Dupont = Jean D.\n")
 
         self.ini_path: str = os.path.join(self.tmp_dir, "config.ini")
@@ -52,7 +58,9 @@ class TestSecurityAndGraphEdgeCases(unittest.TestCase):
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
 
-    def test_finalize_reports_sms_migration_and_anonymize_only_second_pass(self) -> None:
+    def test_finalize_reports_sms_migration_and_anonymize_only_second_pass(
+        self,
+    ) -> None:
         """
         Vérifie la séparation e-mails/téléphones dans finalize_reports (sans RCS Google)
         ainsi que le déclenchement de la seconde passe d'anonymisation en mode
@@ -62,11 +70,7 @@ class TestSecurityAndGraphEdgeCases(unittest.TestCase):
         os.makedirs(audits_dir, exist_ok=True)
         sms_file = os.path.join(audits_dir, "all_sms_numbers.txt")
         with open(sms_file, "w", encoding="utf-8") as f_sms:
-            f_sms.write(
-                "# Liste SMS\n"
-                "06 11 22 33 44\n"
-                "claire.bernard@exemple.fr\n"
-            )
+            f_sms.write("# Liste SMS\n06 11 22 33 44\nclaire.bernard@exemple.fr\n")
 
         cfg = PipelineConfig(self.ini_path)
         extractor = DocumentExtractionRunner(cfg)
@@ -95,7 +99,9 @@ class TestSecurityAndGraphEdgeCases(unittest.TestCase):
 
         trans_sub = os.path.join(self.tmp_dir, "transcriptions", "2024-12", "Emails")
         os.makedirs(trans_sub, exist_ok=True)
-        with open(os.path.join(trans_sub, "mail_test.txt"), "w", encoding="utf-8") as f_tr:
+        with open(
+            os.path.join(trans_sub, "mail_test.txt"), "w", encoding="utf-8"
+        ) as f_tr:
             f_tr.write("Message de Claire Bernard (claire.bernard@exemple.fr).\n")
 
         rc: int = run_documents.main(

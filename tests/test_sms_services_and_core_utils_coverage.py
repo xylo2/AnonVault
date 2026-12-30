@@ -59,7 +59,11 @@ class TestSmsServicesAndCoreUtilsCoverage(unittest.TestCase):
             self.assertEqual(created_n, "Paul Martin")
             assigned_n = linker.assign_phone_to_existing_contact(
                 "0611223344",
-                {"display_name": "Paul Martin", "alias": "Marc P.", "identifiers": ["0655667788"]},
+                {
+                    "display_name": "Paul Martin",
+                    "alias": "Marc P.",
+                    "identifiers": ["0655667788"],
+                },
                 [],
             )
             self.assertEqual(assigned_n, "Paul Martin")
@@ -67,17 +71,29 @@ class TestSmsServicesAndCoreUtilsCoverage(unittest.TestCase):
     def test_shared_core_utils_methods(self) -> None:
         """Couvre normalisation, résolution config, dictionnaires et écriture atomique."""
         self.assertEqual(SharedCoreUtils.normalize_token("  Été! "), "ete")
-        self.assertEqual(SharedCoreUtils.normalize_compact_text("  Jean-Luc   Dupont! "), "jean-luc dupont")
-        self.assertEqual(SharedCoreUtils.normalize_fr_phone("0033 6 12 34 56 78"), "0612345678")
-        self.assertEqual(SharedCoreUtils.normalize_identifier("Alice+tag@Exemple.FR"), "alice@exemple.fr")
+        self.assertEqual(
+            SharedCoreUtils.normalize_compact_text("  Jean-Luc   Dupont! "),
+            "jean-luc dupont",
+        )
+        self.assertEqual(
+            SharedCoreUtils.normalize_fr_phone("0033 6 12 34 56 78"), "0612345678"
+        )
+        self.assertEqual(
+            SharedCoreUtils.normalize_identifier("Alice+tag@Exemple.FR"),
+            "alice@exemple.fr",
+        )
         self.assertEqual(SharedCoreUtils.normalize_identifier(""), "")
         self.assertEqual(SharedCoreUtils.format_duration(3665.0), "1 h 01 min 5s")
 
         with tempfile.TemporaryDirectory() as tmpdir:
             words_p = os.path.join(tmpdir, "mots.txt")
             SharedCoreUtils.atomic_write_text(words_p, "# commentaire\nParis\nLyon\n")
-            self.assertEqual(SharedCoreUtils.load_first_names_set(words_p), {"paris", "lyon"})
-            self.assertEqual(SharedCoreUtils.load_locations_set(words_p), {"paris", "lyon"})
+            self.assertEqual(
+                SharedCoreUtils.load_first_names_set(words_p), {"paris", "lyon"}
+            )
+            self.assertEqual(
+                SharedCoreUtils.load_locations_set(words_p), {"paris", "lyon"}
+            )
             resolved = SharedCoreUtils.resolve_config_path("custom.ini", tmpdir)
             self.assertTrue(resolved.endswith("custom.ini"))
 

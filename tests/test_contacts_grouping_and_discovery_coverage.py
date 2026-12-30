@@ -53,14 +53,25 @@ class TestContactsGroupingAndDiscoveryCoverage(unittest.TestCase):
             self.assertGreaterEqual(split_cnt, 2)
             after_split = svc.apply_overrides_to_items([item_a, item_b])
             self.assertGreaterEqual(len(after_split), 2)
+
     def test_discovery_loader_clean_exporter_and_reset_services(self) -> None:
         """Couvre ContactLiveDiscoveryLoader, CleanContactsRosterExporter, AiFollowup et Reset."""
         with tempfile.TemporaryDirectory() as tmpdir:
             ini_p = WorkspaceManager(tmpdir).create_workspace("Affaire_Disc")
             paths = WorkspaceManager.resolve_workspace_paths(ini_p)
-            with open(os.path.join(paths["sources_dir"], "sms_2026.xml"), "w", encoding="utf-8") as f_s:
-                f_s.write('<?xml version="1.0"?><smses count="1"><sms address="+33622334455" date="1700000000000" type="1" body="Test" contact_name="Claire Martin"/></smses>\n')
-            with open(os.path.join(paths["sources_dir"], "WhatsApp_Paul.txt"), "w", encoding="utf-8") as f_w:
+            with open(
+                os.path.join(paths["sources_dir"], "sms_2026.xml"),
+                "w",
+                encoding="utf-8",
+            ) as f_s:
+                f_s.write(
+                    '<?xml version="1.0"?><smses count="1"><sms address="+33622334455" date="1700000000000" type="1" body="Test" contact_name="Claire Martin"/></smses>\n'
+                )
+            with open(
+                os.path.join(paths["sources_dir"], "WhatsApp_Paul.txt"),
+                "w",
+                encoding="utf-8",
+            ) as f_w:
                 f_w.write("[01/03/2026 09:00] Paul Moreau : Salut\n")
             with open(paths["manual_contacts_file"], "w", encoding="utf-8") as f_m:
                 f_m.write("Lucie Bernard = Lucie B.\n0633445566 = Lucie B.\n")
@@ -78,12 +89,22 @@ class TestContactsGroupingAndDiscoveryCoverage(unittest.TestCase):
             ContactLiveDiscoveryLoader.apply_decisions_to_items(
                 paths, items, {"alice roy": "keep"}
             )
-            ContactLiveDiscoveryLoader.sync_selected_extraction_file(paths, ["0644556677"])
+            ContactLiveDiscoveryLoader.sync_selected_extraction_file(
+                paths, ["0644556677"]
+            )
             self.assertTrue(os.path.isfile(paths["selected_extraction_contacts_file"]))
 
-            self.assertEqual(CleanContactsRosterExporter.allowed_decisions_for_scope("keep"), {"keep"})
-            self.assertEqual(CleanContactsRosterExporter.allowed_decisions_for_scope("undecided"), {"undecided"})
-            self.assertGreaterEqual(CleanContactsRosterExporter.count_exportable_contacts(items), 1)
+            self.assertEqual(
+                CleanContactsRosterExporter.allowed_decisions_for_scope("keep"),
+                {"keep"},
+            )
+            self.assertEqual(
+                CleanContactsRosterExporter.allowed_decisions_for_scope("undecided"),
+                {"undecided"},
+            )
+            self.assertGreaterEqual(
+                CleanContactsRosterExporter.count_exportable_contacts(items), 1
+            )
             out_vcf = os.path.join(tmpdir, "clean.vcf")
             CleanContactsRosterExporter.export_to_file(
                 ini_p, items, out_vcf, CleanContactsRosterExporter.FORMAT_VCARD
@@ -96,11 +117,20 @@ class TestContactsGroupingAndDiscoveryCoverage(unittest.TestCase):
                 extra_notes="Précision utile",
             )
             self.assertIn("attestation manquante", prompt)
-            self.assertEqual(AiFollowupPromptBuilder.list_recent_batch_files(paths["results_dir"]), [])
+            self.assertEqual(
+                AiFollowupPromptBuilder.list_recent_batch_files(paths["results_dir"]),
+                [],
+            )
 
-            with open(os.path.join(paths["transcriptions_dir"], "doc.txt"), "w", encoding="utf-8") as f_t:
+            with open(
+                os.path.join(paths["transcriptions_dir"], "doc.txt"),
+                "w",
+                encoding="utf-8",
+            ) as f_t:
                 f_t.write("contenu")
-            self.assertGreaterEqual(WorkspaceResetService.reset_processing_outputs(paths), 1)
+            self.assertGreaterEqual(
+                WorkspaceResetService.reset_processing_outputs(paths), 1
+            )
 
 
 if __name__ == "__main__":

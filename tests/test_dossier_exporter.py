@@ -28,13 +28,17 @@ class TestLawyerDossierExporter(unittest.TestCase):
         os.makedirs(self.res_dir, exist_ok=True)
         os.makedirs(self.src_dir, exist_ok=True)
 
-        orig_audio: str = os.path.join(self.src_dir, "2024-05_enregistrement_entretien.mp3")
+        orig_audio: str = os.path.join(
+            self.src_dir, "2024-05_enregistrement_entretien.mp3"
+        )
         with open(orig_audio, "wb") as f_a:
             f_a.write(b"FAKE_AUDIO_DATA")
 
         audio_trans_dir: str = os.path.join(self.trans_dir, "2024-05", "Audio")
         os.makedirs(audio_trans_dir, exist_ok=True)
-        self.audio_txt: str = os.path.join(audio_trans_dir, "2024-05_enregistrement_entretien.txt")
+        self.audio_txt: str = os.path.join(
+            audio_trans_dir, "2024-05_enregistrement_entretien.txt"
+        )
         with open(self.audio_txt, "w", encoding="utf-8") as f_t:
             f_t.write("[00:01] Entretien nominatif avec Camille Dupont.\n")
 
@@ -46,7 +50,10 @@ class TestLawyerDossierExporter(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_root, ignore_errors=True)
-    def test_nominative_pack_includes_original_audio_video_and_transcription(self) -> None:
+
+    def test_nominative_pack_includes_original_audio_video_and_transcription(
+        self,
+    ) -> None:
         """Vérifie la copie côte à côte de l'audio, de la vidéo et de leur transcription."""
         orig_video: str = os.path.join(self.src_dir, "2024-06_video_constat.mp4")
         with open(orig_video, "wb") as f_v:
@@ -70,11 +77,33 @@ class TestLawyerDossierExporter(unittest.TestCase):
         zip_path: str = os.path.join(self.exp_dir, "Pack_Avocat_Complet.zip")
         with zipfile.ZipFile(zip_path, "r") as zf:
             names = zf.namelist()
-            self.assertTrue(any("Piece_001_2024-05" in n and n.endswith("_ORIGINAL.mp3") for n in names))
-            self.assertTrue(any("Piece_001_2024-05" in n and n.endswith("_TRANSCRIPTION.txt") for n in names))
-            self.assertTrue(any("Piece_002_2024-06" in n and n.endswith("_ORIGINAL.mp4") for n in names))
-            self.assertTrue(any("Piece_002_2024-06" in n and n.endswith("_TRANSCRIPTION.txt") for n in names))
-            self.assertTrue(any("Piece_003_2024-09" in n and n.endswith(".txt") for n in names))
+            self.assertTrue(
+                any(
+                    "Piece_001_2024-05" in n and n.endswith("_ORIGINAL.mp3")
+                    for n in names
+                )
+            )
+            self.assertTrue(
+                any(
+                    "Piece_001_2024-05" in n and n.endswith("_TRANSCRIPTION.txt")
+                    for n in names
+                )
+            )
+            self.assertTrue(
+                any(
+                    "Piece_002_2024-06" in n and n.endswith("_ORIGINAL.mp4")
+                    for n in names
+                )
+            )
+            self.assertTrue(
+                any(
+                    "Piece_002_2024-06" in n and n.endswith("_TRANSCRIPTION.txt")
+                    for n in names
+                )
+            )
+            self.assertTrue(
+                any("Piece_003_2024-09" in n and n.endswith(".txt") for n in names)
+            )
 
     def test_selective_export_with_ai_selected_files(self) -> None:
         """Vérifie le filtrage sélectif du Pack Avocat selon la liste retenue par l'IA."""

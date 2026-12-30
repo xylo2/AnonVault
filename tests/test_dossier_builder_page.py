@@ -28,9 +28,13 @@ class TestDossierBuilderPage(unittest.TestCase):
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_dossier_builder_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
         for fn in ("mots_exclus.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
-        with open(os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8") as f_p:
+        with open(
+            os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8"
+        ) as f_p:
             f_p.write("camille\nmarc\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
         try:
@@ -44,6 +48,7 @@ class TestDossierBuilderPage(unittest.TestCase):
         release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+
     def test_analyze_select_pieces_and_export_complete_dossier_zip(self) -> None:
         """Vérifie import .docx, filtrage des pièces, garde-fous et export avec/sans ZIP."""
         self.app.gate_new_name_var.set("Dossier_Builder_IA")
@@ -52,14 +57,34 @@ class TestDossierBuilderPage(unittest.TestCase):
         paths = self.app.controller.resolve_workspace_paths(ini_p)
 
         with open(paths["mapping_file"], "w", encoding="utf-8") as f_m:
-            json.dump({"Camille Dupont": {"alias": "Camille D.", "real_name": "Camille Dupont"}}, f_m)
+            json.dump(
+                {
+                    "Camille Dupont": {
+                        "alias": "Camille D.",
+                        "real_name": "Camille Dupont",
+                    }
+                },
+                f_m,
+            )
 
-        orig_pdf: str = os.path.join(paths["sources_dir"], "2024-05-12_certificat_Camille_Dupont.pdf")
+        orig_pdf: str = os.path.join(
+            paths["sources_dir"], "2024-05-12_certificat_Camille_Dupont.pdf"
+        )
         with open(orig_pdf, "wb") as f_pdf:
             f_pdf.write(b"%PDF-1.4 FAKE")
 
-        ext_1: str = os.path.join(paths["transcriptions_dir"], "2024-05", "PDF", "2024-05-12_certificat_Camille_Dupont.txt")
-        ext_2: str = os.path.join(paths["transcriptions_dir"], "2024-06", "Documents", "2024-06-01_note_ecartee.txt")
+        ext_1: str = os.path.join(
+            paths["transcriptions_dir"],
+            "2024-05",
+            "PDF",
+            "2024-05-12_certificat_Camille_Dupont.txt",
+        )
+        ext_2: str = os.path.join(
+            paths["transcriptions_dir"],
+            "2024-06",
+            "Documents",
+            "2024-06-01_note_ecartee.txt",
+        )
         os.makedirs(os.path.dirname(ext_1), exist_ok=True)
         os.makedirs(os.path.dirname(ext_2), exist_ok=True)
         with open(ext_1, "w", encoding="utf-8") as f_e1:
@@ -67,41 +92,75 @@ class TestDossierBuilderPage(unittest.TestCase):
         with open(ext_2, "w", encoding="utf-8") as f_e2:
             f_e2.write("Note annexe à décocher.\n")
 
-        src_map: str = os.path.join(os.path.dirname(paths["audit_report_file"]), "source_files_mapping.json")
+        src_map: str = os.path.join(
+            os.path.dirname(paths["audit_report_file"]), "source_files_mapping.json"
+        )
         with open(src_map, "w", encoding="utf-8") as f_sm:
-            json.dump({"files": {"extracted_texts/2024-05/PDF/2024-05-12_certificat_Camille_D..txt": {"extracted_file": ext_1, "original_source_file": orig_pdf}, "extracted_texts/2024-06/Documents/2024-06-01_note_ecartee.txt": {"extracted_file": ext_2, "original_source_file": ""}}}, f_sm)
+            json.dump(
+                {
+                    "files": {
+                        "extracted_texts/2024-05/PDF/2024-05-12_certificat_Camille_D..txt": {
+                            "extracted_file": ext_1,
+                            "original_source_file": orig_pdf,
+                        },
+                        "extracted_texts/2024-06/Documents/2024-06-01_note_ecartee.txt": {
+                            "extracted_file": ext_2,
+                            "original_source_file": "",
+                        },
+                    }
+                },
+                f_sm,
+            )
 
         self.app._show_page("dossier_builder")
-        with patch("doc_anonymizer.gui_dossier_builder_page.messagebox.showwarning") as mock_warn:
+        with patch(
+            "doc_anonymizer.gui_dossier_builder_page.messagebox.showwarning"
+        ) as mock_warn:
             self.app._export_complete_dossier_ui()
             self.assertEqual(mock_warn.call_count, 1)
 
         ai_docx: str = os.path.join(self.tmp_root, "retour_ia.docx")
         doc_in = docx.Document()
         doc_in.add_paragraph("Synthèse pour Camille D. :")
-        doc_in.add_paragraph("- Pièce 1 : extracted_texts/2024-05/PDF/2024-05-12_certificat_Camille_D..txt")
-        doc_in.add_paragraph("- Pièce 2 : extracted_texts/2024-06/Documents/2024-06-01_note_ecartee.txt")
+        doc_in.add_paragraph(
+            "- Pièce 1 : extracted_texts/2024-05/PDF/2024-05-12_certificat_Camille_D..txt"
+        )
+        doc_in.add_paragraph(
+            "- Pièce 2 : extracted_texts/2024-06/Documents/2024-06-01_note_ecartee.txt"
+        )
         doc_in.save(ai_docx)
 
-        with patch("doc_anonymizer.gui_dossier_builder_page.filedialog.askopenfilename", return_value=ai_docx):
+        with patch(
+            "doc_anonymizer.gui_dossier_builder_page.filedialog.askopenfilename",
+            return_value=ai_docx,
+        ):
             self.app._import_ai_report_for_dossier()
         self.assertEqual(len(self.app.dossier_cited_items), 2)
 
         self.app.dossier_pieces_tree.selection_set(["0", "1"])
         self.app._toggle_selected_dossier_pieces()
-        with patch("doc_anonymizer.gui_dossier_builder_page.messagebox.showwarning") as mock_warn_none:
+        with patch(
+            "doc_anonymizer.gui_dossier_builder_page.messagebox.showwarning"
+        ) as mock_warn_none:
             self.app._export_complete_dossier_ui()
             self.assertEqual(mock_warn_none.call_count, 1)
 
         self.app._toggle_dossier_piece_by_id("0")
         self.app.dossier_create_zip_var.set(True)
-        with patch("doc_anonymizer.gui_dossier_builder_page.messagebox.showinfo") as mock_info, patch.object(self.app, "_open_path_in_os") as mock_open:
+        with (
+            patch(
+                "doc_anonymizer.gui_dossier_builder_page.messagebox.showinfo"
+            ) as mock_info,
+            patch.object(self.app, "_open_path_in_os") as mock_open,
+        ):
             self.app._export_complete_dossier_ui()
             self.assertEqual(mock_info.call_count, 1)
             self.assertEqual(mock_open.call_count, 1)
 
         out_dir: str = os.path.join(paths["workspace_root"], "dossier_complet_ia")
-        with zipfile.ZipFile(os.path.join(out_dir, "Dossier_Complet_Nominatif.zip"), "r") as zf:
+        with zipfile.ZipFile(
+            os.path.join(out_dir, "Dossier_Complet_Nominatif.zip"), "r"
+        ) as zf:
             names = zf.namelist()
             self.assertIn("00_Compte_Rendu_IA_Nominatif.docx", names)
             self.assertFalse(any("note_ecartee" in n for n in names))

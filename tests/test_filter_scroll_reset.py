@@ -23,8 +23,15 @@ class TestFilterScrollReset(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_scroll_reset_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
         try:
@@ -44,7 +51,17 @@ class TestFilterScrollReset(unittest.TestCase):
         self.app.gate_new_name_var.set("Dossier_Scroll_Reset")
         self.app._confirm_gate_and_workspace()
         self.app._show_page("setup")
-        self.app.contact_filter_items = [{"display_name": f"Contact {idx:03d}", "alias": f"Contact {idx:03d}", "identifiers": [f"user{idx}@exemple.fr"], "count": idx % 10, "decision": "undecided" if idx % 2 == 0 else "keep", "selected": True} for idx in range(80)]
+        self.app.contact_filter_items = [
+            {
+                "display_name": f"Contact {idx:03d}",
+                "alias": f"Contact {idx:03d}",
+                "identifiers": [f"user{idx}@exemple.fr"],
+                "count": idx % 10,
+                "decision": "undecided" if idx % 2 == 0 else "keep",
+                "selected": True,
+            }
+            for idx in range(80)
+        ]
         self.app._render_contact_filter_tree(reset_scroll=True)
         self.app.update_idletasks()
         tree = self.app.contacts_filter_tree

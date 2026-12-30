@@ -36,15 +36,24 @@ class TestLinkedAndDuplicates(unittest.TestCase):
             self.assertEqual(len(links), 1)
             first_link = next(iter(links))
             self.assertEqual(first_link["kind"], "dir")
-            self.assertEqual(first_link["path"], os.path.normpath(os.path.abspath(ext_dir)))
+            self.assertEqual(
+                first_link["path"], os.path.normpath(os.path.abspath(ext_dir))
+            )
 
             self.assertEqual(mgr.add_links([file_a, file_b]), 0)
-            self.assertEqual(LinkedSourcesManager.copy_paths_into_directory([file_a, sub_dir], dest_copy), 2)
+            self.assertEqual(
+                LinkedSourcesManager.copy_paths_into_directory(
+                    [file_a, sub_dir], dest_copy
+                ),
+                2,
+            )
             self.assertTrue(os.path.isfile(os.path.join(dest_copy, "piece_a.txt")))
 
             self.assertTrue(mgr.remove_link(ext_dir))
             self.assertFalse(mgr.remove_link(ext_dir))
-            is_ext, lbl = LinkedSourcesManager.classify_storage_location("//SERVEUR/Partage/Docs")
+            is_ext, lbl = LinkedSourcesManager.classify_storage_location(
+                "//SERVEUR/Partage/Docs"
+            )
             self.assertTrue(is_ext)
             self.assertIn("SERVEUR", lbl)
 
@@ -64,7 +73,9 @@ class TestLinkedAndDuplicates(unittest.TestCase):
                 with open(target_p, "wb") as f_out:
                     f_out.write(payload)
 
-            mgr = DuplicateFilesManager({"workspace_root": ws_dir, "sources_dir": docs_dir})
+            mgr = DuplicateFilesManager(
+                {"workspace_root": ws_dir, "sources_dir": docs_dir}
+            )
             hashed_paths: list[str] = []
             orig_sha = DuplicateFilesManager.compute_sha256
 
@@ -72,7 +83,9 @@ class TestLinkedAndDuplicates(unittest.TestCase):
                 hashed_paths.append(os.path.basename(path))
                 return orig_sha(path, chunk_size)
 
-            with patch.object(DuplicateFilesManager, "compute_sha256", side_effect=_spy_sha):
+            with patch.object(
+                DuplicateFilesManager, "compute_sha256", side_effect=_spy_sha
+            ):
                 dups = mgr.find_duplicate_items()
                 self.assertNotIn("capture_ecran.png", hashed_paths)
                 self.assertEqual(len(dups), 2)

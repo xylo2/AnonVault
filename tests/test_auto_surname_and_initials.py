@@ -21,13 +21,19 @@ class TestAutoSurnameAndInitials(unittest.TestCase):
 
     def setUp(self) -> None:
         self.tmp_dir: str = tempfile.mkdtemp(prefix="test_auto_sur_")
-        with open(os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8") as f_p:
+        with open(
+            os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f_p:
             f_p.write("camille\nmarc\nsophie\n")
-        with open(os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8") as f_c:
+        with open(
+            os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f_c:
             f_c.write("Camille Dupont = Camille D.\n")
         ini_p: str = os.path.join(self.tmp_dir, "config.ini")
         with open(ini_p, "w", encoding="utf-8") as f_i:
-            f_i.write("[files]\nfirst_names_file = prenoms.txt\n[paths]\nroot_dir = .\ncontacts_file = contacts.txt\n")
+            f_i.write(
+                "[files]\nfirst_names_file = prenoms.txt\n[paths]\nroot_dir = .\ncontacts_file = contacts.txt\n"
+            )
         self.config = PipelineConfig(ini_p)
         self.runner = DocumentAnonymizationRunner(self.config)
         self.runner.initialize()

@@ -60,7 +60,9 @@ class TestPipelineAndWorkspaceCoverage(unittest.TestCase):
             paths = wm.resolve_workspace_paths(ini_p)
             src_txt = os.path.join(paths["sources_dir"], "note_2026-03-10.txt")
             with open(src_txt, "w", encoding="utf-8") as f_s:
-                f_s.write("Entretien avec Camille Dupont le 10/03/2026 (06 12 34 56 78).\n")
+                f_s.write(
+                    "Entretien avec Camille Dupont le 10/03/2026 (06 12 34 56 78).\n"
+                )
 
             cfg = PipelineConfig(ini_p)
             cfg.enable_ocr = False

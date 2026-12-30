@@ -48,17 +48,30 @@ class TestCatalogAndExporterCoverage(unittest.TestCase):
             self.assertTrue(imp.sync_active_catalog_sources())
             after_items = imp.load_filter_items()
             self.assertEqual(len(after_items), 1)
+
     def test_deanon_catalog_loader_and_lawyer_exporter(self) -> None:
         """Couvre DeanonCatalogLoader (coffre, dates, lieux, docs) et LawyerDossierExporter."""
         with tempfile.TemporaryDirectory() as tmpdir:
             ini_p = WorkspaceManager(tmpdir).create_workspace("Affaire_Deanon_Cat")
             paths = WorkspaceManager.resolve_workspace_paths(ini_p)
             with open(ini_p, "a", encoding="utf-8") as f_i:
-                f_i.write("\n[anonymization]\nmasked_birth_dates = 14/07/1985\n[anonymizer]\nextra_locations = Boulon\n")
+                f_i.write(
+                    "\n[anonymization]\nmasked_birth_dates = 14/07/1985\n[anonymizer]\nextra_locations = Boulon\n"
+                )
             with open(paths["manual_contacts_file"], "w", encoding="utf-8") as f_m:
-                f_m.write("Camille Dupont = Camille D.\n14/07/1985 = [DATE_MASQUEE]\nBoulon = [LIEU_MASQUE]\n")
+                f_m.write(
+                    "Camille Dupont = Camille D.\n14/07/1985 = [DATE_MASQUEE]\nBoulon = [LIEU_MASQUE]\n"
+                )
             with open(paths["mapping_file"], "w", encoding="utf-8") as f_mp:
-                json.dump({"0611223344": {"alias": "Camille D.", "real_name": "Camille Dupont"}}, f_mp)
+                json.dump(
+                    {
+                        "0611223344": {
+                            "alias": "Camille D.",
+                            "real_name": "Camille Dupont",
+                        }
+                    },
+                    f_mp,
+                )
 
             loader = DeanonCatalogLoader(paths)
             loader.load_all()
@@ -66,7 +79,12 @@ class TestCatalogAndExporterCoverage(unittest.TestCase):
             self.assertIn("14/07/1985", loader.known_dates)
             self.assertIn("Boulon", loader.known_locations)
 
-            trans_doc = os.path.join(paths["transcriptions_dir"], "2026-03", "Documents", "contrat_2026-03.txt")
+            trans_doc = os.path.join(
+                paths["transcriptions_dir"],
+                "2026-03",
+                "Documents",
+                "contrat_2026-03.txt",
+            )
             os.makedirs(os.path.dirname(trans_doc), exist_ok=True)
             with open(trans_doc, "w", encoding="utf-8") as f_t:
                 f_t.write("Contrat signé en mars 2026 par Camille Dupont.")
@@ -80,8 +98,12 @@ class TestCatalogAndExporterCoverage(unittest.TestCase):
             )
             cnt, out_dir = exporter.export_lawyer_pack()
             self.assertEqual(cnt, 1)
-            self.assertTrue(os.path.isfile(os.path.join(out_dir, "Pack_Avocat_Complet.zip")))
-            cnt_ai, _, zip_ai = exporter.export_ai_complete_dossier("Synthèse nominative.", create_zip=True)
+            self.assertTrue(
+                os.path.isfile(os.path.join(out_dir, "Pack_Avocat_Complet.zip"))
+            )
+            cnt_ai, _, zip_ai = exporter.export_ai_complete_dossier(
+                "Synthèse nominative.", create_zip=True
+            )
             self.assertEqual(cnt_ai, 1)
             self.assertTrue(os.path.isfile(zip_ai))
 

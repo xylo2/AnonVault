@@ -27,9 +27,13 @@ class TestSmsContactLinker(unittest.TestCase):
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_sms_link_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
         for fn in ("mots_exclus.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
-        with open(os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8") as f_p:
+        with open(
+            os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8"
+        ) as f_p:
             f_p.write("camille\nmarc\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
         try:
@@ -67,7 +71,9 @@ class TestSmsContactLinker(unittest.TestCase):
         self.assertEqual(len(self.app.sms_filter_items), 2)
         self.app.sms_filter_tree.selection_set(("0",))
         self.app._open_sms_assign_contact_dialog()
-        dialogs = [w for w in self.app.winfo_children() if w.winfo_class() == "Toplevel"]
+        dialogs = [
+            w for w in self.app.winfo_children() if w.winfo_class() == "Toplevel"
+        ]
         self.assertEqual(len(dialogs), 1)
         dlg = next(iter(dialogs))
         dlg.listbox.selection_set(0)  # type: ignore[attr-defined]
@@ -80,7 +86,9 @@ class TestSmsContactLinker(unittest.TestCase):
 
         self.app.sms_filter_tree.selection_set(("1",))
         self.app._open_sms_assign_contact_dialog()
-        dialogs2 = [w for w in self.app.winfo_children() if w.winfo_class() == "Toplevel"]
+        dialogs2 = [
+            w for w in self.app.winfo_children() if w.winfo_class() == "Toplevel"
+        ]
         dlg2 = next(iter(dialogs2))
         dlg2.new_name_var.set("Marc Lefevre")  # type: ignore[attr-defined]
         dlg2._confirm_new()  # type: ignore[attr-defined]

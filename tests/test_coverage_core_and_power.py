@@ -45,7 +45,12 @@ class TestCoverageCoreAndPower(unittest.TestCase):
                 events.append("wait")
                 return 0
 
-        with patch("os.name", "posix"), patch("sys.platform", "linux"), patch("shutil.which", return_value="/usr/bin/systemd-inhibit"), patch("subprocess.Popen", return_value=_FakeProc()):
+        with (
+            patch("os.name", "posix"),
+            patch("sys.platform", "linux"),
+            patch("shutil.which", return_value="/usr/bin/systemd-inhibit"),
+            patch("subprocess.Popen", return_value=_FakeProc()),
+        ):
             with SystemSleepInhibitor(enabled=True) as inh_lin:
                 self.assertEqual(inh_lin._linux_proc is not None, True)
             self.assertEqual(inh_lin._linux_proc, None)
@@ -62,17 +67,35 @@ class TestCoverageCoreAndPower(unittest.TestCase):
             os.makedirs(sub_dir, exist_ok=True)
             txt_p = os.path.join(sub_dir, "piece_test.txt")
             with open(txt_p, "w", encoding="utf-8") as f_t:
-                f_t.write("Ligne 1\nPaul Martin a signé le contrat.\nPaul Martin confirme.\n")
+                f_t.write(
+                    "Ligne 1\nPaul Martin a signé le contrat.\nPaul Martin confirme.\n"
+                )
 
-            self.assertEqual(AuditReviewService.count_candidate_occurrences(paths, "Paul Martin"), 2)
-            occs = AuditReviewService.load_audit_occurrences(paths, "Paul Martin", alias="Paul M.")
+            self.assertEqual(
+                AuditReviewService.count_candidate_occurrences(paths, "Paul Martin"), 2
+            )
+            occs = AuditReviewService.load_audit_occurrences(
+                paths, "Paul Martin", alias="Paul M."
+            )
             self.assertEqual(len(occs), 2)
             AuditReviewService.approve_audit_mask(paths, "Paul Martin", "Paul M.")
             AuditReviewService.exclude_audit_false_positive(paths, "Contrat Signe")
 
             with open(paths["mapping_file"], "w", encoding="utf-8") as f_m:
-                json.dump({"files": {"2026-03/Documents/piece_test.txt": {"extracted_file": txt_p, "original_source_file": ""}}}, f_m)
-            cited = AuditReviewService.resolve_ai_cited_pieces_details(paths, "Voir `2026-03/Documents/piece_test.txt`.")
+                json.dump(
+                    {
+                        "files": {
+                            "2026-03/Documents/piece_test.txt": {
+                                "extracted_file": txt_p,
+                                "original_source_file": "",
+                            }
+                        }
+                    },
+                    f_m,
+                )
+            cited = AuditReviewService.resolve_ai_cited_pieces_details(
+                paths, "Voir `2026-03/Documents/piece_test.txt`."
+            )
             self.assertEqual(len(cited), 1)
 
             raw_ai = os.path.join(tmpdir, "retour_ia.txt")
@@ -81,7 +104,10 @@ class TestCoverageCoreAndPower(unittest.TestCase):
             arch = DeanonFileIO.archive_input_file(raw_ai, os.path.join(tmpdir, "arch"))
             self.assertTrue(os.path.isfile(arch))
             nom_out = DeanonFileIO.export_deanonymized_file(
-                arch, os.path.join(tmpdir, "nom"), [], lambda txt, _p: txt.replace("Paul M.", "Paul Martin")
+                arch,
+                os.path.join(tmpdir, "nom"),
+                [],
+                lambda txt, _p: txt.replace("Paul M.", "Paul Martin"),
             )
             self.assertTrue(nom_out.endswith("_nominatif.txt"))
             self.assertEqual(MetadataCleaner.inspect_file(raw_ai)["findings"], [])

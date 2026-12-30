@@ -62,7 +62,9 @@ class TestFalsePositiveGuards(unittest.TestCase):
             )
 
         self.config: PipelineConfig = PipelineConfig(self.cfg_path)
-        self.runner: DocumentAnonymizationRunner = DocumentAnonymizationRunner(self.config)
+        self.runner: DocumentAnonymizationRunner = DocumentAnonymizationRunner(
+            self.config
+        )
         self.runner.initialize()
 
     def tearDown(self) -> None:
@@ -76,6 +78,7 @@ class TestFalsePositiveGuards(unittest.TestCase):
         self.assertIn("11:57", masked)
         self.assertNotIn("11:[ADRESSE_MASQUEE]", masked)
         self.assertIn("EMAIL_001", masked)
+
     def test_css_styles_and_past_participle_allee_preserved(self) -> None:
         """Vérifie que les styles CSS (0.75rem) et le verbe 'est allée' restent intacts."""
         sample: str = (

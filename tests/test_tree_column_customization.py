@@ -24,14 +24,22 @@ class TestTreeColumnCustomization(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_tree_cols_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
 
     def tearDown(self) -> None:
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+
     def test_reorder_hide_autofit_persist_and_reset(self) -> None:
         try:
             app1 = acquire_shared_gui_app(self.tmp_root)
@@ -46,15 +54,28 @@ class TestTreeColumnCustomization(unittest.TestCase):
 
             tree1 = app1.contacts_filter_tree
             tree1.insert(
-                "", "end",
+                "",
+                "end",
                 values=(
-                    "? À trier", "Contact_Test_1_Nom_Tres_Long_Pour_Test",
-                    "Carnet", "exemple.test", "06 00 00 00 01",
-                    "contact1@exemple.test", "0 msg",
+                    "? À trier",
+                    "Contact_Test_1_Nom_Tres_Long_Pour_Test",
+                    "Carnet",
+                    "exemple.test",
+                    "06 00 00 00 01",
+                    "contact1@exemple.test",
+                    "0 msg",
                 ),
             )
             mgr1 = TreeviewColumnLayoutManager.attach_to_tree(tree1)
-            expected_all = ["keep", "alias", "source", "domain", "phones", "emails", "count"]
+            expected_all = [
+                "keep",
+                "alias",
+                "source",
+                "domain",
+                "phones",
+                "emails",
+                "count",
+            ]
             self.assertEqual(mgr1.get_visible_columns(), expected_all)
 
             fitted_w: int = mgr1.auto_fit_column("alias")
@@ -68,7 +89,14 @@ class TestTreeColumnCustomization(unittest.TestCase):
             )
 
             mgr1.move_column_to_x("phones", 10)
-            expected_reordered = ["phones", "keep", "alias", "source", "domain", "count"]
+            expected_reordered = [
+                "phones",
+                "keep",
+                "alias",
+                "source",
+                "domain",
+                "count",
+            ]
             self.assertEqual(mgr1.get_visible_columns(), expected_reordered)
             self.assertTrue(os.path.isfile(app1._ui_prefs_file))
         finally:

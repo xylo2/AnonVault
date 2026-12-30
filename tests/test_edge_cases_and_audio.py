@@ -22,11 +22,17 @@ class TestEdgeCasesAndAudio(unittest.TestCase):
 
     def setUp(self) -> None:
         self.tmp_dir: str = tempfile.mkdtemp(prefix="test_edge_audio_")
-        with open(os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("jean\nclaire\nsophie\n")
-        with open(os.path.join(self.tmp_dir, "villes_masquees.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "villes_masquees.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("caen\n")
-        with open(os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("Jean Dupont = Jean D.\nClaire Bernard = Claire B.\n")
 
         self.ini_path: str = os.path.join(self.tmp_dir, "config.ini")
@@ -83,27 +89,35 @@ class TestEdgeCasesAndAudio(unittest.TestCase):
                 disc_emails,
             )
         self.assertTrue(os.path.isdir(cfg.transcriptions_dir))
+
     def test_large_chunk_splitting_multi_batch_and_first_name_suggester(self) -> None:
         """Vérifie le découpage > 32 Ko, la rotation de dossiers batch_01/batch_02 et les suggestions."""
         with open(self.ini_path, "r", encoding="utf-8") as f:
             ini_content = f.read()
         with open(self.ini_path, "w", encoding="utf-8") as f:
             f.write(
-                ini_content.replace("max_batch_bytes = 184320", "max_batch_bytes = 35000")
-                .replace("files_per_folder = 10", "files_per_folder = 1")
+                ini_content.replace(
+                    "max_batch_bytes = 184320", "max_batch_bytes = 35000"
+                ).replace("files_per_folder = 10", "files_per_folder = 1")
             )
 
         cfg = PipelineConfig(self.ini_path)
         runner = DocumentAnonymizationRunner(cfg)
 
-        trans_doc_dir = os.path.join(self.tmp_dir, "transcriptions", "2024-06", "Documents")
+        trans_doc_dir = os.path.join(
+            self.tmp_dir, "transcriptions", "2024-06", "Documents"
+        )
         os.makedirs(trans_doc_dir, exist_ok=True)
         paragraph = (
             "Compte rendu détaillé avec Jean Dupont et Claire Bernard "
             "concernant le suivi administratif et AnonVault du dossier. " * 12 + "\n"
         )
         for idx in (1, 2):
-            with open(os.path.join(trans_doc_dir, f"gros_document_{idx}.txt"), "w", encoding="utf-8") as f:
+            with open(
+                os.path.join(trans_doc_dir, f"gros_document_{idx}.txt"),
+                "w",
+                encoding="utf-8",
+            ) as f:
                 f.write(paragraph * 35)
 
         runner.run()
@@ -114,9 +128,15 @@ class TestEdgeCasesAndAudio(unittest.TestCase):
         self.assertTrue(os.path.isdir(lot2_dir))
 
         from contact_normalizer.pipeline_runner import ContactsPipelineRunner
+
         c_cfg = ContactsConfig(self.ini_path)
         os.makedirs(c_cfg.csv_directory, exist_ok=True)
-        with open(os.path.join(c_cfg.csv_directory, "contacts_test.csv"), "w", encoding="utf-8", newline="") as f_csv:
+        with open(
+            os.path.join(c_cfg.csv_directory, "contacts_test.csv"),
+            "w",
+            encoding="utf-8",
+            newline="",
+        ) as f_csv:
             f_csv.write(
                 "First Name,Last Name,E-mail 1 - Value\n"
                 "Xénophon,Valmont,xenophon@exemple.fr\n"
@@ -125,7 +145,10 @@ class TestEdgeCasesAndAudio(unittest.TestCase):
             )
         ContactsPipelineRunner(config=c_cfg).run_all()
         sug_file = os.path.join(
-            self.tmp_dir, "output_contacts", ".intermediates", "suggested_first_names.txt"
+            self.tmp_dir,
+            "output_contacts",
+            ".intermediates",
+            "suggested_first_names.txt",
         )
         self.assertTrue(os.path.exists(sug_file))
         with open(sug_file, "r", encoding="utf-8") as f:

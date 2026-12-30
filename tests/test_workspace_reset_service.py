@@ -37,17 +37,23 @@ class TestWorkspaceResetService(unittest.TestCase):
             with open(ign_dup, "w", encoding="utf-8") as f_ign:
                 json.dump({"ignored_paths": []}, f_ign)
 
-            trans_f = os.path.join(paths["transcriptions_dir"], "2026-01", "PDF", "a.txt")
+            trans_f = os.path.join(
+                paths["transcriptions_dir"], "2026-01", "PDF", "a.txt"
+            )
             os.makedirs(os.path.dirname(trans_f), exist_ok=True)
             with open(trans_f, "w", encoding="utf-8") as f_tr:
                 f_tr.write("Extrait\n")
-            batch_f = os.path.join(paths["results_dir"], "batch_01", "anonymized_part_001.txt")
+            batch_f = os.path.join(
+                paths["results_dir"], "batch_01", "anonymized_part_001.txt"
+            )
             os.makedirs(os.path.dirname(batch_f), exist_ok=True)
             with open(batch_f, "w", encoding="utf-8") as f_bt:
                 f_bt.write("Lot\n")
             cache_dir = os.path.join(ws_root, "audits", ".comm_extraction_cache")
             os.makedirs(cache_dir, exist_ok=True)
-            with open(os.path.join(cache_dir, "idx.json"), "w", encoding="utf-8") as f_ca:
+            with open(
+                os.path.join(cache_dir, "idx.json"), "w", encoding="utf-8"
+            ) as f_ca:
                 f_ca.write("{}")
             os.makedirs(os.path.join(ws_root, "pack_avocat"), exist_ok=True)
 
@@ -61,7 +67,9 @@ class TestWorkspaceResetService(unittest.TestCase):
 
     def test_reset_on_missing_workspace_returns_zero(self) -> None:
         """Retourne 0 si le chemin du dossier n'existe pas."""
-        self.assertEqual(WorkspaceResetService.reset_processing_outputs({"workspace_root": ""}), 0)
+        self.assertEqual(
+            WorkspaceResetService.reset_processing_outputs({"workspace_root": ""}), 0
+        )
 
     def test_gui_confirm_and_reset_processing_button(self) -> None:
         """Le bouton GUI demande confirmation et remet à zéro l'avancement."""

@@ -83,15 +83,11 @@ class TestDiscoveredEmailArchives(unittest.TestCase):
                 "inspect_many_cached",
                 return_value=fake_meta,
             ):
-                added, total = DiscoveredEmailContactsBuilder(
-                    cfg
-                ).build_or_update()
+                added, total = DiscoveredEmailContactsBuilder(cfg).build_or_update()
 
             self.assertGreaterEqual(added, 3)
             self.assertGreaterEqual(total, 4)
-            with open(
-                cfg.discovered_contacts_file, "r", encoding="utf-8"
-            ) as f_disc:
+            with open(cfg.discovered_contacts_file, "r", encoding="utf-8") as f_disc:
                 content = f_disc.read()
             self.assertIn("LEVALOIS Ronan = Ronan L.", content)
             self.assertIn("Fatima BEN DARWIN = Fatima B. D.", content)

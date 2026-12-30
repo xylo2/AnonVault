@@ -83,28 +83,42 @@ class TestCoverageCoreBoost(unittest.TestCase):
                     '<mms address="0600000001" date="1700000000000" msg_box="2">'
                     '<parts><part ct="text/plain" text="Texte MMS"/></parts></mms></smses>'
                 )
-            prev_s = SmsPreviewService.load_preview_messages([sms_f], "0600000001", sample_size=1)
+            prev_s = SmsPreviewService.load_preview_messages(
+                [sms_f], "0600000001", sample_size=1
+            )
             self.assertEqual(prev_s["total"], 2)
-            self.assertEqual(SmsPreviewService._format_timestamp_ms("999999999999999999"), "Date inconnue")
+            self.assertEqual(
+                SmsPreviewService._format_timestamp_ms("999999999999999999"),
+                "Date inconnue",
+            )
 
             rtf_p = os.path.join(tmpdir, "doc.rtf")
             with open(rtf_p, "w", encoding="utf-8") as f_r:
                 f_r.write(r"{\rtf1\ansi Texte RTF de test}")
             self.assertIn("Texte RTF de test", DeanonFileIO.read_document_text(rtf_p))
             out_rtf = DeanonFileIO.export_deanonymized_file(
-                rtf_p, os.path.join(tmpdir, "nom"), [], lambda s, _p: s.replace("test", "essai")
+                rtf_p,
+                os.path.join(tmpdir, "nom"),
+                [],
+                lambda s, _p: s.replace("test", "essai"),
             )
             self.assertTrue(out_rtf.endswith("_nominatif.rtf.txt"))
 
             ini_p = os.path.join(tmpdir, "c.ini")
             with open(ini_p, "w", encoding="utf-8") as f_i:
-                f_i.write("[paths]\nroot_dir = .\ntranscriptions_dir = tr\naudit_report_file = aud/a.txt\n")
+                f_i.write(
+                    "[paths]\nroot_dir = .\ntranscriptions_dir = tr\naudit_report_file = aud/a.txt\n"
+                )
             tr_dir = os.path.join(tmpdir, "tr", "2026-03", "Documents")
             os.makedirs(tr_dir)
             tr_file = os.path.join(tr_dir, "Camille_Dupont_note.txt")
             with open(tr_file, "w", encoding="utf-8") as f_t:
                 f_t.write("Contenu brut\n")
-            copier = UnmaskedTranscriptionCopier(PipelineConfig(ini_p), output_dir=os.path.join(tmpdir, "out"))
+            copier = UnmaskedTranscriptionCopier(
+                PipelineConfig(ini_p), output_dir=os.path.join(tmpdir, "out")
+            )
             self.assertEqual(copier.copy_from_targets([]), (0, 0))
-            copied, missing = copier.copy_from_targets(["2026-03/Documents/Camille_D._note.txt"])
+            copied, missing = copier.copy_from_targets(
+                ["2026-03/Documents/Camille_D._note.txt"]
+            )
             self.assertEqual((copied, missing), (1, 0))

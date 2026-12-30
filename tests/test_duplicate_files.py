@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
+"""Tests de détection des fichiers en doublon et de navigation GUI associée."""
 
 import os
 import shutil
@@ -16,7 +17,7 @@ from doc_anonymizer.chat_filter_manager import ChatFilterManager
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
 from doc_anonymizer.duplicate_files_manager import DuplicateFilesManager
 from doc_anonymizer.sms_filter_manager import SmsFilterManager
-import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestDuplicateFilesFeature(unittest.TestCase):
@@ -25,8 +26,15 @@ class TestDuplicateFilesFeature(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_dups_feat_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self.ws_dir: str = os.path.join(self.tmp_root, "Dossier_Test_2026")
         self.src_dir: str = os.path.join(self.ws_dir, "input_documents")
@@ -43,7 +51,11 @@ class TestDuplicateFilesFeature(unittest.TestCase):
         f1: str = os.path.join(self.src_dir, "piece_originale.bin")
         f2: str = os.path.join(self.src_dir, "sous_dossier", "piece_copie.bin")
         f3: str = os.path.join(self.src_dir, "piece_meme_taille_diff.bin")
-        for path_p, data_b in ((f1, payload_dup), (f2, payload_dup), (f3, payload_diff)):
+        for path_p, data_b in (
+            (f1, payload_dup),
+            (f2, payload_dup),
+            (f3, payload_diff),
+        ):
             with open(path_p, "wb") as f_out:
                 f_out.write(data_b)
 
@@ -72,23 +84,20 @@ class TestDuplicateFilesFeature(unittest.TestCase):
         kept_c, ign_c = mgr.save_selection(items)
         self.assertEqual((kept_c, ign_c), (2, 2))
 
-        importer = ContactCatalogImporter(paths, os.path.join(self.ws_dir, "config.ini"))
+        importer = ContactCatalogImporter(
+            paths, os.path.join(self.ws_dir, "config.ini")
+        )
         sms_mgr = SmsFilterManager(paths, importer)
         chat_mgr = ChatFilterManager(paths, importer)
         self.assertEqual(len(sms_mgr.list_export_files()), 1)
         self.assertEqual(chat_mgr.list_export_files(), [])
-
     def test_gui_duplicates_page_flow_and_back_navigation(self) -> None:
         """Vérifie le parcours Pièces -> Doublons -> batch -> Contacts -> Retour."""
-        orig_root: str = gui_anonymizer.ROOT_DIR
-        gui_anonymizer.ROOT_DIR = self.tmp_root
         try:
-            app = gui_anonymizer.AnonymizerGuiApp()
-            app.withdraw()
-            app._sync_docs_tasks = True  # type: ignore[attr-defined]
+            app = acquire_shared_gui_app(self.tmp_root, sync_tasks=True)
         except tk.TclError as exc:
-            gui_anonymizer.ROOT_DIR = orig_root
             self.skipTest(f"Environnement headless : {exc}")
+            return
 
         try:
             app.gate_new_name_var.set("Dossier_Doublons_GUI")
@@ -96,7 +105,9 @@ class TestDuplicateFilesFeature(unittest.TestCase):
             paths = app.controller.resolve_workspace_paths(app.current_ini_var.get())
 
             for idx in (1, 2):
-                p_doc: str = os.path.join(paths["sources_dir"], f"attestation_{idx}.txt")
+                p_doc: str = os.path.join(
+                    paths["sources_dir"], f"attestation_{idx}.txt"
+                )
                 with open(p_doc, "w", encoding="utf-8") as f_t:
                     f_t.write("Document strictement identique pour Utilisateur_A.\n")
 
@@ -117,8 +128,7 @@ class TestDuplicateFilesFeature(unittest.TestCase):
             app._go_back_from_setup()
             self.assertEqual(app.active_page_key, "duplicates")
         finally:
-            app.destroy()
-            gui_anonymizer.ROOT_DIR = orig_root
+            release_shared_gui_app(app)
 
 
 if __name__ == "__main__":

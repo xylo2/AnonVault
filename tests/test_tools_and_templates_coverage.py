@@ -76,14 +76,20 @@ class TestToolsAndTemplatesCoverage(unittest.TestCase):
 
     def test_core_utils_formatting_and_files(self) -> None:
         """Vérifie les helpers de SharedCoreUtils (téléphones, e-mails, durées, écriture)."""
-        self.assertEqual(SharedCoreUtils.normalize_fr_phone("+33 6 12 34 56 78"), "0612345678")
-        self.assertEqual(SharedCoreUtils.normalize_fr_phone("0033612345678"), "0612345678")
+        self.assertEqual(
+            SharedCoreUtils.normalize_fr_phone("+33 6 12 34 56 78"), "0612345678"
+        )
+        self.assertEqual(
+            SharedCoreUtils.normalize_fr_phone("0033612345678"), "0612345678"
+        )
         self.assertEqual(SharedCoreUtils.normalize_fr_phone("invalide"), "")
         self.assertEqual(
             SharedCoreUtils.normalize_email_alias("User+tag@Exemple.Invalid"),
             "user@exemple.invalid",
         )
-        self.assertEqual(SharedCoreUtils.normalize_identifier("06.12.34.56.78"), "0612345678")
+        self.assertEqual(
+            SharedCoreUtils.normalize_identifier("06.12.34.56.78"), "0612345678"
+        )
         self.assertEqual(SharedCoreUtils.format_duration(45.2), "45.2s")
         self.assertEqual(SharedCoreUtils.format_duration(125.0), "2 min 5s")
         self.assertEqual(SharedCoreUtils.format_duration(3665.0), "1 h 01 min 5s")

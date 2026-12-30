@@ -45,7 +45,9 @@ class TestCliAndAuditEdgeCases(unittest.TestCase):
             rc_copy = run_documents.main(["-c", ini_p, "--copy-unmasked", missing_list])
             self.assertEqual(rc_copy, 1)
 
-            tr_f = os.path.join(paths["transcriptions_dir"], "2026-03", "PDF", "note.txt")
+            tr_f = os.path.join(
+                paths["transcriptions_dir"], "2026-03", "PDF", "note.txt"
+            )
             os.makedirs(os.path.dirname(tr_f), exist_ok=True)
             with open(tr_f, "w", encoding="utf-8") as f_tr:
                 f_tr.write("Contenu de preuve.")

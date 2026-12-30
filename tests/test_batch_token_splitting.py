@@ -42,11 +42,10 @@ class TestBatchTokenSplitting(unittest.TestCase):
         for pos, blk in enumerate(blocks, start=1):
             self.assertIn(f"(partie {pos}/{len(blocks)})", blk)
             self.assertLessEqual(estimate_tokens(blk), 4200)
-        reconstructed = "".join(
-            blk.split("#" * 72 + "\n", 2)[-1] for blk in blocks
-        )
+        reconstructed = "".join(blk.split("#" * 72 + "\n", 2)[-1] for blk in blocks)
         self.assertIn("Message numéro 1\n", reconstructed)
         self.assertIn("Message numéro 34\n", reconstructed)
+
     def test_runner_groups_batches_by_folder_token_budget(self) -> None:
         """Plusieurs fichiers basculent dans batch_02 dès que le budget est atteint."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -94,6 +93,7 @@ class TestBatchTokenSplitting(unittest.TestCase):
             batches = summarize_batch_folders(cfg.results_dir)
             self.assertEqual(len(batches), 2)
             self.assertEqual(batches[0]["file_count"], 2)
+
     def test_split_document_preserves_tokens_and_deanonymizes_roundtrip(
         self,
     ) -> None:
@@ -162,9 +162,7 @@ class TestBatchTokenSplitting(unittest.TestCase):
                 app.current_ini_var.set(ini_path)
                 app._set_workflow_mode("ia", navigate=True)
                 app._show_page("run")
-                light_label = [
-                    k for k in app.BATCH_PRESET_TOKENS if "25 000" in k
-                ][0]
+                light_label = [k for k in app.BATCH_PRESET_TOKENS if "25 000" in k][0]
                 app.batch_preset_var.set(light_label)
                 app._on_batch_preset_selected(light_label)
                 saved = WorkspaceSettingsManager.load_settings(ini_path)

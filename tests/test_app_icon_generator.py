@@ -23,8 +23,15 @@ class TestAppIconGenerator(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_dir: str = tempfile.mkdtemp(prefix="test_icon_gen_")
         os.makedirs(os.path.join(self.tmp_dir, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_dir, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_dir, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
 
     def tearDown(self) -> None:
@@ -41,8 +48,12 @@ class TestAppIconGenerator(unittest.TestCase):
         try:
             app._apply_window_icon()
             assets_dir: str = os.path.join(self.tmp_dir, "assets")
-            self.assertTrue(os.path.isfile(os.path.join(assets_dir, "anonvault_icon.png")))
-            self.assertTrue(os.path.isfile(os.path.join(assets_dir, "anonvault_icon.ico")))
+            self.assertTrue(
+                os.path.isfile(os.path.join(assets_dir, "anonvault_icon.png"))
+            )
+            self.assertTrue(
+                os.path.isfile(os.path.join(assets_dir, "anonvault_icon.ico"))
+            )
             self.assertIsNotNone(getattr(app, "_app_icon_photo", None))
         finally:
             release_shared_gui_app(app)

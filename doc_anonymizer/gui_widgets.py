@@ -46,19 +46,21 @@ def bind_responsive_wraplength(
     min_container_width: int = 120,
     add: str = "",
 ) -> None:
-    """
-    Ajuste wraplength uniquement si la largeur change réellement (anti-boucle X11).
-    """
-    last_w: List[int] = [0]
+    """Ajuste wraplength uniquement sur changement réel de largeur (anti-boucle X11)."""
+    state: List[int] = [0, 0, 0]
 
     def _on_cfg(event: Any) -> None:
-        """Met à jour wraplength lors d'un redimensionnement significatif."""
+        """Met à jour wraplength lors d'un redimensionnement horizontal significatif."""
         width: int = int(getattr(event, "width", 0) or 0)
-        if width <= min_container_width:
+        if width <= min_container_width or abs(width - state[0]) < 8:
+            return
+        state[0] = width
+        if state[2] >= 6:
             return
         target_w: int = max(min_width, width - padding)
-        if abs(target_w - last_w[0]) >= 4:
-            last_w[0] = target_w
+        if abs(target_w - state[1]) >= 8:
+            state[1] = target_w
+            state[2] += 1
             label.configure(wraplength=target_w)
 
     if add:

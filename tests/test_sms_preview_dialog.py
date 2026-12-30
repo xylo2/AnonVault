@@ -17,7 +17,11 @@ class TestSmsConversationPreviewDialog(unittest.TestCase):
             root = acquire_shared_gui_app(tmp_d)
             try:
                 long_msgs = [
-                    {"date": f"0{i}/01/2026 10:00", "direction": "Reçu", "body": "Texte long " * 30}
+                    {
+                        "date": f"0{i}/01/2026 10:00",
+                        "direction": "Reçu",
+                        "body": "Texte long " * 30,
+                    }
                     for i in range(1, 6)
                 ]
                 actions_called = []

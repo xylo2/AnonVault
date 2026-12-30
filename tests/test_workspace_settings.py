@@ -28,8 +28,15 @@ class TestWorkspaceSettings(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_ws_settings_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self.ctrl = AnonymizerGuiController(self.tmp_root)
 
@@ -42,12 +49,15 @@ class TestWorkspaceSettings(unittest.TestCase):
         defaults = WorkspaceSettingsManager.load_settings(ini_path)
         self.assertTrue(defaults["enable_ocr"])
         self.assertEqual(defaults["whisper_model"], "base")
-        WorkspaceSettingsManager.save_settings(ini_path, {
-            "masked_birth_dates": "14/07/1985, 02/05/2013",
-            "extra_locations": "Ville-Alpha, Bourg-Beta",
-            "numbered_placeholders": True,
-            "whisper_model": "small",
-        })
+        WorkspaceSettingsManager.save_settings(
+            ini_path,
+            {
+                "masked_birth_dates": "14/07/1985, 02/05/2013",
+                "extra_locations": "Ville-Alpha, Bourg-Beta",
+                "numbered_placeholders": True,
+                "whisper_model": "small",
+            },
+        )
         cfg = PipelineConfig(ini_path)
         self.assertEqual(cfg.masked_birth_dates, ["14/07/1985", "02/05/2013"])
         self.assertTrue(cfg.numbered_placeholders)

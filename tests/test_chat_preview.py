@@ -23,7 +23,9 @@ class _DummyChatsHost(GuiChatFilterPageMixin, GuiChatTableMixin, tk.Frame):
         self.controller = MagicMock()
         self.controller.list_chat_export_files.return_value = []
         self.controller.load_chat_conversation_filter_items.return_value = items
-        self.controller.save_chat_conversation_filter_selection.return_value = len(items)
+        self.controller.save_chat_conversation_filter_selection.return_value = len(
+            items
+        )
         self.current_ini_var = tk.StringVar(value="config.ini")
         self.status_var = tk.StringVar(value="")
         self.chat_filter_items = items
@@ -35,18 +37,32 @@ class _DummyChatsHost(GuiChatFilterPageMixin, GuiChatTableMixin, tk.Frame):
 
     @staticmethod
     def _build_tree_and_pager(
-        parent_card: tk.Frame, columns: tuple, headers: tuple,
-        on_toggle_row: object, on_space: object, on_prev: object,
-        on_next: object, selectmode: str = "extended",
+        parent_card: tk.Frame,
+        columns: tuple,
+        headers: tuple,
+        on_toggle_row: object,
+        on_space: object,
+        on_prev: object,
+        on_next: object,
+        selectmode: str = "extended",
     ) -> tuple:
         """Délègue la création du Treeview paginé."""
         return build_paginated_treeview(
-            parent_card, columns, headers, on_toggle_row,  # type: ignore[arg-type]
-            on_space, on_prev, on_next, selectmode=selectmode,  # type: ignore[arg-type]
+            parent_card,
+            columns,
+            headers,
+            on_toggle_row,  # type: ignore[arg-type]
+            on_space,
+            on_prev,
+            on_next,
+            selectmode=selectmode,  # type: ignore[arg-type]
         )
+
     def _matches_search_query(self, query: str, *fields: str) -> bool:
         """Filtre textuel simple pour les tests."""
-        return not query or all(tok in " ".join(fields).lower() for tok in query.split())
+        return not query or all(
+            tok in " ".join(fields).lower() for tok in query.split()
+        )
 
     def _paginate_and_update_controls(self, filtered: list, *_args: object) -> list:
         """Retourne la tranche complète pour les tests."""
@@ -95,6 +111,7 @@ class TestChatPreview(unittest.TestCase):
         parsed = ChatPreviewService._parse_messages_from_text("Simple note isolée")
         self.assertEqual(len(parsed), 1)
         self.assertEqual(parsed[0]["sender"], "Message")
+
     def test_dialog_and_table_actions(self) -> None:
         """Vérifie l'ouverture de la modale, le tri et les sélections de chats."""
         try:
@@ -136,10 +153,18 @@ class TestChatPreview(unittest.TestCase):
                 host._on_chat_search_typed()
                 host.ent_chat_search.delete(0, "end")
                 host._on_chat_search_typed()
-                for col in ("keep", "platform", "conversation", "participants", "count"):
+                for col in (
+                    "keep",
+                    "platform",
+                    "conversation",
+                    "participants",
+                    "count",
+                ):
                     host._sort_chats_by_column(col)
 
-                with patch("doc_anonymizer.gui_chat_actions_mixin.messagebox.showinfo") as m_info:
+                with patch(
+                    "doc_anonymizer.gui_chat_actions_mixin.messagebox.showinfo"
+                ) as m_info:
                     host._open_chat_preview_dialog()
                     m_info.assert_called_once()
 

@@ -47,6 +47,7 @@ class TestQuickPreviewStep1AndStep4(unittest.TestCase):
             self.assertEqual(len(lines), 20)
             self.assertEqual(lines[0], "Ligne numéro 1")
             self.assertEqual(lines[-1], "Ligne numéro 20")
+
     def test_step1_and_step4_double_click_and_return_open_previews(self) -> None:
         """Vérifie que Double-1 et Return ouvrent les modales aux étapes 1 et 4."""
         with tempfile.TemporaryDirectory() as tmp_dir:

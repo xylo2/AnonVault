@@ -18,6 +18,7 @@ from doc_anonymizer.comm_extractors import CommunicationExtractor
 from doc_anonymizer.config_manager import PipelineConfig
 from tools.copy_unmasked_transcriptions import UnmaskedTranscriptionCopier
 
+
 class TestAudioAup3AndUnmaskedCopier(unittest.TestCase):
     """Vérifie l'extraction audio/aup3 et l'analyse de listes pour copie nominative."""
 
@@ -53,8 +54,12 @@ class TestAudioAup3AndUnmaskedCopier(unittest.TestCase):
 
         aup3_p: str = os.path.join(self.tmp_dir, "montage.aup3")
         conn = sqlite3.connect(aup3_p)
-        conn.execute("CREATE TABLE sampleblocks (blockid INTEGER PRIMARY KEY, samples BLOB)")
-        conn.execute("INSERT INTO sampleblocks VALUES (1, ?)", (b"\x00\x00\x80\x3f" * 80,))
+        conn.execute(
+            "CREATE TABLE sampleblocks (blockid INTEGER PRIMARY KEY, samples BLOB)"
+        )
+        conn.execute(
+            "INSERT INTO sampleblocks VALUES (1, ?)", (b"\x00\x00\x80\x3f" * 80,)
+        )
         conn.commit()
         conn.close()
         aup3_txt, err_u = comm_ext.extract_audacity_aup3(aup3_p)
@@ -75,6 +80,7 @@ class TestAudioAup3AndUnmaskedCopier(unittest.TestCase):
         )
         targets = copier.extract_targets_from_list_file(list_md)
         self.assertEqual(
-            targets, ["2024-05/Documents/p1.txt", "2024-06/Emails/m2.txt", "Chats/c3.txt"]
+            targets,
+            ["2024-05/Documents/p1.txt", "2024-06/Emails/m2.txt", "Chats/c3.txt"],
         )
         self.assertEqual(copier.copy_from_targets(targets), (0, 3))

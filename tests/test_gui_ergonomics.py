@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
+"""Tests d'ergonomie GUI (navigation, paramètres, liens externes et audit)."""
 
 import json
 import os
@@ -13,7 +14,7 @@ ROOT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-import gui_anonymizer
+from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
 
 class TestGuiErgonomics(unittest.TestCase):
@@ -21,34 +22,16 @@ class TestGuiErgonomics(unittest.TestCase):
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_gui_ergo_")
-        os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in (
-            "mots_exclus.txt",
-            "prenoms.txt",
-            "collisions_noms.txt",
-            "villes_masquees.txt",
-        ):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
-                f_d.write("# Data\n")
-        self._orig_root: str = gui_anonymizer.ROOT_DIR
-        gui_anonymizer.ROOT_DIR = self.tmp_root
         try:
-            self.app = gui_anonymizer.AnonymizerGuiApp()
-            self.app.withdraw()
-            self.app._sync_docs_tasks = True  # type: ignore[attr-defined]
+            self.app = acquire_shared_gui_app(self.tmp_root, sync_tasks=True)
         except tk.TclError as exc:
-            gui_anonymizer.ROOT_DIR = self._orig_root
             shutil.rmtree(self.tmp_root, ignore_errors=True)
             self.skipTest(f"Environnement headless : {exc}")
 
     def tearDown(self) -> None:
-        if hasattr(self, "app") and self.app is not None:
-            try:
-                self.app.destroy()
-            except tk.TclError:
-                pass
-        gui_anonymizer.ROOT_DIR = self._orig_root
+        release_shared_gui_app(getattr(self, "app", None))
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+
     def test_navigation_settings_button_links_tree_and_audit(self) -> None:
         """Regroupe la vérification du bouton Paramètres, des liens, des tuiles et de l'audit."""
         self.app._show_page("gate")
@@ -60,18 +43,24 @@ class TestGuiErgonomics(unittest.TestCase):
         self.assertEqual(self.app.active_page_key, "documents")
         self.app.update_idletasks()
         self.assertEqual(self.app.btn_workspace_settings.winfo_manager(), "pack")
-
         ini_p: str = self.app.current_ini_var.get()
         ext_folder: str = os.path.join(self.tmp_root, "Dossier_Sante_Test")
         os.makedirs(ext_folder, exist_ok=True)
         with open(os.path.join(ext_folder, "note.txt"), "w", encoding="utf-8") as f_n:
             f_n.write("Contenu test\n")
-        self.app.controller.register_or_copy_sources(ini_p, [ext_folder], copy_external=False)
+        self.app.controller.register_or_copy_sources(
+            ini_p, [ext_folder], copy_external=False
+        )
         self.app._refresh_workspace_counters()
         rows = self.app.links_tree.get_children()
         self.assertEqual(len(rows), 1)
-        status_v, _, name_v, path_v = tuple(self.app.links_tree.item(next(iter(rows)), "values"))
-        self.assertEqual((status_v, name_v, path_v), ("✓ Actif", "Dossier_Sante_Test", os.path.normpath(ext_folder)))
+        status_v, _, name_v, path_v = tuple(
+            self.app.links_tree.item(next(iter(rows)), "values")
+        )
+        self.assertEqual(
+            (status_v, name_v, path_v),
+            ("✓ Actif", "Dossier_Sante_Test", os.path.normpath(ext_folder)),
+        )
         self.app.links_tree.selection_set(next(iter(rows)))
         self.app._remove_selected_linked_source()
         self.assertEqual(len(self.app.links_tree.get_children()), 0)
@@ -85,7 +74,11 @@ class TestGuiErgonomics(unittest.TestCase):
 
         paths = self.app.controller.resolve_workspace_paths(ini_p)
         os.makedirs(paths["results_dir"], exist_ok=True)
-        with open(os.path.join(paths["results_dir"], ".anonymization_state.json"), "w", encoding="utf-8") as f_st:
+        with open(
+            os.path.join(paths["results_dir"], ".anonymization_state.json"),
+            "w",
+            encoding="utf-8",
+        ) as f_st:
             json.dump(
                 {
                     "compteur_paires": {"Utilisateur_A": 7, "Contact_Test_1": 2},
@@ -108,7 +101,10 @@ class TestGuiErgonomics(unittest.TestCase):
         self.app._show_page("audit")
         children = self.app.audit_tree.get_children()
         self.assertEqual(len(children), 2)
-        self.assertEqual(self.app.audit_tree.item(next(iter(children)), "values"), ("7x", "Utilisateur_A", "Utilisateur A."))
+        self.assertEqual(
+            self.app.audit_tree.item(next(iter(children)), "values"),
+            ("7x", "Utilisateur_A", "Utilisateur A."),
+        )
         self.app._exclude_selected_audit()
         self.assertEqual(len(self.app.audit_tree.get_children()), 1)
 

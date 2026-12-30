@@ -26,8 +26,15 @@ class TestReopenPerformanceCaches(unittest.TestCase):
         """Prépare un environnement temporaire isolé."""
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_reopen_caches_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self.ctrl = AnonymizerGuiController(self.tmp_root)
         LinkedSourcesManager._MEMORY_CACHE.clear()
@@ -36,6 +43,7 @@ class TestReopenPerformanceCaches(unittest.TestCase):
         """Nettoie le répertoire temporaire."""
         LinkedSourcesManager._MEMORY_CACHE.clear()
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+
     def test_chat_and_linked_caches_skip_reparse_on_reopen(self) -> None:
         """Vérifie que .chats_filter_cache.json et .linked_files_cache.json évitent tout re-scan."""
         ini_p: str = self.ctrl.create_workspace("Dossier_Volumineux")
@@ -61,7 +69,9 @@ class TestReopenPerformanceCaches(unittest.TestCase):
         self.assertTrue(os.path.isfile(mgr_1.cache_file))
 
         LinkedSourcesManager._MEMORY_CACHE.clear()
-        with patch("os.walk", side_effect=AssertionError("os.walk ne doit pas être rappelé")):
+        with patch(
+            "os.walk", side_effect=AssertionError("os.walk ne doit pas être rappelé")
+        ):
             mgr_2 = LinkedSourcesManager(paths["workspace_root"])
             files_2, _ = mgr_2.expand_linked_files(set())
             self.assertEqual(files_2, files_1)
@@ -75,7 +85,9 @@ class TestReopenPerformanceCaches(unittest.TestCase):
         with patch.object(
             ChatFilterManager,
             "_inspect_chat_metadata",
-            side_effect=AssertionError("_inspect_chat_metadata ne doit pas être rappelé"),
+            side_effect=AssertionError(
+                "_inspect_chat_metadata ne doit pas être rappelé"
+            ),
         ):
             items_2 = chat_mgr.load_conversation_filter_items()
             self.assertEqual(len(items_2), 1)

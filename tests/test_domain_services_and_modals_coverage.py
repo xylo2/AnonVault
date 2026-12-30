@@ -42,7 +42,10 @@ class TestDomainServicesAndModalsCoverage(unittest.TestCase):
                 with open(paths["manual_contacts_file"], "w", encoding="utf-8") as f_m:
                     f_m.write("Camille Dupont = Camille D.\n")
                 trans_p = os.path.join(
-                    paths["transcriptions_dir"], "2026-03", "Documents", "attestation.txt"
+                    paths["transcriptions_dir"],
+                    "2026-03",
+                    "Documents",
+                    "attestation.txt",
                 )
                 os.makedirs(os.path.dirname(trans_p), exist_ok=True)
                 with open(trans_p, "w", encoding="utf-8") as f_t:
@@ -64,8 +67,9 @@ class TestDomainServicesAndModalsCoverage(unittest.TestCase):
                 app._toggle_deanon_row_apply()
                 app._toggle_deanon_row_apply()
 
-                with patch("tkinter.messagebox.showinfo"), patch.object(
-                    app, "_open_path_in_os"
+                with (
+                    patch("tkinter.messagebox.showinfo"),
+                    patch.object(app, "_open_path_in_os"),
                 ):
                     app._export_deanonymized_files()
                 nom_dir = os.path.join(paths["workspace_root"], "retour_ia_nominatif")
@@ -80,8 +84,9 @@ class TestDomainServicesAndModalsCoverage(unittest.TestCase):
                 self.assertEqual(len(app.dossier_cited_items), 1)
                 app._toggle_dossier_piece_by_id("0")
                 app._toggle_dossier_piece_by_id("0")
-                with patch("tkinter.messagebox.showinfo"), patch.object(
-                    app, "_open_path_in_os"
+                with (
+                    patch("tkinter.messagebox.showinfo"),
+                    patch.object(app, "_open_path_in_os"),
                 ):
                     app._export_complete_dossier_ui()
                 self.assertTrue(
@@ -136,10 +141,18 @@ class TestDomainServicesAndModalsCoverage(unittest.TestCase):
                 preview_data={
                     "total": 2,
                     "first": [
-                        {"date": "01/01/2026 10:00", "direction": "Reçu", "body": "Bonjour"}
+                        {
+                            "date": "01/01/2026 10:00",
+                            "direction": "Reçu",
+                            "body": "Bonjour",
+                        }
                     ],
                     "last": [
-                        {"date": "01/01/2026 10:05", "direction": "Envoyé", "body": "Merci"}
+                        {
+                            "date": "01/01/2026 10:05",
+                            "direction": "Envoyé",
+                            "body": "Merci",
+                        }
                     ],
                 },
                 on_keep=lambda: events.append("keep"),

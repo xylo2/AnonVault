@@ -26,15 +26,20 @@ class TestNewGuiAndMaskerCoverage(unittest.TestCase):
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_cov_gui_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
         for fn in ("mots_exclus.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
-        with open(os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8") as f_p:
+        with open(
+            os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8"
+        ) as f_p:
             f_p.write("camille\nmarc\nsophie\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
 
     def tearDown(self) -> None:
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+
     def test_gui_duplicates_columns_entry_and_scroll(self) -> None:
         try:
             app = acquire_shared_gui_app(self.tmp_root)
@@ -47,7 +52,9 @@ class TestNewGuiAndMaskerCoverage(unittest.TestCase):
             for sub in ("Archive_A", "Archive_B"):
                 folder = os.path.join(paths["sources_dir"], sub)
                 os.makedirs(folder, exist_ok=True)
-                with open(os.path.join(folder, "piece.txt"), "w", encoding="utf-8") as f_t:
+                with open(
+                    os.path.join(folder, "piece.txt"), "w", encoding="utf-8"
+                ) as f_t:
                     f_t.write("Contenu identique pour test doublons.\n")
             app._advance_from_documents()
             self.assertEqual(app.active_page_key, "duplicates")
@@ -59,9 +66,30 @@ class TestNewGuiAndMaskerCoverage(unittest.TestCase):
             app._show_page("setup")
             app.update_idletasks()
             app.contact_filter_items = [
-                {"display_name": "Alice A", "alias": "Alice A.", "identifiers": ["alice@chu.fr"], "count": 4, "decision": "undecided", "selected": True},
-                {"display_name": "Bob B", "alias": "Bob B.", "identifiers": ["bob@chu.fr"], "count": 2, "decision": "undecided", "selected": True},
-                {"display_name": "Claire C", "alias": "Claire C.", "identifiers": ["claire@autre.fr"], "count": 1, "decision": "undecided", "selected": True},
+                {
+                    "display_name": "Alice A",
+                    "alias": "Alice A.",
+                    "identifiers": ["alice@chu.fr"],
+                    "count": 4,
+                    "decision": "undecided",
+                    "selected": True,
+                },
+                {
+                    "display_name": "Bob B",
+                    "alias": "Bob B.",
+                    "identifiers": ["bob@chu.fr"],
+                    "count": 2,
+                    "decision": "undecided",
+                    "selected": True,
+                },
+                {
+                    "display_name": "Claire C",
+                    "alias": "Claire C.",
+                    "identifiers": ["claire@autre.fr"],
+                    "count": 1,
+                    "decision": "undecided",
+                    "selected": True,
+                },
             ]
             app._sync_contact_domain_dropdown()
             app._sort_contacts_by_column("domain")
@@ -75,19 +103,30 @@ class TestNewGuiAndMaskerCoverage(unittest.TestCase):
     def test_sensitive_masker_dynamic_counters_and_manual_only(self) -> None:
         ini_p: str = os.path.join(self.tmp_root, "masker_test.ini")
         with open(ini_p, "w", encoding="utf-8") as f_ini:
-            f_ini.write("[files]\nfirst_names_file = data/prenoms.txt\n[paths]\nroot_dir = .\ncontacts_file = contacts.txt\nmanual_contacts_file = manual.txt\n")
-        with open(os.path.join(self.tmp_root, "contacts.txt"), "w", encoding="utf-8") as f_c:
+            f_ini.write(
+                "[files]\nfirst_names_file = data/prenoms.txt\n[paths]\nroot_dir = .\ncontacts_file = contacts.txt\nmanual_contacts_file = manual.txt\n"
+            )
+        with open(
+            os.path.join(self.tmp_root, "contacts.txt"), "w", encoding="utf-8"
+        ) as f_c:
             f_c.write("Camille Dupont = Camille D.\n")
-        with open(os.path.join(self.tmp_root, "manual.txt"), "w", encoding="utf-8") as f_m:
+        with open(
+            os.path.join(self.tmp_root, "manual.txt"), "w", encoding="utf-8"
+        ) as f_m:
             f_m.write("Société Secrète = ENTITE_01\n")
         cfg = PipelineConfig(ini_p)
         rules = ContactRulesLoader(cfg)
         rules.load_all()
         masker = SensitiveTextMasker(cfg, rules)
-        masker.dynamic_tokens = {"EMAIL:a@b.fr": "EMAIL_004", "TEL:0600000001": "TEL_007"}
+        masker.dynamic_tokens = {
+            "EMAIL:a@b.fr": "EMAIL_004",
+            "TEL:0600000001": "TEL_007",
+        }
         masker.sync_dynamic_counters()
         self.assertEqual((masker.email_counter, masker.phone_counter), (5, 8))
         manual_rules = ContactRulesLoader(cfg, manual_only=True)
         manual_rules.load_all()
-        out_m: str = SensitiveTextMasker(cfg, manual_rules, manual_only=True).anonymize_text("Société Secrète et Camille Dupont.")
+        out_m: str = SensitiveTextMasker(
+            cfg, manual_rules, manual_only=True
+        ).anonymize_text("Société Secrète et Camille Dupont.")
         self.assertIn("ENTITE_01", out_m)

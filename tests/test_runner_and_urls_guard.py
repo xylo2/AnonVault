@@ -21,7 +21,9 @@ class TestRunnerAndUrlsGuard(unittest.TestCase):
 
     def test_compact_error_report_keeps_traceback_and_warnings(self) -> None:
         """Vérifie la troncature conservant le début et la fin du diagnostic."""
-        short_out: str = "FAIL: test_a\nAssertionError: 1 != 2\nRan 2 tests in 0.010s | FAILED"
+        short_out: str = (
+            "FAIL: test_a\nAssertionError: 1 != 2\nRan 2 tests in 0.010s | FAILED"
+        )
         self.assertEqual(truncate_diagnostic(short_out, max_chars=500), short_out)
         long_out: str = ("HEAD_" * 30) + ("TAIL_" * 30)
         truncated: str = truncate_diagnostic(long_out, max_chars=80)

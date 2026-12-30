@@ -27,9 +27,13 @@ class TestDateRangeFilter(unittest.TestCase):
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_date_filter_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
         for fn in ("mots_exclus.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
-        with open(os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8") as f_p:
+        with open(
+            os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8"
+        ) as f_p:
             f_p.write("camille\nmarc\n")
         self.ctrl = AnonymizerGuiController(self.tmp_root)
 
@@ -64,7 +68,9 @@ class TestDateRangeFilter(unittest.TestCase):
             },
         )
         reloaded = WorkspaceSettingsManager.load_settings(ini_p)
-        self.assertEqual((reloaded["date_from"], reloaded["date_to"]), ("01/04/2024", "31/05/2024"))
+        self.assertEqual(
+            (reloaded["date_from"], reloaded["date_to"]), ("01/04/2024", "31/05/2024")
+        )
 
         for period_tag, label in (
             ("2024-02-15", "Piece hors plage fevrier"),

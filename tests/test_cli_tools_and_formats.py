@@ -34,7 +34,9 @@ class TestCliToolsAndFormats(unittest.TestCase):
                 "contacts_file = contacts.txt\nmanual_contacts_file = manual.txt\n"
                 "audit_report_file = audits/audit.txt\n"
             )
-        with open(os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8") as f_c:
+        with open(
+            os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f_c:
             f_c.write("Camille Dupont = Camille D.\n")
 
     def tearDown(self) -> None:
@@ -53,15 +55,21 @@ class TestCliToolsAndFormats(unittest.TestCase):
         rtf_p: str = os.path.join(self.src_dir, "note_audience.rtf")
         with open(rtf_p, "w", encoding="utf-8") as f_r:
             f_r.write(r"{\rtf1\ansi Note RTF de Camille Dupont.}")
-        DocAnonymizerPipelineRunner(PipelineConfig(self.ini_path), prevent_sleep=False).run_all()
-        deanon = DocumentDeanonymizer({
-            "workspace_root": self.tmp_dir,
-            "contacts_file": os.path.join(self.tmp_dir, "contacts.txt"),
-            "manual_contacts_file": os.path.join(self.tmp_dir, "manual.txt"),
-        })
+        DocAnonymizerPipelineRunner(
+            PipelineConfig(self.ini_path), prevent_sleep=False
+        ).run_all()
+        deanon = DocumentDeanonymizer(
+            {
+                "workspace_root": self.tmp_dir,
+                "contacts_file": os.path.join(self.tmp_dir, "contacts.txt"),
+                "manual_contacts_file": os.path.join(self.tmp_dir, "manual.txt"),
+            }
+        )
         props = deanon.analyze_text("Note de Camille D.")
         self.assertTrue(any("Camille Dupont" in str(p) for p in props))
-        html_out: str = MarkdownPdfConverter.markdown_to_styled_html("# Guide\n\nTexte de test.\n")
+        html_out: str = MarkdownPdfConverter.markdown_to_styled_html(
+            "# Guide\n\nTexte de test.\n"
+        )
         self.assertIn("<h1>Guide</h1>", html_out)
         from tests_runner import check_directory_rules
 

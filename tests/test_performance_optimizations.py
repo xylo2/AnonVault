@@ -23,8 +23,15 @@ class TestPerformanceOptimizations(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_perf_opt_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self.ctrl = AnonymizerGuiController(self.tmp_root)
 
@@ -39,10 +46,14 @@ class TestPerformanceOptimizations(unittest.TestCase):
         self.assertIn("--with-contacts", cmd)
         self.assertTrue(any(p.endswith("run_documents.py") for p in cmd))
 
-        wa_file: str = os.path.join(paths["sources_dir"], "chat_exports", "Discussion_Test.txt")
+        wa_file: str = os.path.join(
+            paths["sources_dir"], "chat_exports", "Discussion_Test.txt"
+        )
         os.makedirs(os.path.dirname(wa_file), exist_ok=True)
         with open(wa_file, "w", encoding="utf-8") as f_w:
-            f_w.write("12/06/2024, 10:00 - Utilisateur_A: Bonjour\n12/06/2024, 10:01 - Contact_Test_1: Salut\n")
+            f_w.write(
+                "12/06/2024, 10:00 - Utilisateur_A: Bonjour\n12/06/2024, 10:01 - Contact_Test_1: Salut\n"
+            )
 
         importer = ContactCatalogImporter(paths, ini_path)
         chat_mgr = ChatFilterManager(paths, importer)

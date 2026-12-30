@@ -29,7 +29,9 @@ class TestManualContactsAndPrescanner(unittest.TestCase):
         self.tmp_dir: str = tempfile.mkdtemp(prefix="test_man_prescan_")
         os.makedirs(os.path.join(self.tmp_dir, "input_contacts"), exist_ok=True)
         os.makedirs(os.path.join(self.tmp_dir, "input_documents"), exist_ok=True)
-        with open(os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("camille\njean\nsophie\nmarc\nclaire\n")
         with open(
             os.path.join(self.tmp_dir, "villes_masquees.txt"), "w", encoding="utf-8"
@@ -59,6 +61,7 @@ class TestManualContactsAndPrescanner(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
+
     def test_vcard_quoted_printable_folding_and_organization(self) -> None:
         """Vérifie le dépliage vCard, QUOTED-PRINTABLE et les fiches société."""
         vcf_p: str = os.path.join(self.tmp_dir, "input_contacts", "apple.vcf")
@@ -114,11 +117,23 @@ class TestManualContactsAndPrescanner(unittest.TestCase):
                 "<v Claire Bernard>Contactez marc.lefevre@org.invalid svp.</v>\n"
             )
         with open(os.path.join(src_dir, "sms.xml"), "w", encoding="utf-8") as f_xml:
-            f_xml.write('<smses><sms address="0600000004" contact_name="Sophie Renard" body="Hi" /></smses>')
+            f_xml.write(
+                '<smses><sms address="0600000004" contact_name="Sophie Renard" body="Hi" /></smses>'
+            )
         with open(os.path.join(src_dir, "mail.eml"), "w", encoding="utf-8") as f_eml:
-            f_eml.write("From: Alice Garnier <alice@org.invalid>\nSubject: Test\n\nCorps.\n")
+            f_eml.write(
+                "From: Alice Garnier <alice@org.invalid>\nSubject: Test\n\nCorps.\n"
+            )
         with open(os.path.join(src_dir, "msg.json"), "w", encoding="utf-8") as f_js:
-            json.dump({"participants": [{"name": "Nicolas Moreau", "email": "nicolas@org.invalid"}], "messages": []}, f_js)
+            json.dump(
+                {
+                    "participants": [
+                        {"name": "Nicolas Moreau", "email": "nicolas@org.invalid"}
+                    ],
+                    "messages": [],
+                },
+                f_js,
+            )
 
         prescanner = ChatContactPrescanner(
             sources_dir=src_dir,
@@ -132,6 +147,21 @@ class TestManualContactsAndPrescanner(unittest.TestCase):
 
         teams_file: str = os.path.join(self.tmp_dir, "flat_teams.json")
         with open(teams_file, "w", encoding="utf-8") as f_tm:
-            json.dump([{"messageType": "message", "createdDateTime": "1730000000000", "from": {"user": {"displayName": "Marc L.", "userPrincipalName": "marc@org.invalid"}}, "content": "<p>Bonjour Claire</p>"}], f_tm)
+            json.dump(
+                [
+                    {
+                        "messageType": "message",
+                        "createdDateTime": "1730000000000",
+                        "from": {
+                            "user": {
+                                "displayName": "Marc L.",
+                                "userPrincipalName": "marc@org.invalid",
+                            }
+                        },
+                        "content": "<p>Bonjour Claire</p>",
+                    }
+                ],
+                f_tm,
+            )
         res_teams = create_document_extractor(enable_ocr=False).extract_file(teams_file)
         self.assertIn("Bonjour Claire", next(iter(res_teams.documents)).content)

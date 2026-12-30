@@ -27,9 +27,13 @@ class TestSourceMappingAndCopier(unittest.TestCase):
 
     def setUp(self) -> None:
         self.tmp_dir: str = tempfile.mkdtemp(prefix="test_src_map_")
-        with open(os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("camille\njean\n")
-        with open(os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("Camille Dupont = Camille D.\n")
 
         self.ini_path: str = os.path.join(self.tmp_dir, "config.ini")
@@ -62,7 +66,9 @@ class TestSourceMappingAndCopier(unittest.TestCase):
         with open(orig_audio, "wb") as f_aud:
             f_aud.write(b"FAKE_MP3")
 
-        trans_sub: str = os.path.join(self.config.transcriptions_dir, "2024-09", "Audio")
+        trans_sub: str = os.path.join(
+            self.config.transcriptions_dir, "2024-09", "Audio"
+        )
         os.makedirs(trans_sub, exist_ok=True)
         extracted_txt: str = os.path.join(trans_sub, "Camille Dupont 20240910.txt")
         with open(extracted_txt, "w", encoding="utf-8") as f_tr:
@@ -88,8 +94,12 @@ class TestSourceMappingAndCopier(unittest.TestCase):
         self.assertEqual(len(files_dict), 1)
         anon_key: str = next(iter(files_dict.keys()))
         self.assertIn("Camille D.", anon_key)
-        self.assertEqual(files_dict[anon_key]["extracted_file"], os.path.normpath(extracted_txt))
-        self.assertEqual(files_dict[anon_key]["original_source_file"], os.path.normpath(orig_audio))
+        self.assertEqual(
+            files_dict[anon_key]["extracted_file"], os.path.normpath(extracted_txt)
+        )
+        self.assertEqual(
+            files_dict[anon_key]["original_source_file"], os.path.normpath(orig_audio)
+        )
 
         list_md: str = os.path.join(self.tmp_dir, "a_revoir.md")
         with open(list_md, "w", encoding="utf-8") as f_md:
@@ -107,7 +117,9 @@ class TestSourceMappingAndCopier(unittest.TestCase):
             ]
         )
         self.assertEqual(rc, 0)
-        copied_file: str = os.path.join(out_copy_dir, "2024-09", "Audio", "Camille Dupont 20240910.txt")
+        copied_file: str = os.path.join(
+            out_copy_dir, "2024-09", "Audio", "Camille Dupont 20240910.txt"
+        )
         self.assertTrue(os.path.exists(copied_file))
 
 

@@ -46,6 +46,7 @@ class TestConfigAndDossierEdgeCases(unittest.TestCase):
             assert cfg.custom_birth_date_pattern is not None
             self.assertIsNotNone(cfg.custom_birth_date_pattern.search("Né le 5/3/2014"))
             self.assertIsNotNone(cfg.custom_birth_date_pattern.search("Date 19881122"))
+
     def test_dossier_exporter_images_audio_and_filtered_exports_edges(self) -> None:
         """Exerce l'inclusion d'images/audios dans LawyerDossierExporter et FilteredExportsBuilder."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -59,13 +60,21 @@ class TestConfigAndDossierEdgeCases(unittest.TestCase):
 
             img_p = os.path.join(src_d, "2026-01_scan.png")
             Image.new("RGB", (20, 20), color="white").save(img_p)
-            with open(os.path.join(tr_d, "2026-01", "Images", "2026-01_scan.txt"), "w", encoding="utf-8") as f_it:
+            with open(
+                os.path.join(tr_d, "2026-01", "Images", "2026-01_scan.txt"),
+                "w",
+                encoding="utf-8",
+            ) as f_it:
                 f_it.write("Texte OCR extrait du scan.")
 
             aud_p = os.path.join(src_d, "2026-02_appel.mp3")
             with open(aud_p, "wb") as f_au:
                 f_au.write(b"FAKE_MP3")
-            with open(os.path.join(tr_d, "2026-02", "Audio", "2026-02_appel.txt"), "w", encoding="utf-8") as f_at:
+            with open(
+                os.path.join(tr_d, "2026-02", "Audio", "2026-02_appel.txt"),
+                "w",
+                encoding="utf-8",
+            ) as f_at:
                 f_at.write("Transcription de l'appel.")
 
             exp_d = os.path.join(tmpdir, "pack_avocat")
@@ -80,7 +89,9 @@ class TestConfigAndDossierEdgeCases(unittest.TestCase):
             self.assertEqual(len(pieces), 2)
             cnt, out_dir = exporter.export_lawyer_pack()
             self.assertEqual(cnt, 2)
-            doc = docx.Document(os.path.join(out_dir, "Recueil_Chronologique_Avocat.docx"))
+            doc = docx.Document(
+                os.path.join(out_dir, "Recueil_Chronologique_Avocat.docx")
+            )
             self.assertGreaterEqual(len(doc.tables), 1)
 
             ini_p = os.path.join(tmpdir, "config.ini")
@@ -99,7 +110,9 @@ class TestConfigAndDossierEdgeCases(unittest.TestCase):
             self.assertTrue(ext_runner.enable_ocr)
             self.assertTrue(ext_runner.enable_audio)
             self.assertEqual(ext_runner.collect_files(), [img_p, aud_p])
-            self.assertTrue(FilteredExportsBuilder._is_identity_allowed("Alice", "", None, None))
+            self.assertTrue(
+                FilteredExportsBuilder._is_identity_allowed("Alice", "", None, None)
+            )
 
 
 if __name__ == "__main__":

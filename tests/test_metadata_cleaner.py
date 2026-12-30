@@ -28,8 +28,15 @@ class TestMetadataCleaner(unittest.TestCase):
         """Prépare un répertoire temporaire et un contrôleur."""
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_meta_clean_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self.ctrl = AnonymizerGuiController(self.tmp_root)
 
@@ -90,8 +97,17 @@ class TestMetadataCleaner(unittest.TestCase):
         with open(txt_src, "w", encoding="utf-8") as f_txt:
             f_txt.write("Texte brut")
         self.assertEqual(MetadataCleaner.inspect_file(txt_src)["findings"], [])
-        self.assertFalse(MetadataCleaner.clean_file(txt_src, os.path.join(self.tmp_root, "brut_out.txt")))
-        self.assertEqual(MetadataCleaner.inspect_file(os.path.join(self.tmp_root, "absent.pdf"))["findings"], [])
+        self.assertFalse(
+            MetadataCleaner.clean_file(
+                txt_src, os.path.join(self.tmp_root, "brut_out.txt")
+            )
+        )
+        self.assertEqual(
+            MetadataCleaner.inspect_file(os.path.join(self.tmp_root, "absent.pdf"))[
+                "findings"
+            ],
+            [],
+        )
 
     def test_workspace_scan_and_dossier_exporter_clean_metadata_flag(self) -> None:
         """Vérifie le scan d'espace de travail, les réglages INI et LawyerDossierExporter."""
@@ -112,13 +128,17 @@ class TestMetadataCleaner(unittest.TestCase):
         )
         self.assertEqual(len(scanned), 1)
         nb_tot, nb_cl, _ = MetadataCleaner.clean_workspace_copies(
-            paths["sources_dir"], os.path.join(self.tmp_root, "copies"), paths["workspace_root"]
+            paths["sources_dir"],
+            os.path.join(self.tmp_root, "copies"),
+            paths["workspace_root"],
         )
         self.assertEqual((nb_tot, nb_cl), (1, 1))
 
         tr_dir: str = os.path.join(paths["transcriptions_dir"], "2024-06", "PDF")
         os.makedirs(tr_dir, exist_ok=True)
-        with open(os.path.join(tr_dir, "2024-06_facture.txt"), "w", encoding="utf-8") as f_t:
+        with open(
+            os.path.join(tr_dir, "2024-06_facture.txt"), "w", encoding="utf-8"
+        ) as f_t:
             f_t.write("Facture")
 
         exp_clean = LawyerDossierExporter(
@@ -132,6 +152,9 @@ class TestMetadataCleaner(unittest.TestCase):
             nominative_report_text="Rapport IA", create_zip=False
         )
         copied_clean: str = os.path.join(
-            self.tmp_root, "pack_clean", "Pieces_Originales", "Piece_001_2024-06_2024-06_facture_ORIGINAL.pdf"
+            self.tmp_root,
+            "pack_clean",
+            "Pieces_Originales",
+            "Piece_001_2024-06_2024-06_facture_ORIGINAL.pdf",
         )
         self.assertEqual(MetadataCleaner.inspect_file(copied_clean)["findings"], [])

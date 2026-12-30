@@ -40,18 +40,29 @@ def _ensure_boot_dir() -> str:
 
 
 def _reset_shared_filters(app: gui_anonymizer.AnonymizerGuiApp) -> None:
-    """Remet à zéro les variables de filtre et listes de session entre deux tests."""
+    """Remet à zéro les variables de filtre, tris et listes entre deux tests."""
     app._force_async_bg = False  # type: ignore[attr-defined]
     app._contacts_loading_ini = ""  # type: ignore[attr-defined]
+    app._contacts_loaded_ini = ""  # type: ignore[attr-defined]
+    app._sms_loaded_ini = ""  # type: ignore[attr-defined]
+    app._chats_loaded_ini = ""  # type: ignore[attr-defined]
     app.deanon_files = []
     app.deanon_proposals = []
     app.duplicate_filter_items = []
     app.contact_filter_items = []
     app.sms_filter_items = []
     app.chat_filter_items = []
+    app.contact_sort_col = "alias"
+    app.contact_sort_reverse = False
+    app.sms_sort_col = "count"
+    app.sms_sort_reverse = True
+    app.chat_sort_col = "count"
+    app.chat_sort_reverse = True
     for var_name, default_val in (
         ("contact_filter_search_var", ""),
         ("contact_filter_view_var", "Tous"),
+        ("contact_group_var", "Tous types"),
+        ("contact_domain_var", "Tous domaines"),
         ("contact_filter_domain_var", "Tous domaines"),
         ("contact_min_msg_var", "Tous"),
         ("sms_filter_search_var", ""),

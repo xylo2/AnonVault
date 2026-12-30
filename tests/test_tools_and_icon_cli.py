@@ -55,6 +55,7 @@ class TestToolsAndIconCli(unittest.TestCase):
             self.assertIn("06 00 00 00 01 = Contact_Tel_002", content)
             self.assertIn("Valmont Camille = Camille V.", content)
             self.assertIn("Jean-Luc De La Tour = Jean-Luc T.", content)
+
     def test_icon_generator_url_fixer_and_tests_runner_cli(self) -> None:
         """Vérifie le détourage d'icône, la réparation SVG/MD et run_tests_clip."""
         with tempfile.TemporaryDirectory() as tmp_d:
@@ -67,11 +68,10 @@ class TestToolsAndIconCli(unittest.TestCase):
             self.assertTrue(os.path.isfile(png_out))
             self.assertTrue(os.path.isfile(ico_out))
 
-            with patch.object(
-                sys, "argv", ["run_tests_clip.py", "--no-clipboard"]
-            ), patch(
-                "tools.run_tests_clip.run_cli", return_value=0
-            ) as mock_cli:
+            with (
+                patch.object(sys, "argv", ["run_tests_clip.py", "--no-clipboard"]),
+                patch("tools.run_tests_clip.run_cli", return_value=0) as mock_cli,
+            ):
                 rc: int = run_tests_clip.main()
                 self.assertEqual(rc, 0)
                 mock_cli.assert_called_once()

@@ -28,7 +28,9 @@ class TestAllBugfixesSuite(unittest.TestCase):
         os.makedirs(os.path.join(self.tmp_dir, "input_documents"), exist_ok=True)
         os.makedirs(os.path.join(self.tmp_dir, "input_contacts"), exist_ok=True)
         os.makedirs(os.path.join(self.tmp_dir, "contacts"), exist_ok=True)
-        with open(os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("camille\nmarc\nsophie\n")
 
         self.ini_path: str = os.path.join(self.tmp_dir, "config.ini")
@@ -59,17 +61,37 @@ class TestAllBugfixesSuite(unittest.TestCase):
         with open(wl_path, "w", encoding="utf-8") as f_wl:
             json.dump(["Camille Dupont"], f_wl)
 
-        wa_kept: str = os.path.join(self.config.sources_dir, "Discussion WhatsApp avec Camille Dupont.txt")
+        wa_kept: str = os.path.join(
+            self.config.sources_dir, "Discussion WhatsApp avec Camille Dupont.txt"
+        )
         with open(wa_kept, "w", encoding="utf-8") as f_w1:
-            f_w1.write("12/06/2024, 10:00 - Camille Dupont: Message pertinent à garder.\n")
+            f_w1.write(
+                "12/06/2024, 10:00 - Camille Dupont: Message pertinent à garder.\n"
+            )
 
-        wa_ignored: str = os.path.join(self.config.sources_dir, "Discussion WhatsApp avec Marc Lefevre.txt")
+        wa_ignored: str = os.path.join(
+            self.config.sources_dir, "Discussion WhatsApp avec Marc Lefevre.txt"
+        )
         with open(wa_ignored, "w", encoding="utf-8") as f_w2:
-            f_w2.write("12/06/2024, 11:00 - Marc Lefevre: Message hors dossier à ignorer.\n")
+            f_w2.write(
+                "12/06/2024, 11:00 - Marc Lefevre: Message hors dossier à ignorer.\n"
+            )
 
         fb_ignored: str = os.path.join(self.config.sources_dir, "messenger_marc.json")
         with open(fb_ignored, "w", encoding="utf-8") as f_fb:
-            json.dump({"title": "Marc Lefevre", "messages": [{"sender_name": "Marc Lefevre", "timestamp_ms": 1718186400000, "content": "Privé"}]}, f_fb)
+            json.dump(
+                {
+                    "title": "Marc Lefevre",
+                    "messages": [
+                        {
+                            "sender_name": "Marc Lefevre",
+                            "timestamp_ms": 1718186400000,
+                            "content": "Privé",
+                        }
+                    ],
+                },
+                f_fb,
+            )
 
         runner = DocumentExtractionRunner(self.config)
         already: set[str] = set()
@@ -77,13 +99,20 @@ class TestAllBugfixesSuite(unittest.TestCase):
         phones: set[str] = set()
         emails: set[str] = set()
 
-        out_kept = runner.process_single_file(wa_kept, {}, set(), already, sms_done, phones, emails)
-        out_ign_wa = runner.process_single_file(wa_ignored, {}, set(), already, sms_done, phones, emails)
-        out_ign_fb = runner.process_single_file(fb_ignored, {}, set(), already, sms_done, phones, emails)
+        out_kept = runner.process_single_file(
+            wa_kept, {}, set(), already, sms_done, phones, emails
+        )
+        out_ign_wa = runner.process_single_file(
+            wa_ignored, {}, set(), already, sms_done, phones, emails
+        )
+        out_ign_fb = runner.process_single_file(
+            fb_ignored, {}, set(), already, sms_done, phones, emails
+        )
 
         self.assertEqual(len(out_kept), 1)
         self.assertEqual(out_ign_wa, [])
         self.assertEqual(out_ign_fb, [])
+
     def test_international_and_short_sms_numbers_and_catalog_merge(self) -> None:
         """Vérifie la prise en charge des numéros internationaux/courts et la non-destruction de contacts.txt."""
         contacts_txt: str = os.path.join(self.tmp_dir, "contacts", "contacts.txt")
@@ -99,7 +128,9 @@ class TestAllBugfixesSuite(unittest.TestCase):
         }
         csv_src: str = os.path.join(self.tmp_dir, "new_contacts.csv")
         with open(csv_src, "w", encoding="utf-8") as f_csv:
-            f_csv.write("First Name,Last Name,Phone 1 - Value\nCamille,Dupont,+32 470 12 34 56\n")
+            f_csv.write(
+                "First Name,Last Name,Phone 1 - Value\nCamille,Dupont,+32 470 12 34 56\n"
+            )
 
         importer = ContactCatalogImporter(paths, self.ini_path)
         importer.import_contact_file(csv_src)
@@ -113,10 +144,17 @@ class TestAllBugfixesSuite(unittest.TestCase):
         target_phones, _ = runner.load_all_filter_contacts()
         self.assertIn("+32470123456", target_phones)
 
-    def test_period_detection_and_lawyer_chronology_avoids_contract_id_false_positive(self) -> None:
+    def test_period_detection_and_lawyer_chronology_avoids_contract_id_false_positive(
+        self,
+    ) -> None:
         """Vérifie que les identifiants 8 chiffres et références contrat 2023-01 ne faussent pas la date."""
-        self.assertIsNone(DocumentTextUtils.detect_period_in_text("SIRET 20240512987654"))
-        self.assertEqual(DocumentTextUtils.detect_period_in_text("IMG_20240512_140000.jpg"), "2024-05")
+        self.assertIsNone(
+            DocumentTextUtils.detect_period_in_text("SIRET 20240512987654")
+        )
+        self.assertEqual(
+            DocumentTextUtils.detect_period_in_text("IMG_20240512_140000.jpg"),
+            "2024-05",
+        )
 
         resolved = LawyerDossierExporter._resolve_piece_date(
             parent_period="Documents",

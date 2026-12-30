@@ -17,9 +17,15 @@ class TestCoverageCoreInternals(unittest.TestCase):
 
     def test_text_utils_remaining_branches(self) -> None:
         """Exerce les utilitaires de noms de fichiers, périodes et règles."""
-        self.assertEqual(DocumentTextUtils.sanitize_filename("a<b>:c/d.txt"), "a_b__c_d.txt")
-        self.assertEqual(DocumentTextUtils.period_from_timestamp(1700000000.0), "2023-11")
-        self.assertEqual(DocumentTextUtils.period_from_timestamp(-999999999999.0), "Date_Inconnue")
+        self.assertEqual(
+            DocumentTextUtils.sanitize_filename("a<b>:c/d.txt"), "a_b__c_d.txt"
+        )
+        self.assertEqual(
+            DocumentTextUtils.period_from_timestamp(1700000000.0), "2023-11"
+        )
+        self.assertEqual(
+            DocumentTextUtils.period_from_timestamp(-999999999999.0), "Date_Inconnue"
+        )
         masked = DocumentTextUtils.mask_identifiers_in_filename(
             "mail_alice@exemple.invalid_0612345678.pdf",
             {"alice@exemple.invalid": "Alice L.", "0612345678": "Alice L."},

@@ -37,9 +37,13 @@ class TestWhatsAppAndMessengerHtml(unittest.TestCase):
                 "enable_ocr = false\n"
                 "enable_audio = false\n"
             )
-        with open(os.path.join(self.test_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.test_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("jean\nclaire\nsophie\n")
-        with open(os.path.join(self.test_dir, "contacts.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.test_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("jean.dupont@exemple.fr = Jean D.\n")
 
     def tearDown(self) -> None:
@@ -61,7 +65,9 @@ class TestWhatsAppAndMessengerHtml(unittest.TestCase):
         pdf_doc.save(os.path.join(pdf_path_dir, "2024-09-18_attestation.pdf"))
         pdf_doc.close()
 
-        with open(os.path.join(pdf_path_dir, "_chat.txt"), "w", encoding="utf-8") as f_wa:
+        with open(
+            os.path.join(pdf_path_dir, "_chat.txt"), "w", encoding="utf-8"
+        ) as f_wa:
             f_wa.write(
                 "18/09/2024, 09:15 - Claire Bernard : Voici mon attestation en PDF.\n"
                 "18/09/2024, 09:20 - Jean Dupont : Merci beaucoup Claire Bernard.\n"
@@ -77,7 +83,9 @@ class TestWhatsAppAndMessengerHtml(unittest.TestCase):
             '<div class="_3-94 _2lem">12 octobre 2024 à 11:45</div>'
             "</div></body></html>"
         )
-        with open(os.path.join(fb_dir, "message_1.html"), "w", encoding="utf-8") as f_html:
+        with open(
+            os.path.join(fb_dir, "message_1.html"), "w", encoding="utf-8"
+        ) as f_html:
             f_html.write(html_content)
 
         config = PipelineConfig(self.ini_path)
@@ -88,9 +96,15 @@ class TestWhatsAppAndMessengerHtml(unittest.TestCase):
         with open(report_path, "r", encoding="utf-8") as f_rep:
             self.assertIn("non analysée par sécurité", f_rep.read())
 
-        self.assertTrue(os.path.isdir(os.path.join(config.transcriptions_dir, "2024-09", "Chats")))
-        self.assertTrue(os.path.isdir(os.path.join(config.transcriptions_dir, "2024-09", "PDF")))
-        self.assertTrue(os.path.isdir(os.path.join(config.transcriptions_dir, "2024-10", "Chats")))
+        self.assertTrue(
+            os.path.isdir(os.path.join(config.transcriptions_dir, "2024-09", "Chats"))
+        )
+        self.assertTrue(
+            os.path.isdir(os.path.join(config.transcriptions_dir, "2024-09", "PDF"))
+        )
+        self.assertTrue(
+            os.path.isdir(os.path.join(config.transcriptions_dir, "2024-10", "Chats"))
+        )
 
         result_files = [
             os.path.join(rp, fn)

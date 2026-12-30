@@ -25,8 +25,15 @@ class TestPrewarmStep1CacheAndEntryFont(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_prewarm_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
         try:
@@ -36,6 +43,7 @@ class TestPrewarmStep1CacheAndEntryFont(unittest.TestCase):
             gui_anonymizer.ROOT_DIR = self._orig_root
             shutil.rmtree(self.tmp_root, ignore_errors=True)
             self.skipTest(f"Environnement headless : {exc}")
+
     def tearDown(self) -> None:
         set_ui_font_scale(1.0)
         if hasattr(self, "app") and self.app is not None:
@@ -55,12 +63,16 @@ class TestPrewarmStep1CacheAndEntryFont(unittest.TestCase):
         os.makedirs(ext_dir, exist_ok=True)
         csv_p: str = os.path.join(ext_dir, "contacts.csv")
         with open(csv_p, "w", encoding="utf-8") as f_c:
-            f_c.write("First Name,Last Name,E-mail 1 - Value\nCamille,Dupont,contact1@exemple.test\n")
+            f_c.write(
+                "First Name,Last Name,E-mail 1 - Value\nCamille,Dupont,contact1@exemple.test\n"
+            )
         with patch.object(self.app, "_trigger_silent_prewarm") as mock_prewarm:
             self.app._ingest_selected_paths([csv_p])
             mock_prewarm.assert_called_once_with(force=True)
         self.app.controller.ws_manager.scan_workspace_step1(ini_path)
-        cache_file: str = os.path.join(paths["workspace_root"], "audits", ".step1_scan_cache.json")
+        cache_file: str = os.path.join(
+            paths["workspace_root"], "audits", ".step1_scan_cache.json"
+        )
         self.assertTrue(os.path.isfile(cache_file))
         with patch.object(ContactCatalogImporter, "import_contact_file") as mock_imp:
             self.app._show_page("documents")

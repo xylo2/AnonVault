@@ -27,11 +27,19 @@ class TestDocumentDeanonymizer(unittest.TestCase):
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_deanon_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
         for fn in ("mots_exclus.txt", "collisions_noms.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
-        with open(os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8") as f_p:
+        with open(
+            os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8"
+        ) as f_p:
             f_p.write("camille\nmarc\nleo\nsophie\n")
-        with open(os.path.join(self.tmp_root, "data", "villes_masquees.txt"), "w", encoding="utf-8") as f_v:
+        with open(
+            os.path.join(self.tmp_root, "data", "villes_masquees.txt"),
+            "w",
+            encoding="utf-8",
+        ) as f_v:
             f_v.write("Ville-Alpha\nBourg-Beta\n")
         self.ctrl = AnonymizerGuiController(self.tmp_root)
 
@@ -62,16 +70,25 @@ class TestDocumentDeanonymizer(unittest.TestCase):
 
         reloaded_vault = DeanonVaultManager(runner.vault.vault_path)
         reloaded_vault.load()
-        self.assertEqual(reloaded_vault.get_or_create_numbered_token("LIEU", "Ville-Alpha", "Lieu"), "[LIEU_01]")
+        self.assertEqual(
+            reloaded_vault.get_or_create_numbered_token("LIEU", "Ville-Alpha", "Lieu"),
+            "[LIEU_01]",
+        )
 
         ai_reply: str = os.path.join(self.tmp_root, "synthese_ia.md")
         with open(ai_reply, "w", encoding="utf-8") as f_ai:
             f_ai.write(f"Synthèse IA :\n{anon_doc}\n")
 
-        proposals, _, archived = self.ctrl.analyze_ai_files_for_deanonymization(ini_path, [ai_reply])
-        exported, out_dir = self.ctrl.export_deanonymized_ai_files(ini_path, archived, proposals)
+        proposals, _, archived = self.ctrl.analyze_ai_files_for_deanonymization(
+            ini_path, [ai_reply]
+        )
+        exported, out_dir = self.ctrl.export_deanonymized_ai_files(
+            ini_path, archived, proposals
+        )
         self.assertEqual(len(exported), 1)
-        with open(os.path.join(out_dir, "synthese_ia_nominatif.md"), "r", encoding="utf-8") as f_out:
+        with open(
+            os.path.join(out_dir, "synthese_ia_nominatif.md"), "r", encoding="utf-8"
+        ) as f_out:
             restored: str = f_out.read()
 
         self.assertIn("Camille Dupont", restored)
@@ -93,8 +110,14 @@ class TestDocumentDeanonymizer(unittest.TestCase):
         with open(paths["mapping_file"], "w", encoding="utf-8") as f_m:
             json.dump(
                 {
-                    "Camille Dupont": {"alias": "Camille D.", "real_name": "Camille Dupont"},
-                    "Sophie Roussel": {"alias": "Sophie R.", "real_name": "Sophie Roussel"},
+                    "Camille Dupont": {
+                        "alias": "Camille D.",
+                        "real_name": "Camille Dupont",
+                    },
+                    "Sophie Roussel": {
+                        "alias": "Sophie R.",
+                        "real_name": "Sophie Roussel",
+                    },
                     "Léo Dupont": {"alias": "Léo D.", "real_name": "Léo Dupont"},
                 },
                 f_m,
@@ -102,14 +125,23 @@ class TestDocumentDeanonymizer(unittest.TestCase):
         with open(paths["manual_contacts_file"], "w", encoding="utf-8") as f_man:
             f_man.write("Marc Lefevre = Marc L.\n15/06/2015 = [DATE_MASQUEE]\n")
 
-        src_map_path: str = os.path.join(os.path.dirname(paths["audit_report_file"]), "source_files_mapping.json")
+        src_map_path: str = os.path.join(
+            os.path.dirname(paths["audit_report_file"]), "source_files_mapping.json"
+        )
         with open(src_map_path, "w", encoding="utf-8") as f_sm:
             json.dump(
                 {
                     "files": {
                         "extracted_texts/2024-08/Audio/Léo_D._20240801.txt": {
-                            "extracted_file": os.path.join(paths["transcriptions_dir"], "2024-08", "Audio", "Léo_Dupont_20240801.txt"),
-                            "original_source_file": os.path.join(paths["sources_dir"], "Léo_Dupont_20240801.mp3"),
+                            "extracted_file": os.path.join(
+                                paths["transcriptions_dir"],
+                                "2024-08",
+                                "Audio",
+                                "Léo_Dupont_20240801.txt",
+                            ),
+                            "original_source_file": os.path.join(
+                                paths["sources_dir"], "Léo_Dupont_20240801.mp3"
+                            ),
                             "batch_file": "",
                         }
                     }
@@ -133,7 +165,9 @@ class TestDocumentDeanonymizer(unittest.TestCase):
         doc.add_paragraph("Suivi de Camille D. avec Dr R.")
         doc.save(ai_docx)
 
-        proposals, _, archived = self.ctrl.analyze_ai_files_for_deanonymization(ini_path, [ai_md, ai_docx])
+        proposals, _, archived = self.ctrl.analyze_ai_files_for_deanonymization(
+            ini_path, [ai_md, ai_docx]
+        )
         self.assertEqual(len(archived), 2)
         self.assertEqual(len(self.ctrl.list_archived_ai_files(ini_path)), 2)
         by_tok = {p["token"]: p for p in proposals}
@@ -144,7 +178,10 @@ class TestDocumentDeanonymizer(unittest.TestCase):
         self.assertEqual(by_tok["Léo"]["proposed"], "Léo Dupont")
         self.assertEqual(by_tok["[JOUR_MOIS_MASQUES]/2015"]["proposed"], "15/06/2015")
         self.assertIn("Ville-Alpha", by_tok["[LIEU_MASQUE]"]["alternatives"])
-        self.assertIn("Léo_Dupont_20240801", by_tok["extracted_texts/2024-08/Audio/Léo_D._20240801.txt"]["proposed"])
+        self.assertIn(
+            "Léo_Dupont_20240801",
+            by_tok["extracted_texts/2024-08/Audio/Léo_D._20240801.txt"]["proposed"],
+        )
 
         dr_alts = by_tok["Dr R."]["alternatives"]
         self.assertIn("Dr Roussel", dr_alts)
@@ -157,9 +194,13 @@ class TestDocumentDeanonymizer(unittest.TestCase):
         by_tok["[ADRESSE_MASQUEE]"]["proposed"] = "12 rue des Lilas"
         by_tok["[ADRESSE_MASQUEE]"]["apply"] = True
 
-        exported, out_dir = self.ctrl.export_deanonymized_ai_files(ini_path, archived, proposals)
+        exported, out_dir = self.ctrl.export_deanonymized_ai_files(
+            ini_path, archived, proposals
+        )
         self.assertEqual(len(exported), 2)
-        with open(os.path.join(out_dir, "bilan_ia_nominatif.md"), "r", encoding="utf-8") as f_res:
+        with open(
+            os.path.join(out_dir, "bilan_ia_nominatif.md"), "r", encoding="utf-8"
+        ) as f_res:
             res_txt: str = f_res.read()
         self.assertIn("né le 15/06/2015 chez le Dr Roussel à Ville-Alpha", res_txt)
         self.assertIn("Léo_Dupont_20240801", res_txt)

@@ -23,8 +23,15 @@ class TestStep1AndCommCache(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_step1_cache_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self.ctrl = AnonymizerGuiController(self.tmp_root)
 
@@ -64,5 +71,7 @@ class TestStep1AndCommCache(unittest.TestCase):
             )
         cfg = PipelineConfig(ini_p)
         runner = DocumentExtractionRunner(cfg)
-        out_1 = runner.process_single_file(sms_xml, {}, set(), set(), set(), set(), set())
+        out_1 = runner.process_single_file(
+            sms_xml, {}, set(), set(), set(), set(), set()
+        )
         self.assertEqual(len(out_1), 1)

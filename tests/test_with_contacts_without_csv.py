@@ -46,9 +46,7 @@ class TestWithContactsWithoutCsv(unittest.TestCase):
         ini_path: str = self.ctrl.create_workspace("Dossier_Sans_Carnet")
         cfg = configparser.ConfigParser()
         cfg.read(ini_path, encoding="utf-8")
-        cfg.set(
-            "files", "csv_directory", os.path.join(self.tmp_root, "input_contacts")
-        )
+        cfg.set("files", "csv_directory", os.path.join(self.tmp_root, "input_contacts"))
         with open(ini_path, "w", encoding="utf-8") as f_ini:
             cfg.write(f_ini)
 

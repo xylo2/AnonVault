@@ -23,14 +23,20 @@ class TestCoreUtilsAndWorker(unittest.TestCase):
             SharedCoreUtils.normalize_compact_text("  St-Jean   d'Angély!! "),
             "st-jean d'angely",
         )
-        self.assertEqual(SharedCoreUtils.normalize_fr_phone("+33 6 12 34 56 78"), "0612345678")
-        self.assertEqual(SharedCoreUtils.normalize_fr_phone("0033798765432"), "0798765432")
+        self.assertEqual(
+            SharedCoreUtils.normalize_fr_phone("+33 6 12 34 56 78"), "0612345678"
+        )
+        self.assertEqual(
+            SharedCoreUtils.normalize_fr_phone("0033798765432"), "0798765432"
+        )
         self.assertEqual(SharedCoreUtils.normalize_identifier(""), "")
         self.assertEqual(
             SharedCoreUtils.normalize_identifier("Camille.Dupont+alias@Exemple.FR"),
             "camille.dupont@exemple.fr",
         )
-        self.assertEqual(SharedCoreUtils.normalize_identifier("+33 6 11 22 33 44"), "0611223344")
+        self.assertEqual(
+            SharedCoreUtils.normalize_identifier("+33 6 11 22 33 44"), "0611223344"
+        )
         self.assertEqual(SharedCoreUtils.format_duration(125.0), "2 min 5s")
         self.assertEqual(SharedCoreUtils.format_duration(3725.0), "1 h 02 min 5s")
         self.assertEqual(
@@ -61,7 +67,9 @@ class TestCoreUtilsAndWorker(unittest.TestCase):
                 )
             with open(os.path.join(tmp_d, "prenoms.txt"), "w", encoding="utf-8") as f_p:
                 f_p.write("camille\nsophie\n")
-            with open(os.path.join(tmp_d, "contacts.txt"), "w", encoding="utf-8") as f_c:
+            with open(
+                os.path.join(tmp_d, "contacts.txt"), "w", encoding="utf-8"
+            ) as f_c:
                 f_c.write("Camille Dupont = Camille D.\n")
             txt_p: str = os.path.join(tmp_d, "piece.txt")
             with open(txt_p, "w", encoding="utf-8") as f_t:

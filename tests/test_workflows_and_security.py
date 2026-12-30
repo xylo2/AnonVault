@@ -24,11 +24,17 @@ class TestWorkflowsAndSecurity(unittest.TestCase):
         os.makedirs(os.path.join(self.tmp_dir, "export_contacts"), exist_ok=True)
         os.makedirs(os.path.join(self.tmp_dir, "fichiers sources"), exist_ok=True)
 
-        with open(os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("jean\nclaire\nsophie\n")
-        with open(os.path.join(self.tmp_dir, "villes_masquees.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "villes_masquees.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("caen\nfiers\n")
-        with open(os.path.join(self.tmp_dir, "mots_exclus.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "mots_exclus.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("urgent\n")
 
         self.ini_path: str = os.path.join(self.tmp_dir, "config.ini")
@@ -65,6 +71,7 @@ class TestWorkflowsAndSecurity(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
+
     def test_xml_xxe_security_and_sms_parsing(self) -> None:
         """Vérifie le blocage des déclarations DOCTYPE/ENTITY et le tri des SMS."""
         malicious_xml = '<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><smses/>'
@@ -73,7 +80,9 @@ class TestWorkflowsAndSecurity(unittest.TestCase):
 
     def test_auto_titles_audit_import_and_manual_pass(self) -> None:
         """Vérifie le masquage automatique des titres, mots_exclus.txt, l'import d'audit et la passe manuelle."""
-        with open(os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8") as f_c:
+        with open(
+            os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f_c:
             f_c.write("Jean Dupont = Jean D.\n")
 
         trans_sub = os.path.join(self.tmp_dir, "transcriptions", "2024-08", "Documents")
@@ -81,7 +90,9 @@ class TestWorkflowsAndSecurity(unittest.TestCase):
         with open(os.path.join(trans_sub, "note.txt"), "w", encoding="utf-8") as f_t:
             f_t.write("Consultation avec Dr Lamotte et Jean Dupont.\n")
 
-        rc: int = run_documents.main(["-c", self.ini_path, "--anonymize-only", "--allow-sleep"])
+        rc: int = run_documents.main(
+            ["-c", self.ini_path, "--anonymize-only", "--allow-sleep"]
+        )
         self.assertEqual(rc, 0)
 
         lot_file = os.path.join(
@@ -119,7 +130,10 @@ class TestWorkflowsAndSecurity(unittest.TestCase):
         self.assertIn("0612345678", contacts_txt)
 
         sug_out = os.path.join(
-            self.tmp_dir, "output_contacts", ".intermediates", "suggested_first_names.txt"
+            self.tmp_dir,
+            "output_contacts",
+            ".intermediates",
+            "suggested_first_names.txt",
         )
         self.assertTrue(os.path.exists(sug_out))
         with open(sug_out, "r", encoding="utf-8") as f_s:
@@ -170,10 +184,14 @@ class TestWorkflowsAndSecurity(unittest.TestCase):
         Vérifie que --anonymize-only anonymise uniquement transcriptions/ sans
         extraire fichiers sources/, et supporte --reset-results.
         """
-        with open(os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8") as f_c:
+        with open(
+            os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f_c:
             f_c.write("Jean Dupont = Jean D.\n")
 
-        src_ignored = os.path.join(self.tmp_dir, "fichiers sources", "ne_pas_extraire.txt")
+        src_ignored = os.path.join(
+            self.tmp_dir, "fichiers sources", "ne_pas_extraire.txt"
+        )
         with open(src_ignored, "w", encoding="utf-8") as f_src:
             f_src.write("Ce fichier source ne doit pas être extrait.")
 
@@ -189,7 +207,11 @@ class TestWorkflowsAndSecurity(unittest.TestCase):
         self.assertEqual(rc, 0)
 
         ignored_out = os.path.join(
-            self.tmp_dir, "transcriptions", "2024-09", "Documents", "ne_pas_extraire.txt"
+            self.tmp_dir,
+            "transcriptions",
+            "2024-09",
+            "Documents",
+            "ne_pas_extraire.txt",
         )
         self.assertFalse(os.path.exists(ignored_out))
 

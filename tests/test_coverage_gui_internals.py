@@ -26,6 +26,8 @@ from doc_anonymizer.gui_widgets import (
     set_screen_reader_mode,
     set_ui_font_scale,
 )
+
+
 class TestCoverageGuiInternals(unittest.TestCase):
     """Couvre les aides Treeview et widgets réexportés depuis DesktopAppKit."""
 
@@ -45,7 +47,9 @@ class TestCoverageGuiInternals(unittest.TestCase):
             tree.heading("role", text="Rôle")
             toggled: list[str] = []
             TreeviewTableHelper.bind_trackpad_safe_toggle(tree, toggled.append)
-            TreeviewTableHelper.bind_row_context_menu(tree, lambda sel: [("Act", lambda: None), None])
+            TreeviewTableHelper.bind_row_context_menu(
+                tree, lambda sel: [("Act", lambda: None), None]
+            )
             tree.insert("", "end", iid="r1", values=("☑", "Alice", "Avocat"))
             tree.insert("", "end", iid="r2", values=("☐", "Bob", "Client"))
 
@@ -58,6 +62,7 @@ class TestCoverageGuiInternals(unittest.TestCase):
             mgr.reset_to_default()
         finally:
             root.destroy()
+
     def test_widgets_dropdown_tabs_and_scale(self) -> None:
         """Exerce CleanDropdown, CleanSegmentedTabs, Tooltip et set_ui_font_scale."""
         try:
@@ -75,7 +80,9 @@ class TestCoverageGuiInternals(unittest.TestCase):
             self.assertIsNotNone(fnt)
 
             card = make_card(root, title="Titre", subtitle="Sous-titre")
-            make_stat_tile(card, tk.StringVar(value="42"), "Total", "#2563eb", "#eff6ff")
+            make_stat_tile(
+                card, tk.StringVar(value="42"), "Total", "#2563eb", "#eff6ff"
+            )
             btn = make_styled_button(card, "Action", lambda: None, variant="primary")
             set_button_enabled_style(btn, False)
             set_button_enabled_style(btn, True)
@@ -96,7 +103,9 @@ class TestCoverageGuiInternals(unittest.TestCase):
             self.assertIsNotNone(ent)
 
             tab_var = tk.StringVar(value="a")
-            tabs = CleanSegmentedTabs(card, [("Onglet A", "a"), ("Onglet B", "b")], tab_var)
+            tabs = CleanSegmentedTabs(
+                card, [("Onglet A", "a"), ("Onglet B", "b")], tab_var
+            )
             tabs._select("b")
             self.assertEqual(tab_var.get(), "b")
 

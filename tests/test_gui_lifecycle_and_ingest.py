@@ -12,14 +12,22 @@ from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
 import gui_anonymizer
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
+
 class TestGuiLifecycleAndIngest(unittest.TestCase):
     """Vérifie le cycle de vie fenêtre, le zoom, les recherches et l'ingestion."""
 
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_gui_life_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
         try:
@@ -53,8 +61,11 @@ class TestGuiLifecycleAndIngest(unittest.TestCase):
         self.assertEqual(self.app.gate_action_var.get(), "open")
         self.app.gate_existing_var.set("Affaire_A")
         self.app._confirm_gate_and_workspace()
-        self.assertEqual(os.path.abspath(self.app.current_ini_var.get()), os.path.abspath(ini_a))
+        self.assertEqual(
+            os.path.abspath(self.app.current_ini_var.get()), os.path.abspath(ini_a)
+        )
         self.assertNotEqual(os.path.abspath(ini_a), os.path.abspath(ini_b))
+
     def test_search_clear_focus_settings_prompt_and_close_guard(self) -> None:
         """Valide Échap (vidage recherche), Ctrl+F, recalcul après réglages et fermeture."""
         self.app.gate_new_name_var.set("Dossier_Lifecycle")
@@ -76,7 +87,13 @@ class TestGuiLifecycleAndIngest(unittest.TestCase):
             m_ref_focus.assert_not_called()
 
         os.makedirs(os.path.join(paths["results_dir"], "batch_01"), exist_ok=True)
-        with patch("doc_anonymizer.gui_window_lifecycle.messagebox.askyesno", return_value=True) as m_ask_set, patch.object(self.app, "_start_job") as mock_job:
+        with (
+            patch(
+                "doc_anonymizer.gui_window_lifecycle.messagebox.askyesno",
+                return_value=True,
+            ) as m_ask_set,
+            patch.object(self.app, "_start_job") as mock_job,
+        ):
             self.app._on_workspace_settings_saved(ini_p)
             self.assertEqual(m_ask_set.call_count, 1)
             self.assertEqual(mock_job.call_args[0], ("reset_anonymize_only",))
@@ -84,7 +101,10 @@ class TestGuiLifecycleAndIngest(unittest.TestCase):
         self.app.is_running = True
         fake_proc = type("FakeProc", (), {"poll": staticmethod(lambda: None)})()
         self.app.current_proc = fake_proc
-        with patch("doc_anonymizer.gui_window_lifecycle.messagebox.askyesno", return_value=False) as m_ask_close:
+        with patch(
+            "doc_anonymizer.gui_window_lifecycle.messagebox.askyesno",
+            return_value=False,
+        ) as m_ask_close:
             self.app._on_close_requested()
             self.assertEqual(m_ask_close.call_count, 1)
             self.assertFalse(self.app._closing)
@@ -99,13 +119,29 @@ class TestGuiLifecycleAndIngest(unittest.TestCase):
         with open(ext_f, "w", encoding="utf-8") as f_e:
             f_e.write("Contenu externe\n")
 
-        with patch("doc_anonymizer.gui_ingest_mixin.filedialog.askopenfilenames", return_value=(ext_f,)) as m_dlg, patch.object(self.app, "_trigger_silent_prewarm") as m_pre1:
+        with (
+            patch(
+                "doc_anonymizer.gui_ingest_mixin.filedialog.askopenfilenames",
+                return_value=(ext_f,),
+            ) as m_dlg,
+            patch.object(self.app, "_trigger_silent_prewarm") as m_pre1,
+        ):
             self.app._link_external_files()
             self.assertEqual(m_dlg.call_count, 1)
             self.assertEqual(m_pre1.call_count, 1)
         self.assertEqual(len(self.app.links_tree.get_children()), 1)
 
-        with patch.object(LinkedSourcesManager, "classify_storage_location", return_value=(True, "Support externe (E:)")), patch("doc_anonymizer.gui_ingest_mixin.messagebox.askyesno", return_value=True) as m_ask_ext, patch.object(self.app, "_trigger_silent_prewarm") as m_pre2:
+        with (
+            patch.object(
+                LinkedSourcesManager,
+                "classify_storage_location",
+                return_value=(True, "Support externe (E:)"),
+            ),
+            patch(
+                "doc_anonymizer.gui_ingest_mixin.messagebox.askyesno", return_value=True
+            ) as m_ask_ext,
+            patch.object(self.app, "_trigger_silent_prewarm") as m_pre2,
+        ):
             self.app._ingest_selected_paths([ext_f])
             self.assertEqual(m_ask_ext.call_count, 1)
             self.assertEqual(m_pre2.call_count, 1)

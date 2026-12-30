@@ -26,8 +26,12 @@ class _FastGuiHarness(
         self.is_running = False
         self.current_proc = None
         self.active_page_key = "setup"
-        self.current_ini_var = SimpleNamespace(get=lambda: ini_path, set=lambda _v: None)  # type: ignore[assignment]
-        self.status_var = SimpleNamespace(get=lambda: "", set=lambda v: setattr(self, "_last_status", v))  # type: ignore[assignment]
+        self.current_ini_var = SimpleNamespace(
+            get=lambda: ini_path, set=lambda _v: None
+        )  # type: ignore[assignment]
+        self.status_var = SimpleNamespace(
+            get=lambda: "", set=lambda v: setattr(self, "_last_status", v)
+        )  # type: ignore[assignment]
         self._last_status = ""
         self.workflow_mode = "ia"
         self.deanon_files: list[str] = []
@@ -38,7 +42,13 @@ class _FastGuiHarness(
         self.audit_count_var = SimpleNamespace(set=lambda _v: None)
         self.lawyer_filter_mode_var = SimpleNamespace(get=lambda: "ai_list")
         self.txt_ai_pieces_list = SimpleNamespace(get=lambda *_a: "aucune.txt")
-        self.nav_buttons = {"gate": None, "documents": None, "duplicates": None, "setup": None, "sms": None}
+        self.nav_buttons = {
+            "gate": None,
+            "documents": None,
+            "duplicates": None,
+            "setup": None,
+            "sms": None,
+        }
         self.controller = MagicMock()
         self.shown_pages: list[str] = []
 
@@ -53,7 +63,9 @@ class TestGuiActionsAndLifecycleCoverage(unittest.TestCase):
     def test_deanon_audit_ingest_and_lifecycle_fast(self) -> None:
         """Exerce les garde-fous sans dossier, le Pack Avocat et la navigation."""
         h_empty = _FastGuiHarness("")
-        with patch("doc_anonymizer.gui_deanon_actions_mixin.messagebox.showwarning") as m_w1:
+        with patch(
+            "doc_anonymizer.gui_deanon_actions_mixin.messagebox.showwarning"
+        ) as m_w1:
             h_empty._select_deanon_files()
             h_empty._open_ai_followup_dialog()
             self.assertEqual(m_w1.call_count, 2)
@@ -68,12 +80,16 @@ class TestGuiActionsAndLifecycleCoverage(unittest.TestCase):
                 f_i.write("[paths]\n")
             h = _FastGuiHarness(ini_p)
             h.controller.resolve_ai_selected_extracted_files.return_value = set()
-            with patch("doc_anonymizer.gui_audit_export_mixin.messagebox.showwarning") as m_law:
+            with patch(
+                "doc_anonymizer.gui_audit_export_mixin.messagebox.showwarning"
+            ) as m_law:
                 h._export_lawyer_pack()
                 self.assertEqual(m_law.call_count, 1)
 
             h.controller.redact_workspace_pdfs.return_value = (0, 0, tmpdir)
-            with patch("doc_anonymizer.gui_audit_export_mixin.messagebox.showinfo") as m_pdf:
+            with patch(
+                "doc_anonymizer.gui_audit_export_mixin.messagebox.showinfo"
+            ) as m_pdf:
                 h._redact_workspace_pdfs_ui()
                 self.assertEqual(m_pdf.call_count, 1)
 

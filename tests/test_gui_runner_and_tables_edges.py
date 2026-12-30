@@ -25,7 +25,9 @@ class _FastRunnerTableHost(GuiRunnerMixin, GuiSmsTableMixin, GuiChatTableMixin):
         self.current_ini_var = SimpleNamespace(get=lambda: "fake.ini")  # type: ignore[assignment]
         self.status_var = SimpleNamespace(set=lambda v: setattr(self, "_status", v))  # type: ignore[assignment]
         self._status = ""
-        self.run_progress_label_var = SimpleNamespace(get=lambda: self._prog_lbl, set=lambda v: setattr(self, "_prog_lbl", v))
+        self.run_progress_label_var = SimpleNamespace(
+            get=lambda: self._prog_lbl, set=lambda v: setattr(self, "_prog_lbl", v)
+        )
         self._prog_lbl = ""
         self.progress = MagicMock()
         self.btn_main_run = MagicMock()
@@ -33,7 +35,10 @@ class _FastRunnerTableHost(GuiRunnerMixin, GuiSmsTableMixin, GuiChatTableMixin):
         self.btn_stop = MagicMock()
         self.btn_after_run_next = MagicMock()
         self.btn_review_discovered = MagicMock()
-        self.stat_vars = {k: SimpleNamespace(get=lambda: "0", set=lambda _v: None) for k in ("docs", "names", "coords", "ids", "locs")}
+        self.stat_vars = {
+            k: SimpleNamespace(get=lambda: "0", set=lambda _v: None)
+            for k in ("docs", "names", "coords", "ids", "locs")
+        }
         self.controller = MagicMock()
         self.controller.load_dashboard_stats.return_value = {}
         self.controller.detect_zip_files.return_value = []
@@ -65,26 +70,47 @@ class TestGuiRunnerAndTablesEdges(unittest.TestCase):
         self.assertIn("50 %", host._prog_lbl)
 
         host.controller.count_discovered_contacts.return_value = 2
-        host.controller.load_audit_candidates.return_value = [("Paul Martin", "Paul M.")]
+        host.controller.load_audit_candidates.return_value = [
+            ("Paul Martin", "Paul M.")
+        ]
         host._on_job_finished(0, "full_with_contacts")
         self.assertFalse(host.is_running)
         self.assertEqual(host.active_page_key, "audit")
 
-        with patch("doc_anonymizer.gui_runner_mixin.messagebox.askyesno", return_value=True):
+        with patch(
+            "doc_anonymizer.gui_runner_mixin.messagebox.askyesno", return_value=True
+        ):
             host._confirm_and_reset_processing()
         self.assertIn("réinitialisé", host._prog_lbl.lower())
 
         host.sms_sort_col = "keep"
-        self.assertEqual(host._sms_sort_key({"phone": "0600000001", "count": 3, "selected": True})[0], 0)
+        self.assertEqual(
+            host._sms_sort_key({"phone": "0600000001", "count": 3, "selected": True})[
+                0
+            ],
+            0,
+        )
         host.sms_sort_col = "phone"
-        self.assertEqual(host._sms_sort_key({"phone": "0600000001", "count": 3})[0], "0600000001")
+        self.assertEqual(
+            host._sms_sort_key({"phone": "0600000001", "count": 3})[0], "0600000001"
+        )
         host.sms_sort_col = "name"
-        self.assertTrue(host._sms_sort_key({"display_name": "[Numéro court] 3611", "count": 1})[0])
+        self.assertTrue(
+            host._sms_sort_key({"display_name": "[Numéro court] 3611", "count": 1})[0]
+        )
 
         host.chat_sort_col = "keep"
-        self.assertEqual(host._chat_sort_key({"selected": False, "count": 2, "conversation": "A"})[0], 1)
+        self.assertEqual(
+            host._chat_sort_key({"selected": False, "count": 2, "conversation": "A"})[
+                0
+            ],
+            1,
+        )
         host.chat_sort_col = "participants"
-        self.assertEqual(host._chat_sort_key({"participants": ["Alice", "Bob"], "count": 2})[0], "alice, bob")
+        self.assertEqual(
+            host._chat_sort_key({"participants": ["Alice", "Bob"], "count": 2})[0],
+            "alice, bob",
+        )
 
 
 if __name__ == "__main__":

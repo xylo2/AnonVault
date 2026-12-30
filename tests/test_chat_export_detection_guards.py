@@ -22,8 +22,15 @@ class TestChatExportDetectionGuards(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_chat_guards_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self.ctrl = AnonymizerGuiController(self.tmp_root)
 
@@ -46,7 +53,13 @@ class TestChatExportDetectionGuards(unittest.TestCase):
         payload = {
             "participants": participants,
             "title": "Groupe_Long",
-            "messages": [{"sender_name": "Membre_1", "timestamp_ms": 1700000000000, "content": "Test"}],
+            "messages": [
+                {
+                    "sender_name": "Membre_1",
+                    "timestamp_ms": 1700000000000,
+                    "content": "Test",
+                }
+            ],
         }
         with open(msg_p, "w", encoding="utf-8") as f_m:
             json.dump(payload, f_m)
@@ -57,7 +70,9 @@ class TestChatExportDetectionGuards(unittest.TestCase):
 
         audits_dir: str = os.path.join(paths["workspace_root"], "audits")
         os.makedirs(audits_dir, exist_ok=True)
-        with open(os.path.join(audits_dir, "ignored_duplicates.json"), "w", encoding="utf-8") as f_ig:
+        with open(
+            os.path.join(audits_dir, "ignored_duplicates.json"), "w", encoding="utf-8"
+        ) as f_ig:
             json.dump({"ignored_paths": [wa_p, msg_p]}, f_ig)
 
         self.assertEqual(len(chat_mgr.list_export_files()), 2)

@@ -27,8 +27,15 @@ class TestAudioTranscriberIntegration(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_at_anonvault_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self.ctrl = AnonymizerGuiController(self.tmp_root)
 
@@ -45,7 +52,9 @@ class TestAudioTranscriberIntegration(unittest.TestCase):
         left = np.concatenate([np.sin(2 * np.pi * 220 * t) * 0.6, np.zeros(sr)])
         right = np.concatenate([np.zeros(sr), np.sin(2 * np.pi * 440 * t) * 0.6])
         stereo_wav: str = os.path.join(self.tmp_root, "appel_0612345678.wav")
-        pcm = np.clip(np.column_stack([left, right]) * 32767.0, -32768, 32767).astype(np.int16)
+        pcm = np.clip(np.column_stack([left, right]) * 32767.0, -32768, 32767).astype(
+            np.int16
+        )
         with wave.open(stereo_wav, "wb") as wf:
             wf.setnchannels(2)
             wf.setsampwidth(2)
@@ -59,7 +68,10 @@ class TestAudioTranscriberIntegration(unittest.TestCase):
             SimpleNamespace(start=1.0, end=2.0, text="Bonjour, je vous écoute."),
         ]
         fake_model = MagicMock()
-        fake_model.transcribe.return_value = (fake_segs, SimpleNamespace(language="fr", duration=2.0))
+        fake_model.transcribe.return_value = (
+            fake_segs,
+            SimpleNamespace(language="fr", duration=2.0),
+        )
         comm_ext._whisper_model = fake_model
 
         txt, err = comm_ext.extract_audio(stereo_wav)

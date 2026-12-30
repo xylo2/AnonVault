@@ -41,6 +41,8 @@ class _HeadlessTablesHarness(GuiTablesMixin):
         self.contact_page_index = 0
         self._contacts_loading_ini = ""
         self._closing = False
+
+
 class TestContactItemsCache(unittest.TestCase):
     """Vérifie le cache disque, son invalidation et la réouverture rapide."""
 
@@ -68,7 +70,9 @@ class TestContactItemsCache(unittest.TestCase):
                 importer = ContactCatalogImporter(paths, ini_path)
                 first_items = importer.load_filter_items()
                 self.assertEqual(mock_inspect.call_count, 1)
-                self.assertTrue(any("Alice" in it["display_name"] for it in first_items))
+                self.assertTrue(
+                    any("Alice" in it["display_name"] for it in first_items)
+                )
 
                 second_items = importer.load_filter_items()
                 self.assertEqual(mock_inspect.call_count, 1)
@@ -83,7 +87,10 @@ class TestContactItemsCache(unittest.TestCase):
                     any("Bruno" in it["display_name"] for it in refreshed_items)
                 )
                 self.assertEqual(mock_inspect.call_count, 1)
-    def test_decisions_persist_across_cached_reopen_and_workspaces_isolate(self) -> None:
+
+    def test_decisions_persist_across_cached_reopen_and_workspaces_isolate(
+        self,
+    ) -> None:
         """Applique les décisions tri-state sur cache et isole deux dossiers."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             harness = _HeadlessTablesHarness(tmp_dir)

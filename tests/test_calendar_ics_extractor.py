@@ -25,9 +25,7 @@ class TestCalendarIcsEndToEnd(unittest.TestCase):
             os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
         ) as f:
             f.write("camille\nmarc\n")
-        with open(
-            os.path.join(self.tmp_dir, "villes.txt"), "w", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(self.tmp_dir, "villes.txt"), "w", encoding="utf-8") as f:
             f.write("lyon\n")
         self.ini_path: str = os.path.join(self.tmp_dir, "config.ini")
         with open(self.ini_path, "w", encoding="utf-8") as f_ini:
@@ -48,6 +46,7 @@ class TestCalendarIcsEndToEnd(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
+
     def test_ics_calendar_extraction_and_anonymization(self) -> None:
         """Vérifie qu'un export .ics est classé dans Agendas/ et anonymisé."""
         src_dir: str = os.path.join(self.tmp_dir, "input_documents")

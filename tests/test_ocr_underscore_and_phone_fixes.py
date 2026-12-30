@@ -20,9 +20,13 @@ class TestOcrUnderscoreAndPhoneFixes(unittest.TestCase):
 
     def setUp(self) -> None:
         self.tmp_dir: str = tempfile.mkdtemp(prefix="test_ocr_fixes_")
-        with open(os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("camille\nleo\nléo\nsophie\nclaire\nmarc\n")
-        with open(os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("06 11 22 33 44=Camille D.\n")
 
         self.ini_path: str = os.path.join(self.tmp_dir, "config.ini")
@@ -36,7 +40,9 @@ class TestOcrUnderscoreAndPhoneFixes(unittest.TestCase):
                 "audit_copy_file = audits/residual_names_copy.txt\n"
             )
         self.config: PipelineConfig = PipelineConfig(self.ini_path)
-        self.runner: DocumentAnonymizationRunner = DocumentAnonymizationRunner(self.config)
+        self.runner: DocumentAnonymizationRunner = DocumentAnonymizationRunner(
+            self.config
+        )
         self.runner.initialize()
 
     def tearDown(self) -> None:
@@ -58,7 +64,9 @@ class TestOcrUnderscoreAndPhoneFixes(unittest.TestCase):
 
     def test_whisper_comma_and_slash_phones(self) -> None:
         """Vérifie le masquage des numéros dictés avec virgules ou slashs."""
-        sample: str = "Appelez au 06, 11, 22, 33, 44 ou au 06/55/66/77/88 ou 01 23456789."
+        sample: str = (
+            "Appelez au 06, 11, 22, 33, 44 ou au 06/55/66/77/88 ou 01 23456789."
+        )
         out: str = self.runner.anonymize_text(sample)
         self.assertIn("Camille D.", out)
         self.assertIn("TEL_001", out)

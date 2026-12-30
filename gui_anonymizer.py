@@ -6,6 +6,7 @@ Interface graphique principale d'AnonVault — Pièces protégées.
 
 License: GNU GPL v3
 """
+
 import os
 import subprocess
 import sys
@@ -46,6 +47,8 @@ _BaseTkWindow: Any = (
     if _gw.SCREEN_READER_MODE
     else (ctk.CTk if (HAS_CTK and ctk is not None) else tk.Tk)
 )
+
+
 class AnonymizerGuiApp(
     GuiWindowLifecycleMixin,
     GuiNavigationMixin,
@@ -75,9 +78,7 @@ class AnonymizerGuiApp(
             self.configure(fg_color=UI_COLORS["bg"])
         else:
             self.configure(bg=UI_COLORS["bg"])
-        self.controller: AnonymizerGuiController = AnonymizerGuiController(
-            ROOT_DIR
-        )
+        self.controller: AnonymizerGuiController = AnonymizerGuiController(ROOT_DIR)
         self._ui_prefs_file: str = os.path.join(
             self.controller.workspaces_base_dir, ".ui_preferences.json"
         )
@@ -85,9 +86,7 @@ class AnonymizerGuiApp(
         self.workspaces: List[Tuple[str, str]] = []
         self.workflow_mode: str = "ia"
         self.current_ini_var: tk.StringVar = tk.StringVar()
-        self.active_ws_badge_var: tk.StringVar = tk.StringVar(
-            value="Dossier : aucun"
-        )
+        self.active_ws_badge_var: tk.StringVar = tk.StringVar(value="Dossier : aucun")
         self.mode_badge_var: tk.StringVar = tk.StringVar(
             value="Objectif : IA (Anonymisé)"
         )
@@ -153,6 +152,7 @@ class AnonymizerGuiApp(
                 self.iconbitmap(default=ico_path)
             except tk.TclError:
                 pass
+
     def _toggle_screen_reader_mode(self) -> None:
         """Redémarre l'interface en activant ou désactivant le mode lecteur d'écran."""
         target_sr: bool = not _gw.SCREEN_READER_MODE

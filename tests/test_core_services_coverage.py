@@ -22,7 +22,9 @@ class TestCoreServicesCoverage(unittest.TestCase):
     def test_text_utils_and_discovered_builders(self) -> None:
         """Valide nettoyage texte, périodes, SMS et découverte contacts/chats."""
         self.assertEqual(DocumentTextUtils.clean_extracted_text(""), "")
-        self.assertIn("Été", DocumentTextUtils.clean_extracted_text("Ã‰tÃ©\r\n\r\n\r\n\r\nFin"))
+        self.assertIn(
+            "Été", DocumentTextUtils.clean_extracted_text("Ã‰tÃ©\r\n\r\n\r\n\r\nFin")
+        )
         self.assertEqual(
             DocumentTextUtils.normalize_identifier("Test+tag@Exemple.FR"),
             "test@exemple.fr",
@@ -53,22 +55,31 @@ class TestCoreServicesCoverage(unittest.TestCase):
                 )
             with open(os.path.join(tmp_d, "prenoms.txt"), "w", encoding="utf-8") as f_p:
                 f_p.write("camille\nmarc\n")
-            with open(os.path.join(tmp_d, "contacts.txt"), "w", encoding="utf-8") as f_c:
+            with open(
+                os.path.join(tmp_d, "contacts.txt"), "w", encoding="utf-8"
+            ) as f_c:
                 f_c.write("connu@exemple.invalid = Connu A.\n")
 
             cfg = PipelineConfig(ini_p)
             os.makedirs(os.path.join(tmp_d, "audits"), exist_ok=True)
             with open(cfg.all_emails_file, "w", encoding="utf-8") as f_ae:
-                f_ae.write("connu@exemple.invalid\nmarc.lefevre@exemple.invalid|Marc Lefevre\n")
+                f_ae.write(
+                    "connu@exemple.invalid\nmarc.lefevre@exemple.invalid|Marc Lefevre\n"
+                )
             added_e, _ = DiscoveredEmailContactsBuilder(cfg).build_or_update()
             self.assertGreaterEqual(added_e, 1)
 
             chats_dir: str = os.path.join(cfg.transcriptions_dir, "2024-06", "Chats")
             os.makedirs(chats_dir, exist_ok=True)
-            with open(os.path.join(chats_dir, "chat_test.txt"), "w", encoding="utf-8") as f_ch:
-                f_ch.write("GOOGLE CHAT : Projet\n[2024-06-01] DE : Camille Dupont\nCamille Dupont : Salut\n")
+            with open(
+                os.path.join(chats_dir, "chat_test.txt"), "w", encoding="utf-8"
+            ) as f_ch:
+                f_ch.write(
+                    "GOOGLE CHAT : Projet\n[2024-06-01] DE : Camille Dupont\nCamille Dupont : Salut\n"
+                )
             added_c, _ = DiscoveredChatContactsBuilder(cfg).build_or_update()
             self.assertGreaterEqual(added_c, 1)
+
     def test_navigator_settings_and_audit_review(self) -> None:
         """Valide WorkflowNavigator, WorkspaceSettingsManager et AuditReviewService."""
         with tempfile.TemporaryDirectory(prefix="test_nav_cfg_") as tmp_d:
@@ -96,7 +107,12 @@ class TestCoreServicesCoverage(unittest.TestCase):
 
             data_dir: str = os.path.join(tmp_d, "data")
             os.makedirs(data_dir, exist_ok=True)
-            for fn in ("prenoms.txt", "villes_masquees.txt", "collisions_noms.txt", "mots_exclus.txt"):
+            for fn in (
+                "prenoms.txt",
+                "villes_masquees.txt",
+                "collisions_noms.txt",
+                "mots_exclus.txt",
+            ):
                 with open(os.path.join(data_dir, fn), "w", encoding="utf-8") as f_d:
                     f_d.write("# Data\n")
 
@@ -107,7 +123,12 @@ class TestCoreServicesCoverage(unittest.TestCase):
             self.assertTrue(loaded["enable_ocr"])
             WorkspaceSettingsManager.save_settings(
                 ini_p,
-                {**loaded, "enable_ocr": False, "whisper_model": "small", "extra_locations": "Cherbourg"},
+                {
+                    **loaded,
+                    "enable_ocr": False,
+                    "whisper_model": "small",
+                    "extra_locations": "Cherbourg",
+                },
             )
             reloaded = WorkspaceSettingsManager.load_settings(ini_p)
             self.assertFalse(reloaded["enable_ocr"])

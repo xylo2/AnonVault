@@ -44,8 +44,11 @@ class TestGuiWidgetsAndColumnsCoverage(unittest.TestCase):
                 self.assertEqual(var_tab.get(), "b")
 
                 btn = _gw.make_styled_button(
-                    root, text="Action", command=lambda: None,
-                    variant="primary", tooltip="Aide bouton",
+                    root,
+                    text="Action",
+                    command=lambda: None,
+                    variant="primary",
+                    tooltip="Aide bouton",
                 )
                 _gw.set_button_enabled_style(btn, False)
                 _gw.set_button_enabled_style(btn, True)
@@ -54,6 +57,7 @@ class TestGuiWidgetsAndColumnsCoverage(unittest.TestCase):
         finally:
             _gw.set_ui_font_scale(orig_scale)
             root.destroy()
+
     def test_treeview_column_layout_manager(self) -> None:
         """Vérifie le réordonnancement, masquage, auto-fit et persistance de colonnes."""
         try:
@@ -71,7 +75,11 @@ class TestGuiWidgetsAndColumnsCoverage(unittest.TestCase):
                 for cid in ("col_a", "col_b", "col_c"):
                     tree.heading(cid, text=cid.upper())
                     tree.column(cid, width=100)
-                tree.insert("", "end", values=("Valeur courte", "Texte beaucoup plus long", "12"))
+                tree.insert(
+                    "",
+                    "end",
+                    values=("Valeur courte", "Texte beaucoup plus long", "12"),
+                )
 
                 mgr = TreeviewColumnLayoutManager(tree, "test_tbl", prefs_p)
                 fitted = mgr.auto_fit_column("col_b")
@@ -86,7 +94,9 @@ class TestGuiWidgetsAndColumnsCoverage(unittest.TestCase):
                 mgr2 = TreeviewColumnLayoutManager(tree, "test_tbl", prefs_p)
                 mgr2.apply_saved_layout()
                 mgr2.reset_to_default()
-                self.assertEqual(mgr2.get_visible_columns(), ["col_a", "col_b", "col_c"])
+                self.assertEqual(
+                    mgr2.get_visible_columns(), ["col_a", "col_b", "col_c"]
+                )
         finally:
             root.destroy()
 

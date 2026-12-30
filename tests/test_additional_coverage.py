@@ -28,9 +28,13 @@ class TestAdditionalCoverage(unittest.TestCase):
 
     def setUp(self) -> None:
         self.tmp_dir: str = tempfile.mkdtemp(prefix="test_add_cov_")
-        with open(os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("camille\njean\nsophie\nmarc\n")
-        with open(os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("Camille Dupont = Camille D.\nMarc Lefevre = Marc L.\n")
 
         self.ini_path: str = os.path.join(self.tmp_dir, "config.ini")
@@ -52,6 +56,7 @@ class TestAdditionalCoverage(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
+
     def test_extraction_runner_delegates_all_whitelists_to_bridge(self) -> None:
         """Vérifie que DocumentExtractionRunner transmet tous les filtres à DocumentExtractor."""
         os.makedirs(self.config.sources_dir, exist_ok=True)
@@ -65,7 +70,9 @@ class TestAdditionalCoverage(unittest.TestCase):
 
         phones = {"0600000001": "Camille D."}
         emails = {"test1@exemple.invalid"}
-        runner.process_single_file(sample_doc, phones, emails, set(), set(), set(), set())
+        runner.process_single_file(
+            sample_doc, phones, emails, set(), set(), set(), set()
+        )
 
         mock_extract.assert_called_once()
         _, kwargs = mock_extract.call_args
@@ -85,7 +92,9 @@ class TestAdditionalCoverage(unittest.TestCase):
         ContactsSynchronizer.merge_and_sync(c_cfg.inverted_output_file, synced_dst)
         self.assertTrue(os.path.isfile(synced_dst))
 
-        trans_dir: str = os.path.join(self.config.transcriptions_dir, "2024-07", "Documents")
+        trans_dir: str = os.path.join(
+            self.config.transcriptions_dir, "2024-07", "Documents"
+        )
         os.makedirs(trans_dir, exist_ok=True)
         raw_txt: str = os.path.join(trans_dir, "Compte_rendu_Camille_Dupont.txt")
         with open(raw_txt, "w", encoding="utf-8") as f_tr:
@@ -97,7 +106,9 @@ class TestAdditionalCoverage(unittest.TestCase):
             output_dir=out_unmasked,
             mapping_file=os.path.join(self.tmp_dir, "absent_mapping.json"),
         )
-        copied, missing = copier.copy_from_targets(["2024-07/Documents/Compte_rendu_Camille_D..txt"])
+        copied, missing = copier.copy_from_targets(
+            ["2024-07/Documents/Compte_rendu_Camille_D..txt"]
+        )
         self.assertEqual((copied, missing), (1, 0))
 
     def test_manual_only_mode_updates_existing_batches(self) -> None:
@@ -111,7 +122,9 @@ class TestAdditionalCoverage(unittest.TestCase):
         with open(self.config.manual_contacts_file, "w", encoding="utf-8") as f_man:
             f_man.write("OrganismeSecretDemain = ORGANISME_01\n")
 
-        DocumentAnonymizationRunner(self.config, manual_only=True).run_on_existing_results()
+        DocumentAnonymizationRunner(
+            self.config, manual_only=True
+        ).run_on_existing_results()
         with open(lot_file, "r", encoding="utf-8") as f_lot:
             updated: str = f_lot.read()
         self.assertIn("ORGANISME_01", updated)

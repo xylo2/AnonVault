@@ -23,8 +23,15 @@ class TestDiscoveredContactsUnified(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_disc_unified_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
         try:
@@ -58,4 +65,6 @@ class TestDiscoveredContactsUnified(unittest.TestCase):
         self.app._show_page("setup")
         self.assertEqual(len(self.app.contacts_filter_tree.get_children()), 3)
         self.app._apply_contact_decision_batch("keep")
-        self.assertTrue(all(it["decision"] == "keep" for it in self.app.contact_filter_items))
+        self.assertTrue(
+            all(it["decision"] == "keep" for it in self.app.contact_filter_items)
+        )

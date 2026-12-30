@@ -36,9 +36,7 @@ class TestCorePipelineAndWorkspaceEdges(unittest.TestCase):
             self.assertEqual(paths["workspace_root"], ws_dir)
             cfg_after = configparser.ConfigParser()
             cfg_after.read(ini_p, encoding="utf-8")
-            self.assertTrue(
-                cfg_after.get("files", "csv_directory").startswith(ws_dir)
-            )
+            self.assertTrue(cfg_after.get("files", "csv_directory").startswith(ws_dir))
 
             mgr = LinkedSourcesManager(ws_dir)
             missing_f = os.path.join(tmpdir, "disparu.txt")
@@ -50,7 +48,9 @@ class TestCorePipelineAndWorkspaceEdges(unittest.TestCase):
             self.assertEqual(files, [])
             self.assertEqual(missing, [os.path.normpath(os.path.abspath(missing_f))])
 
-            is_unc, lbl_unc = LinkedSourcesManager.classify_storage_location("//NAS/Docs")
+            is_unc, lbl_unc = LinkedSourcesManager.classify_storage_location(
+                "//NAS/Docs"
+            )
             self.assertTrue(is_unc)
             self.assertIn("NAS", lbl_unc)
             is_drv, lbl_drv = LinkedSourcesManager.classify_storage_location(
@@ -58,6 +58,7 @@ class TestCorePipelineAndWorkspaceEdges(unittest.TestCase):
             )
             self.assertTrue(is_drv)
             self.assertIn("E:", lbl_drv)
+
     def test_contact_importer_activity_and_pipeline_mp_second_pass(self) -> None:
         """Exerce l'agrégation d'activité SMS/Chats et le pool multi-processus."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -65,20 +66,34 @@ class TestCorePipelineAndWorkspaceEdges(unittest.TestCase):
             ini_p = wm.create_workspace("Affaire_MP_SecondPass")
             paths = wm.resolve_workspace_paths(ini_p)
 
-            with open(os.path.join(tmpdir, "prenoms.txt"), "w", encoding="utf-8") as f_pr:
+            with open(
+                os.path.join(tmpdir, "prenoms.txt"), "w", encoding="utf-8"
+            ) as f_pr:
                 f_pr.write("camille\nsophie\nmarc\nalice\n")
             cfg_ini = configparser.ConfigParser()
             cfg_ini.read(ini_p, encoding="utf-8")
-            cfg_ini.set("files", "first_names_file", os.path.join(tmpdir, "prenoms.txt"))
+            cfg_ini.set(
+                "files", "first_names_file", os.path.join(tmpdir, "prenoms.txt")
+            )
             with open(ini_p, "w", encoding="utf-8") as f_ini:
                 cfg_ini.write(f_ini)
 
             audits_dir = os.path.join(paths["workspace_root"], "audits")
             os.makedirs(audits_dir, exist_ok=True)
-            with open(os.path.join(audits_dir, ".sms_numbers_cache.json"), "w", encoding="utf-8") as f_sc:
+            with open(
+                os.path.join(audits_dir, ".sms_numbers_cache.json"),
+                "w",
+                encoding="utf-8",
+            ) as f_sc:
                 json.dump({"stats": {"0611223344": {"count": 4}}}, f_sc)
-            with open(os.path.join(audits_dir, ".chats_filter_cache.json"), "w", encoding="utf-8") as f_cc:
-                json.dump({"metas": [{"participants": ["Camille Dupont"], "count": 6}]}, f_cc)
+            with open(
+                os.path.join(audits_dir, ".chats_filter_cache.json"),
+                "w",
+                encoding="utf-8",
+            ) as f_cc:
+                json.dump(
+                    {"metas": [{"participants": ["Camille Dupont"], "count": 6}]}, f_cc
+                )
 
             with open(paths["contacts_file"], "w", encoding="utf-8") as f_ct:
                 f_ct.write("Camille Dupont = Camille D.\n0611223344 = Camille D.\n")
@@ -89,7 +104,9 @@ class TestCorePipelineAndWorkspaceEdges(unittest.TestCase):
             self.assertEqual(imp.save_filter_selection(items), 2)
 
             for idx in range(1, 5):
-                doc_p = os.path.join(paths["sources_dir"], f"2026-02-0{idx}_piece_{idx}.txt")
+                doc_p = os.path.join(
+                    paths["sources_dir"], f"2026-02-0{idx}_piece_{idx}.txt"
+                )
                 with open(doc_p, "w", encoding="utf-8") as f_doc:
                     f_doc.write(
                         f"Pièce {idx} : message de Sophie Martin (sophie.martin@cabinet.fr) "
@@ -112,6 +129,7 @@ class TestCorePipelineAndWorkspaceEdges(unittest.TestCase):
                 content = f_lot.read()
             self.assertNotIn("Sophie Martin", content)
             self.assertNotIn("Marc Lefevre", content)
+
     def test_deanon_probable_choices_and_generic_tokens_resolution(self) -> None:
         """Exerce _find_probable_choices, initiales seules et tokens génériques."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -122,8 +140,14 @@ class TestCorePipelineAndWorkspaceEdges(unittest.TestCase):
             with open(paths["mapping_file"], "w", encoding="utf-8") as f_m:
                 json.dump(
                     {
-                        "0600000001": {"alias": "Camille D.", "real_name": "Camille Dupont"},
-                        "0600000002": {"alias": "Camille D.", "real_name": "Camille Durand"},
+                        "0600000001": {
+                            "alias": "Camille D.",
+                            "real_name": "Camille Dupont",
+                        },
+                        "0600000002": {
+                            "alias": "Camille D.",
+                            "real_name": "Camille Durand",
+                        },
                     },
                     f_m,
                 )

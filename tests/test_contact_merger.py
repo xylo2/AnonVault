@@ -22,7 +22,9 @@ class TestContactCatalogMerger(unittest.TestCase):
         self.tmp_dir: str = tempfile.mkdtemp(prefix="test_contact_merger_")
         self.contacts_txt: str = os.path.join(self.tmp_dir, "contacts.txt")
         self.chats_txt: str = os.path.join(self.tmp_dir, "discovered_chat_contacts.txt")
-        self.emails_txt: str = os.path.join(self.tmp_dir, "discovered_email_contacts.txt")
+        self.emails_txt: str = os.path.join(
+            self.tmp_dir, "discovered_email_contacts.txt"
+        )
 
         with open(self.contacts_txt, "w", encoding="utf-8") as f_c:
             f_c.write("Jean Dupont = Jean D.\njean.dupont@exemple.fr = Jean D.\n")

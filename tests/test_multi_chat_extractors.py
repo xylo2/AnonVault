@@ -20,11 +20,17 @@ class TestMultiChatExtractors(unittest.TestCase):
 
     def setUp(self) -> None:
         self.tmp_dir: str = tempfile.mkdtemp(prefix="test_multichat_")
-        with open(os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "prenoms.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("sophie\njean\nclaire\nmarc\n")
-        with open(os.path.join(self.tmp_dir, "villes_masquees.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "villes_masquees.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("caen\n")
-        with open(os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.tmp_dir, "contacts.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("Jean Dupont = Jean D.\n")
 
         self.ini_path: str = os.path.join(self.tmp_dir, "config.ini")
@@ -55,17 +61,27 @@ class TestMultiChatExtractors(unittest.TestCase):
 
     def _build_google_chat_sample(self) -> None:
         gchat_dir = os.path.join(
-            self.tmp_dir, "fichiers_sources", "Takeout", "Google Chat", "Groups", "DM_Alpha"
+            self.tmp_dir,
+            "fichiers_sources",
+            "Takeout",
+            "Google Chat",
+            "Groups",
+            "DM_Alpha",
         )
         os.makedirs(gchat_dir, exist_ok=True)
-        with open(os.path.join(gchat_dir, "group_info.json"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(gchat_dir, "group_info.json"), "w", encoding="utf-8"
+        ) as f:
             json.dump({"name": "Équipe Projet", "members": []}, f)
         with open(os.path.join(gchat_dir, "messages.json"), "w", encoding="utf-8") as f:
             json.dump(
                 {
                     "messages": [
                         {
-                            "creator": {"name": "Sophie Martin", "email": "sophie.martin@exemple.fr"},
+                            "creator": {
+                                "name": "Sophie Martin",
+                                "email": "sophie.martin@exemple.fr",
+                            },
                             "created_date": "Tuesday, May 14, 2024 at 10:15:00 AM UTC",
                             "text": "Bonjour Jean Dupont, rendez-vous confirmé.",
                         }
@@ -87,14 +103,22 @@ class TestMultiChatExtractors(unittest.TestCase):
 
     def _build_messenger_sample(self) -> None:
         fb_dir = os.path.join(
-            self.tmp_dir, "fichiers_sources", "Facebook", "messages", "inbox", "claire_123"
+            self.tmp_dir,
+            "fichiers_sources",
+            "Facebook",
+            "messages",
+            "inbox",
+            "claire_123",
         )
         os.makedirs(fb_dir, exist_ok=True)
         with open(os.path.join(fb_dir, "message_1.json"), "w", encoding="utf-8") as f:
             json.dump(
                 {
                     "title": "Claire Bernard",
-                    "participants": [{"name": "Claire Bernard"}, {"name": "Jean Dupont"}],
+                    "participants": [
+                        {"name": "Claire Bernard"},
+                        {"name": "Jean Dupont"},
+                    ],
                     "messages": [
                         {
                             "sender_name": "Claire Bernard",
@@ -109,7 +133,9 @@ class TestMultiChatExtractors(unittest.TestCase):
     def _build_signal_sample(self) -> None:
         sig_dir = os.path.join(self.tmp_dir, "fichiers_sources", "Signal")
         os.makedirs(sig_dir, exist_ok=True)
-        with open(os.path.join(sig_dir, "signal_backup.json"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(sig_dir, "signal_backup.json"), "w", encoding="utf-8"
+        ) as f:
             json.dump(
                 {
                     "messages": [
@@ -122,6 +148,7 @@ class TestMultiChatExtractors(unittest.TestCase):
                 },
                 f,
             )
+
     def test_all_four_chat_platforms_end_to_end(self) -> None:
         """
         Vérifie l'extraction multi-mois et l'anonymisation simultanées de
@@ -136,14 +163,22 @@ class TestMultiChatExtractors(unittest.TestCase):
         config = PipelineConfig(self.ini_path)
         DocAnonymizerPipelineRunner(config=config, prevent_sleep=False).run_all()
 
-        chat_trans_2024_06 = os.path.join(self.tmp_dir, "transcriptions", "2024-06", "Chats")
-        chat_trans_2024_07 = os.path.join(self.tmp_dir, "transcriptions", "2024-07", "Chats")
-        chat_trans_2024_08 = os.path.join(self.tmp_dir, "transcriptions", "2024-08", "Chats")
+        chat_trans_2024_06 = os.path.join(
+            self.tmp_dir, "transcriptions", "2024-06", "Chats"
+        )
+        chat_trans_2024_07 = os.path.join(
+            self.tmp_dir, "transcriptions", "2024-07", "Chats"
+        )
+        chat_trans_2024_08 = os.path.join(
+            self.tmp_dir, "transcriptions", "2024-08", "Chats"
+        )
         self.assertTrue(os.path.isdir(chat_trans_2024_06))
         self.assertTrue(os.path.isdir(chat_trans_2024_07))
         self.assertTrue(os.path.isdir(chat_trans_2024_08))
 
-        discovered_chats_path = os.path.join(self.tmp_dir, "discovered_chat_contacts.txt")
+        discovered_chats_path = os.path.join(
+            self.tmp_dir, "discovered_chat_contacts.txt"
+        )
         self.assertTrue(os.path.exists(discovered_chats_path))
         with open(discovered_chats_path, "r", encoding="utf-8") as f_dc:
             dc_txt = f_dc.read()

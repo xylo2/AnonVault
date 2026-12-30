@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Point d'entrée CLI d'extraction et d'anonymisation de documents."""
+
 import argparse
 import os
 import signal
@@ -55,6 +56,8 @@ def _install_sigint_handler() -> None:
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGINT, _on_sigint)
+
+
 def _run_cli_tools(args: argparse.Namespace, config: PipelineConfig) -> Optional[int]:
     """Exécute les sous-commandes utilitaires (--copy-unmasked, sync, complete)."""
     if args.copy_unmasked:

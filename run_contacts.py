@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 
 """Point d'entrée CLI pour l'extraction et la fusion des contacts."""
+
 import argparse
 import configparser
 import importlib

@@ -124,9 +124,7 @@ class TestPdfVisualRedactor(unittest.TestCase):
         self._create_sample_pdf(
             linked_pdf, [["Facture envoyée à sophie.martin@exemple.invalid."]]
         )
-        self.ctrl.register_or_copy_sources(
-            ini_path, [linked_pdf], copy_external=False
-        )
+        self.ctrl.register_or_copy_sources(ini_path, [linked_pdf], copy_external=False)
 
         cfg = PipelineConfig(ini_path)
         DocAnonymizerPipelineRunner(cfg, prevent_sleep=False).run_all()

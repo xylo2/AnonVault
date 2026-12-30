@@ -17,21 +17,6 @@
 
 ## Reste à faire (Prochaines étapes par ordre de criticité)
 
-### Lot 1 (BLOQUANT CI) — Déblocage du CI Linux (deadlock Xvfb / Tkinter)
-* **Commandes d'export :**
-  - `export DesktopAppKit -m code -s src/desktop_app_kit/scroll_area.py src/desktop_app_kit/widgets.py`
-  - `export AnonVault -s TODO.md tests/gui_test_helpers.py tests/test_step6_progress_ui.py tests/test_app_full_navigation.py tests/test_contact_merge_and_split.py tests/test_coverage_gui_boost.py tests/test_coverage_gui_flows.py tests/test_ctk_widgets_and_tables_coverage.py tests/test_dialogs_and_runner_ui_coverage.py tests/test_duplicate_files.py tests/test_gui_ergonomics.py tests/test_screen_reader_and_tools_coverage.py`
-* **Diagnostic vérifié :**
-  1. Le job `Tests Ubuntu & Windows` bloque sous Ubuntu/Xvfb après le test 82 sur 219 avec `invalid command name "..._sync_scroll_region"` puis timeout `faulthandler` dans `tkinter/__init__.py` (`getint_event`), entraînant `0/0 tests KO` et `0.0% < 85.0%`.
-  2. **Cause 1 (`AnonVault`)** : `tests/gui_test_helpers.py` garde une racine Tcl/Tk unique `_SHARED_APP` jusqu'à `atexit`, tandis que les 10 fichiers de tests listés ci-dessus instancient et détruisent une 2e racine `tk.Tk()` / `AnonymizerGuiApp()` indépendante en parallèle, provoquant un deadlock X11 sur `<Configure>` lors de `destroy()`.
-  3. **Cause 2 (`DesktopAppKit`)** : dans `src/desktop_app_kit/scroll_area.py`, `ScrollablePageContainer._schedule_sync()` planifie `_sync_scroll_region` via `after_idle` sans l'annuler sur `<Destroy>` et sans attraper `tk.TclError` si le widget est détruit entre-temps.
-* **Procédure de validation locale sous WSL2 (Ubuntu) depuis Windows 11 :**
-  1. Installer une fois sous WSL2 (`wsl -d Ubuntu`) : `sudo apt-get update && sudo apt-get install -y python3-venv python3-tk xvfb`
-  2. Créer un venv Linux séparé de `.venv` Windows : `cd /mnt/c/git/AnonVault && python3 -m venv .venv-wsl && .venv-wsl/bin/pip install -U pip && grep -v '^faster-whisper' requirements.txt > /tmp/req_wsl.txt && .venv-wsl/bin/pip install -r /tmp/req_wsl.txt`
-  3. Exécuter la commande CI exacte sans commiter sur GitHub : `xvfb-run -a .venv-wsl/bin/python -X dev tools/run_tests_clip.py --no-clipboard --skip-audit --min-coverage 85`
-  4. Isolation rapide d'un blocage GUI : `xvfb-run -a .venv-wsl/bin/python -X dev -m unittest tests/test_contact_items_cache.py tests/test_step6_progress_ui.py`
-- [ ] Corriger `ScrollablePageContainer` dans `DesktopAppKit` (`src/desktop_app_kit/scroll_area.py`) pour annuler `_sync_after_id` sur `<Destroy>` et ignorer `tk.TclError` dans `_sync_scroll_region`.
-- [ ] Migrer les 10 tests GUI d'`AnonVault` listés ci-dessus vers `acquire_shared_gui_app` / `release_shared_gui_app` (zéro création directe de `tk.Tk()` ou `AnonymizerGuiApp()`), puis valider sous WSL2 et GitHub Actions.
 ### Lot 1 bis (CRITIQUE) — Correctifs bloquants Étapes 2, 6 et 8
 * **Commandes d'export :**
   - `export AnonVault -m code -s TODO.md doc_anonymizer/gui_audit_export_mixin.py doc_anonymizer/batch_writer.py doc_anonymizer/pipeline_runner.py doc_anonymizer/gui_contact_actions_mixin.py doc_anonymizer/contact_items_cache.py doc_anonymizer/gui_export_page_mixin.py`
@@ -58,7 +43,6 @@
   - `export DesktopAppKit -m code -s src/desktop_app_kit/__init__.py src/desktop_app_kit/widgets.py src/desktop_app_kit/dropdown.py src/desktop_app_kit/startup_error.py src/desktop_app_kit/power_manager.py`
 - [ ] Supprimer les scripts redondants déjà portés par `TestsRunner` (`tools/check_code_rules.py`, `tools/fix_docs_and_svg_urls.py`).
 - [ ] Supprimer les façades transitoires (`gui_widgets.py` et sa surcharge `CTkButton.cget`, `gui_dropdown.py`, `gui_startup_error.py`, `power_manager.py`, `deanon_vault.py`, `contact_grouping_service.py`, `sibling_bootstrap.py`) en appelant directement `desktop_app_kit`, `text_anonymizer` et `contact_normalizer`.
-
 ### Lot 4 — Architecture GUI : Factorisation async, Caches & Découpage > 250 lignes (Option B)
 * **Commande d'export :**
   `export AnonVault -m code -s TODO.md doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_sms_table_mixin.py doc_anonymizer/gui_chat_loader_mixin.py doc_anonymizer/gui_sms_filter_page.py doc_anonymizer/gui_contacts_export_page.py doc_anonymizer/gui_dossier_builder_page.py doc_anonymizer/gui_navigation_mixin.py doc_anonymizer/gui_window_lifecycle.py doc_anonymizer/gui_pages_secondary.py doc_anonymizer/gui_deanon_page_mixin.py doc_anonymizer/gui_deanon_actions_mixin.py doc_anonymizer/text_utils.py doc_anonymizer/contact_items_cache.py doc_anonymizer/comm_cache_index.py doc_anonymizer/email_archive_scanner.py tools/copy_unmasked_transcriptions.py`
@@ -72,6 +56,7 @@
   `export AnonVault -s TODO.md tests/gui_test_helpers.py tests/test_desktop_app_kit_bridge_and_coverage.py tests/test_fix_docs_and_svg_urls.py tests/test_coverage_gui_internals.py tests/test_residual_fuzzy_and_cli_tools.py`
 - [ ] Purger les tests des façades et outils supprimés au Lot 3, remplacer le monkey-patching global de `tk.Misc` dans `tests/gui_test_helpers.py` par un gestionnaire de contexte ciblé, et découpler les tests des attributs privés (`app._*`) et hôtes factices (`_Dummy*Host`).
 - [ ] Ajouter les scénarios critiques manquants : régulation des notifications rapides (`make_throttled_ui_progress`), bascule de dossier A -> B en cours de scan asynchrone sans fuite d'état, parcours GUI complet en mode asynchrone réel sous Xvfb sans deadlock X11, et résilience sur archives `.pst`/`.xml`/`.pdf` corrompues ou verrouillées (`PermissionError`).
+
 ### Lot 5 bis (AUDIT & RÉVERSIBILITÉ) — Révision Étape 7 & Désanonymisation unique (Étape 9)
 * **Commande d'export :**
   `export AnonVault -m code -s TODO.md doc_anonymizer/audit_review_service.py doc_anonymizer/audit_state_manager.py doc_anonymizer/gui_audit_page.py doc_anonymizer/gui_audit_export_mixin.py doc_anonymizer/deanon_catalog_loader.py doc_anonymizer/deanonymizer.py`

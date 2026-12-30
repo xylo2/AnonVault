@@ -18,8 +18,15 @@ class TestContactCumulativeFilters(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_cum_filt_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
-        for fn in ("mots_exclus.txt", "prenoms.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+        for fn in (
+            "mots_exclus.txt",
+            "prenoms.txt",
+            "collisions_noms.txt",
+            "villes_masquees.txt",
+        ):
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
         try:
@@ -33,6 +40,7 @@ class TestContactCumulativeFilters(unittest.TestCase):
         release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+
     def test_cumulative_filters_no_domain_and_contextual_menu(self) -> None:
         """Valide le cumul Gardés + Fusionnés, Sans domaine et le menu contextuel."""
         self.app.gate_new_name_var.set("Dossier_Filtres_Cumulatifs")
@@ -88,12 +96,16 @@ class TestContactCumulativeFilters(unittest.TestCase):
         self.app._on_contact_view_changed()
         self.assertEqual(list(self.app.contacts_filter_tree.get_children()), ["1"])
 
-        menu_single_simple = [e[0] for e in self.app._build_contact_context_menu(("1",)) if e]
+        menu_single_simple = [
+            e[0] for e in self.app._build_contact_context_menu(("1",)) if e
+        ]
         self.assertTrue(any("Renommer" in lbl for lbl in menu_single_simple))
         self.assertFalse(any("Fusionner" in lbl for lbl in menu_single_simple))
         self.assertFalse(any("Défusionner" in lbl for lbl in menu_single_simple))
 
-        menu_multi_grouped = [e[0] for e in self.app._build_contact_context_menu(("0", "1")) if e]
+        menu_multi_grouped = [
+            e[0] for e in self.app._build_contact_context_menu(("0", "1")) if e
+        ]
         self.assertFalse(any("Renommer" in lbl for lbl in menu_multi_grouped))
         self.assertTrue(any("Fusionner" in lbl for lbl in menu_multi_grouped))
         self.assertTrue(any("Défusionner" in lbl for lbl in menu_multi_grouped))

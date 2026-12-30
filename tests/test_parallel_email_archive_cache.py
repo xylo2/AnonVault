@@ -31,9 +31,7 @@ class TestParallelEmailArchiveCache(unittest.TestCase):
                     f_out.write(b"pst-data")
                 archives.append(fp)
 
-            def _fake_inspect(
-                path: str, on_progress=None
-            ) -> dict:
+            def _fake_inspect(path: str, on_progress=None) -> dict:
                 if callable(on_progress):
                     on_progress(0, -10)
                     time.sleep(0.01)

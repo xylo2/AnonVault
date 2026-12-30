@@ -67,7 +67,9 @@ class TestEmailThreadsStep2AndStep4(unittest.TestCase):
                 if it.get("identifiers")
             }
             self.assertIn("claire@cabinet.test", by_mail)
-            self.assertEqual(by_mail["claire@cabinet.test"]["display_name"], "Claire Dupont")
+            self.assertEqual(
+                by_mail["claire@cabinet.test"]["display_name"], "Claire Dupont"
+            )
             self.assertIn("pub@newsletter.test", by_mail)
 
             for it in contact_items:
@@ -90,7 +92,9 @@ class TestEmailThreadsStep2AndStep4(unittest.TestCase):
             self.assertGreaterEqual(int(preview["total"]), 2)
 
             chat_mgr.save_conversation_filter_selection(threads)
-            wl_subj = os.path.join(paths["contacts_dir"], "whitelist_email_subjects.json")
+            wl_subj = os.path.join(
+                paths["contacts_dir"], "whitelist_email_subjects.json"
+            )
             self.assertTrue(os.path.isfile(wl_subj))
             with open(wl_subj, "r", encoding="utf-8") as f_s:
                 self.assertEqual(json.load(f_s), ["Dossier Divorce"])

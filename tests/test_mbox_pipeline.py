@@ -82,7 +82,9 @@ class MboxPipelineTester:
         """
         self.setup_environment()
         config: PipelineConfig = PipelineConfig(config_path=self.config_path)
-        runner: DocAnonymizerPipelineRunner = DocAnonymizerPipelineRunner(config=config, prevent_sleep=False)
+        runner: DocAnonymizerPipelineRunner = DocAnonymizerPipelineRunner(
+            config=config, prevent_sleep=False
+        )
         runner.run_all()
 
         assert os.path.exists(config.discovered_contacts_file)

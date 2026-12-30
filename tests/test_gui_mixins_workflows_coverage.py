@@ -26,9 +26,13 @@ class TestGuiMixinsWorkflowsCoverage(unittest.TestCase):
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_gui_wf_cov_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
         for fn in ("mots_exclus.txt", "collisions_noms.txt", "villes_masquees.txt"):
-            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
+            with open(
+                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
+            ) as f_d:
                 f_d.write("# Data\n")
-        with open(os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8") as f_p:
+        with open(
+            os.path.join(self.tmp_root, "data", "prenoms.txt"), "w", encoding="utf-8"
+        ) as f_p:
             f_p.write("camille\nmarc\nsophie\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
         try:
@@ -42,6 +46,7 @@ class TestGuiMixinsWorkflowsCoverage(unittest.TestCase):
         release_shared_gui_app(getattr(self, "app", None))
         gui_anonymizer.ROOT_DIR = self._orig_root
         shutil.rmtree(self.tmp_root, ignore_errors=True)
+
     def test_contact_merger_triple_homonym_collision(self) -> None:
         """Vérifie le suffixe numérique (-2) lorsqu'un prénom+initiales entre 2 fois en collision."""
         with tempfile.TemporaryDirectory(prefix="test_homonym3_") as tmp_d:
@@ -51,7 +56,11 @@ class TestGuiMixinsWorkflowsCoverage(unittest.TestCase):
                 f_b.write("Camille Dupont = Camille D.\nCamille Durand = Camille Du.\n")
             with open(c_chat, "w", encoding="utf-8") as f_c:
                 f_c.write("Camille Dumoulin = Camille D.\n")
-            merger = ContactCatalogMerger(contacts_file=c_base, discovered_chats_file=c_chat, known_first_names={"camille"})
+            merger = ContactCatalogMerger(
+                contacts_file=c_base,
+                discovered_chats_file=c_chat,
+                known_first_names={"camille"},
+            )
             self.assertEqual(merger.merge_all(), (1, 3))
             with open(c_base, "r", encoding="utf-8") as f_out:
                 self.assertIn("Camille Dumoulin = Camille Du-2", f_out.read())
@@ -80,14 +89,33 @@ class TestGuiMixinsWorkflowsCoverage(unittest.TestCase):
         with open(paths["manual_contacts_file"], "r", encoding="utf-8") as f_m:
             self.assertIn("Sophie Valmont = Sophie V.", f_m.read())
 
-        self.app.chat_filter_items = [{"platform": "WhatsApp", "conversation": "Conv_Projet", "participants": ["Camille Dupont"], "participants_display": "Camille Dupont", "count": 8, "selected": True}]
+        self.app.chat_filter_items = [
+            {
+                "platform": "WhatsApp",
+                "conversation": "Conv_Projet",
+                "participants": ["Camille Dupont"],
+                "participants_display": "Camille Dupont",
+                "count": 8,
+                "selected": True,
+            }
+        ]
         self.app._render_chat_filter_tree()
         self.app._sort_chats_by_column("platform")
         self.app._toggle_chat_row_by_id("0")
         self.app._set_all_chats_selected(True)
         self.assertTrue(all(it["selected"] for it in self.app.chat_filter_items))
 
-        self.app.deanon_proposals = [{"token": "Dr V.", "proposed": "Dr Valmont", "alternatives": ["Dr Valmont"], "status": "1 choix", "count": 1, "context": "...Dr V...", "apply": True}]
+        self.app.deanon_proposals = [
+            {
+                "token": "Dr V.",
+                "proposed": "Dr Valmont",
+                "alternatives": ["Dr Valmont"],
+                "status": "1 choix",
+                "count": 1,
+                "context": "...Dr V...",
+                "apply": True,
+            }
+        ]
         self.app._render_deanon_tree()
         self.app.deanon_tree.selection_set("0")
         self.app._toggle_deanon_row_apply()

@@ -38,15 +38,39 @@ class _UiMixinsHost(
         self.nav_buttons = {"gate": None, "documents": None, "setup": None, "sms": None}
         self.controller = MagicMock()
         self.contact_filter_items = [
-            {"display_name": "Camille Dupont", "identifiers": ["0600000001"], "decision": "undecided", "selected": True},
-            {"display_name": "Sophie Martin", "identifiers": ["0600000002"], "decision": "keep", "selected": True},
+            {
+                "display_name": "Camille Dupont",
+                "identifiers": ["0600000001"],
+                "decision": "undecided",
+                "selected": True,
+            },
+            {
+                "display_name": "Sophie Martin",
+                "identifiers": ["0600000002"],
+                "decision": "keep",
+                "selected": True,
+            },
         ]
-        self.contacts_filter_tree = ttk.Treeview(root, columns=("keep",), show="headings")
+        self.contacts_filter_tree = ttk.Treeview(
+            root, columns=("keep",), show="headings"
+        )
         for idx in range(len(self.contact_filter_items)):
             self.contacts_filter_tree.insert("", "end", iid=str(idx), values=("?",))
         self.sms_filter_items = [
-            {"phone": "0600000001", "display_name": "Camille", "count": 5, "is_short": False, "selected": True},
-            {"phone": "3611", "display_name": "Automate", "count": 2, "is_short": True, "selected": True},
+            {
+                "phone": "0600000001",
+                "display_name": "Camille",
+                "count": 5,
+                "is_short": False,
+                "selected": True,
+            },
+            {
+                "phone": "3611",
+                "display_name": "Automate",
+                "count": 2,
+                "is_short": True,
+                "selected": True,
+            },
         ]
         self.sms_filter_tree = ttk.Treeview(root, columns=("keep",), show="headings")
         for idx in range(len(self.sms_filter_items)):
@@ -57,7 +81,9 @@ class _UiMixinsHost(
         self.deanon_files_var = tk.StringVar(value="")
         self.deanon_edit_val_var = tk.StringVar(value="")
         self.deanon_alt_var = tk.StringVar(value="")
-        self.deanon_tree = ttk.Treeview(root, columns=("apply", "token", "proposed"), show="headings")
+        self.deanon_tree = ttk.Treeview(
+            root, columns=("apply", "token", "proposed"), show="headings"
+        )
 
     @staticmethod
     def _contact_decision(item: dict) -> str:
@@ -109,6 +135,8 @@ class _UiMixinsHost(
     def _show_page(self, page_key: str) -> None:
         """Mémorise la page active."""
         self.active_page_key = page_key
+
+
 class TestUiMixinsCoverage(unittest.TestCase):
     """Couvre les actions contacts, SMS, désanonymisation et cycle de vie."""
 
@@ -150,7 +178,17 @@ class TestUiMixinsCoverage(unittest.TestCase):
                 host.current_ini_var.set(ini_p)
                 host.deanon_files = [ai_p]
                 host.controller.analyze_ai_files_for_deanonymization.return_value = (
-                    [{"token": "Camille D.", "proposed": "Camille Dupont", "status": "Proposé", "count": 1, "context": "...", "apply": True, "alternatives": ["Camille Dupont"]}],
+                    [
+                        {
+                            "token": "Camille D.",
+                            "proposed": "Camille Dupont",
+                            "status": "Proposé",
+                            "count": 1,
+                            "context": "...",
+                            "apply": True,
+                            "alternatives": ["Camille Dupont"],
+                        }
+                    ],
                     "Camille D. a écrit.",
                     [ai_p],
                 )
