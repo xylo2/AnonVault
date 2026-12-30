@@ -17,15 +17,6 @@
 
 ## Reste à faire (Prochaines étapes par ordre de criticité)
 
-### Lot 1 bis (CRITIQUE) — Correctifs bloquants Étapes 2, 6 et 8
-* **Commandes d'export :**
-  - `export AnonVault -m code -s TODO.md doc_anonymizer/gui_audit_export_mixin.py doc_anonymizer/batch_writer.py doc_anonymizer/pipeline_runner.py doc_anonymizer/gui_contact_actions_mixin.py doc_anonymizer/contact_items_cache.py doc_anonymizer/gui_export_page_mixin.py`
-  - `export DesktopAppKit -m code -s src/desktop_app_kit/dropdown.py`
-  - `export ContactsNormalizer -m code -s src/contact_normalizer/contact_grouping_service.py`
-- [ ] **[Arbitrage validé — `SPECIFICATIONS_FONCTIONNELLES.md` §4.1 & §4.2]** Corriger la relance Étape 7 -> 6 (`reset_anonymize_only` depuis les textes extraits) et le découpage des lots (`batch_writer.py`) pour regrouper les pièces jusqu'au budget de tokens au lieu de générer 1 dossier par fichier.
-- [ ] Optimiser la défusion d'un contact à l'Étape 2 (`split_contact_item` + invalidation ciblée du cache) afin d'éviter le gel CPU sur un carnet de 2 400+ contacts.
-- [ ] Corriger la fermeture intempestive des menus déroulants (`CleanDropdown` dans `DesktopAppKit`, notamment le sélecteur de lot à l'Étape 8).
-
 ### Lot 2 — Cohérence des données : Source unique de sélection des contacts
 * **Commande d'export :**
   `export AnonVault -m code -s TODO.md doc_anonymizer/contact_csv_importer.py doc_anonymizer/contact_discovery_loader.py doc_anonymizer/contact_catalog_sync_helper.py doc_anonymizer/extraction_helpers.py`
@@ -43,6 +34,7 @@
   - `export DesktopAppKit -m code -s src/desktop_app_kit/__init__.py src/desktop_app_kit/widgets.py src/desktop_app_kit/dropdown.py src/desktop_app_kit/startup_error.py src/desktop_app_kit/power_manager.py`
 - [ ] Supprimer les scripts redondants déjà portés par `TestsRunner` (`tools/check_code_rules.py`, `tools/fix_docs_and_svg_urls.py`).
 - [ ] Supprimer les façades transitoires (`gui_widgets.py` et sa surcharge `CTkButton.cget`, `gui_dropdown.py`, `gui_startup_error.py`, `power_manager.py`, `deanon_vault.py`, `contact_grouping_service.py`, `sibling_bootstrap.py`) en appelant directement `desktop_app_kit`, `text_anonymizer` et `contact_normalizer`.
+
 ### Lot 4 — Architecture GUI : Factorisation async, Caches & Découpage > 250 lignes (Option B)
 * **Commande d'export :**
   `export AnonVault -m code -s TODO.md doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_sms_table_mixin.py doc_anonymizer/gui_chat_loader_mixin.py doc_anonymizer/gui_sms_filter_page.py doc_anonymizer/gui_contacts_export_page.py doc_anonymizer/gui_dossier_builder_page.py doc_anonymizer/gui_navigation_mixin.py doc_anonymizer/gui_window_lifecycle.py doc_anonymizer/gui_pages_secondary.py doc_anonymizer/gui_deanon_page_mixin.py doc_anonymizer/gui_deanon_actions_mixin.py doc_anonymizer/text_utils.py doc_anonymizer/contact_items_cache.py doc_anonymizer/comm_cache_index.py doc_anonymizer/email_archive_scanner.py tools/copy_unmasked_transcriptions.py`
@@ -56,7 +48,6 @@
   `export AnonVault -s TODO.md tests/gui_test_helpers.py tests/test_desktop_app_kit_bridge_and_coverage.py tests/test_fix_docs_and_svg_urls.py tests/test_coverage_gui_internals.py tests/test_residual_fuzzy_and_cli_tools.py`
 - [ ] Purger les tests des façades et outils supprimés au Lot 3, remplacer le monkey-patching global de `tk.Misc` dans `tests/gui_test_helpers.py` par un gestionnaire de contexte ciblé, et découpler les tests des attributs privés (`app._*`) et hôtes factices (`_Dummy*Host`).
 - [ ] Ajouter les scénarios critiques manquants : régulation des notifications rapides (`make_throttled_ui_progress`), bascule de dossier A -> B en cours de scan asynchrone sans fuite d'état, parcours GUI complet en mode asynchrone réel sous Xvfb sans deadlock X11, et résilience sur archives `.pst`/`.xml`/`.pdf` corrompues ou verrouillées (`PermissionError`).
-
 ### Lot 5 bis (AUDIT & RÉVERSIBILITÉ) — Révision Étape 7 & Désanonymisation unique (Étape 9)
 * **Commande d'export :**
   `export AnonVault -m code -s TODO.md doc_anonymizer/audit_review_service.py doc_anonymizer/audit_state_manager.py doc_anonymizer/gui_audit_page.py doc_anonymizer/gui_audit_export_mixin.py doc_anonymizer/deanon_catalog_loader.py doc_anonymizer/deanonymizer.py`

@@ -41,9 +41,7 @@ class AnonymizedBatchWriter:
         """Aligne le numéro de répertoire batch_XX et son occupation sur le disque."""
         res_dir: str = self.config.results_dir
         if not res_dir or not os.path.isdir(res_dir):
-            self.current_folder_num = max(
-                1, ((self.audit.file_idx - 1) // self.config.files_per_folder) + 1
-            )
+            self.current_folder_num = 1
             return
         existing_nums: List[int] = []
         for entry in os.listdir(res_dir):
@@ -84,15 +82,11 @@ class AnonymizedBatchWriter:
             self.current_folder_files = used_files
 
     def add_block(self, block: str, anon_header_path: str) -> None:
-        """Ajoute un bloc anonymisé et bascule de fichier/dossier au plafond."""
+        """Ajoute un bloc anonymisé et regroupe les pièces jusqu'au budget de tokens."""
         block_bytes: int = len(block.encode("utf-8"))
         block_tokens: int = estimate_tokens(block)
         max_tokens: int = self.config.max_batch_tokens
-        if self.current_chunk and (
-            self.current_tokens + block_tokens > max_tokens
-            or self.current_size + block_bytes > self.config.max_batch_bytes
-            or len(self.current_chunk) >= self.config.max_batch_files
-        ):
+        if self.current_chunk and self.current_tokens + block_tokens > max_tokens:
             self.flush()
         if (
             self.current_folder_files > 0

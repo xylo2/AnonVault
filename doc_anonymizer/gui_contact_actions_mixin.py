@@ -168,12 +168,55 @@ class GuiContactActionsMixin:
                     f"{len(chosen)} contact(s) fusionné(s) sous « {merged_lbl} »."
                 )
 
+    def _apply_local_split_in_memory(
+        self, ini_path: str, selected_indices: List[int]
+    ) -> int:
+        """Applique la défusion en mémoire et met à jour le cache disque sans rescan."""
+        from contact_normalizer.contact_grouping_service import ContactGroupingService
+        from doc_anonymizer.contact_items_cache import ContactItemsDiskCache
+
+        items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
+        if not ini_path or not hasattr(self.controller, "resolve_workspace_paths"):
+            return 0
+        paths = self.controller.resolve_workspace_paths(ini_path)
+        svc = ContactGroupingService(paths)
+        idx_set = set(selected_indices)
+        new_items: List[Dict[str, Any]] = []
+        total_split: int = 0
+        for idx, it in enumerate(items_list):
+            if idx not in idx_set:
+                new_items.append(it)
+                continue
+            idents = [
+                str(x).strip() for x in it.get("identifiers", []) if str(x).strip()
+            ]
+            if len(idents) < 2:
+                new_items.append(it)
+                continue
+            parts = svc.apply_overrides_to_items([it])
+            total_split += len(parts)
+            new_items.extend(parts)
+        if total_split > 0:
+            self.contact_filter_items = sorted(
+                new_items, key=lambda x: str(x.get("display_name") or "").lower()
+            )
+            try:
+                imp = self.controller._contact_importer(ini_path)
+                sig = ContactItemsDiskCache.compute_signature(
+                    paths, imp.list_contact_files()
+                )
+                ContactItemsDiskCache.save(paths, sig, self.contact_filter_items)
+            except Exception:
+                pass
+        return total_split
+
     def _split_selected_contact_ui(self) -> None:
         """Défusionne le contact sélectionné en fiches distinctes par coordonnée."""
         me: Any = self
         ini_path: str = self.current_ini_var.get()
         items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
-        chosen = [items_list[idx] for idx in self._selected_contact_indices()]
+        sel_indices: List[int] = self._selected_contact_indices()
+        chosen = [items_list[idx] for idx in sel_indices]
         if not chosen:
             messagebox.showinfo(
                 "Sélection requise", "Sélectionnez un contact fusionné à défusionner."
@@ -188,7 +231,10 @@ class GuiContactActionsMixin:
                 "Défusion impossible", "Ce contact ne contient qu'une seule coordonnée."
             )
             return
-        me._refresh_contact_filter_list()
+        if self._apply_local_split_in_memory(ini_path, sel_indices) > 0:
+            me._render_contact_filter_tree(reset_scroll=False)
+        else:
+            me._refresh_contact_filter_list()
         self.status_var.set(
             f"Contact défusionné en {total_split} fiche(s) distincte(s)."
         )

@@ -256,6 +256,6 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
         )
 
     def _apply_audit_and_go_export(self) -> None:
-        """Relance l'anonymisation avec les règles validées puis ouvre l'export."""
+        """Relance l'anonymisation depuis les textes extraits puis ouvre l'export."""
         start_fn = self._start_job  # type: ignore[attr-defined]
-        start_fn("anonymize_only", go_export_after=True)
+        start_fn("reset_anonymize_only", go_export_after=True)

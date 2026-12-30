@@ -32,7 +32,7 @@ class TestCoreManagersAndToolsEdges(unittest.TestCase):
                     "results_dir = res\ncontacts_file = contacts.txt\n"
                     "manual_contacts_file = manual.txt\n"
                     "audit_report_file = aud/audit.txt\naudit_copy_file = aud/copy.txt\n"
-                    "[anonymization]\nmax_batch_bytes = 50\nmax_batch_files = 1\n"
+                    "[anonymization]\nmax_batch_tokens = 4000\n"
                     "[extraction]\nenable_audio = false\n"
                 )
             with open(
@@ -58,10 +58,10 @@ class TestCoreManagersAndToolsEdges(unittest.TestCase):
             audit = AuditAndStateManager(cfg, rules)
             mapper = SourceMappingManager(cfg)
             writer = AnonymizedBatchWriter(cfg, audit, mapper)
-            writer.add_block("Bloc 1 assez long pour depasser le seuil.\n", "k1.txt")
-            writer.add_block("Bloc 2 declenchant le flush.\n", "k2.txt")
+            writer.add_block("Bloc 1 regroupe dans le meme lot.\n", "k1.txt")
+            writer.add_block("Bloc 2 regroupe jusqu'au budget.\n", "k2.txt")
             writer.flush()
-            self.assertEqual(audit.file_idx, 3)
+            self.assertEqual(audit.file_idx, 2)
 
             comm = CommunicationExtractor(cfg)
             self.assertIsNone(comm.audio_engine)
@@ -69,7 +69,6 @@ class TestCoreManagersAndToolsEdges(unittest.TestCase):
             txt_v, err_v = comm.extract_video(os.path.join(tmpdir, "video.mp4"))
             self.assertIsNone(txt_v)
             self.assertIn("désactivée", err_v or "")
-
     def test_extraction_helpers_and_tools_error_branches(self) -> None:
         """Exerce ExtractionFilterLoader, ContactsSynchronizer et AppIconGenerator."""
         with tempfile.TemporaryDirectory() as tmpdir:
