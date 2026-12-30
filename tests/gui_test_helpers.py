@@ -10,6 +10,9 @@ import tempfile
 import tkinter as tk
 from typing import Optional
 
+if os.name != "nt" and sys.__stderr__ is not None:
+    faulthandler.dump_traceback_later(10, repeat=True, file=sys.__stderr__)
+
 os.environ.setdefault("ANONYMIZER_SCREEN_READER", "1")
 import gui_anonymizer  # noqa: E402
 from doc_anonymizer.gui_widgets import set_screen_reader_mode  # noqa: E402
@@ -63,6 +66,8 @@ def _reset_shared_filters(app: gui_anonymizer.AnonymizerGuiApp) -> None:
 def _shutdown_shared_gui_app() -> None:
     """Détruit proprement l'instance Tkinter partagée avant l'arrêt Python."""
     global _SHARED_APP
+    if os.name != "nt":
+        faulthandler.cancel_dump_traceback_later()
     app = _SHARED_APP
     _SHARED_APP = None
     if app is None:
@@ -99,16 +104,12 @@ def acquire_shared_gui_app(
     if _SHARED_APP is None or not _SHARED_APP.winfo_exists():
         boot_dir: str = _ensure_boot_dir()
         orig_root: str = gui_anonymizer.ROOT_DIR
-        if os.name != "nt":
-            faulthandler.dump_traceback_later(15, repeat=True, file=sys.stdout)
         try:
             gui_anonymizer.ROOT_DIR = boot_dir
             _SHARED_APP = gui_anonymizer.AnonymizerGuiApp(skip_startup_gate=True)
             _SHARED_APP._maximized_once = True
             _SHARED_APP.withdraw()
         finally:
-            if os.name != "nt":
-                faulthandler.cancel_dump_traceback_later()
             gui_anonymizer.ROOT_DIR = orig_root
     gui_anonymizer.ROOT_DIR = tmp_root
     release_shared_gui_app(_SHARED_APP)
