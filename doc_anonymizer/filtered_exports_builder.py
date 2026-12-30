@@ -7,6 +7,7 @@ import os
 from typing import Any, List, Optional, Set
 import xml.etree.ElementTree as ET
 from doc_anonymizer.config_manager import PipelineConfig
+from doc_anonymizer.contact_selection_store import ContactSelectionStore
 from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
 from doc_anonymizer.extraction_helpers import ExtractionFilterLoader
 from doc_anonymizer.filtered_exports_helpers import (
@@ -38,31 +39,12 @@ class FilteredExportsBuilder:
     ]:
         """Charge (phones, emails, names, chat_titles) autorisés ou None."""
         contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
-        wl_contacts: str = os.path.join(contacts_dir, "whitelist_contacts.json")
         allowed_titles: Optional[Set[str]] = (
             self.filter_loader.load_allowed_chat_titles()
         )
-        if not os.path.isfile(wl_contacts):
-            return None, None, None, allowed_titles
-        phones: Set[str] = set()
-        emails: Set[str] = set()
-        names: Set[str] = set()
-        try:
-            with open(wl_contacts, "r", encoding="utf-8") as f_w:
-                raw_list = json.load(f_w)
-            if isinstance(raw_list, list):
-                for entry in raw_list:
-                    val: str = str(entry or "").strip()
-                    if not val:
-                        continue
-                    if "@" in val:
-                        emails.add(DocumentTextUtils.normalize_identifier(val))
-                    elif ph := ExtractionFilterLoader.normalize_any_phone(val):
-                        phones.add(ph)
-                    elif len(nw := DocumentTextUtils.normalize_word(val)) >= 2:
-                        names.add(nw)
-        except (OSError, json.JSONDecodeError):
-            pass
+        phones, emails, names = ContactSelectionStore.resolve_allowed_sets(
+            contacts_dir, ExtractionFilterLoader.normalize_any_phone
+        )
         return phones, emails, names, allowed_titles
 
     def _collect_source_files(self) -> List[str]:

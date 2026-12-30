@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-# Commandes pip à exécuter : Aucune dépendance externe requise
 
 import json
 import os
@@ -15,6 +14,7 @@ if ROOT_DIR not in sys.path:
 
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
+from doc_anonymizer.contact_selection_store import ContactSelectionStore
 from doc_anonymizer.dossier_exporter import LawyerDossierExporter
 from doc_anonymizer.extraction_runner import DocumentExtractionRunner
 from doc_anonymizer.text_utils import DocumentTextUtils
@@ -54,12 +54,15 @@ class TestAllBugfixesSuite(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
-
     def test_whatsapp_and_messenger_respect_contact_whitelist(self) -> None:
-        """Vérifie que seuls les contacts cochés dans whitelist_contacts.json sont extraits pour WhatsApp/Messenger."""
-        wl_path: str = os.path.join(self.tmp_dir, "contacts", "whitelist_contacts.json")
-        with open(wl_path, "w", encoding="utf-8") as f_wl:
-            json.dump(["Camille Dupont"], f_wl)
+        """Vérifie que seuls les contacts gardés dans contacts_decisions.json sont extraits pour WhatsApp/Messenger."""
+        ContactSelectionStore.save_selection(
+            {
+                "contacts_dir": os.path.join(self.tmp_dir, "contacts"),
+                "selected_extraction_contacts_file": self.config.selected_extraction_contacts_file,
+            },
+            [{"display_name": "Camille Dupont", "decision": "keep", "identifiers": []}],
+        )
 
         wa_kept: str = os.path.join(
             self.config.sources_dir, "Discussion WhatsApp avec Camille Dupont.txt"

@@ -19,11 +19,10 @@ from doc_anonymizer.chat_filter_manager import ChatFilterManager
 from doc_anonymizer.comm_cache_index import CommunicationExtractionCache
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
+from doc_anonymizer.contact_selection_store import ContactSelectionStore
 from doc_anonymizer.doc_extractor_bridge import create_document_extractor
 from doc_anonymizer.dossier_exporter import LawyerDossierExporter
 from doc_anonymizer.extraction_runner import DocumentExtractionRunner
-
-
 class TestBusinessModulesCoverage(unittest.TestCase):
     """Valide les scénarios critiques métier sans mocks artificiels."""
 
@@ -125,24 +124,17 @@ class TestBusinessModulesCoverage(unittest.TestCase):
                 )
             cfg = PipelineConfig(ini_p)
             os.makedirs(cfg.sources_dir, exist_ok=True)
-            os.makedirs(os.path.dirname(cfg.contacts_file), exist_ok=True)
+            c_dir: str = os.path.dirname(cfg.contacts_file)
+            ContactSelectionStore.save_selection(
+                {"contacts_dir": c_dir},
+                [{"display_name": "Camille Dupont", "decision": "keep", "identifiers": []}],
+            )
             with open(
-                os.path.join(
-                    os.path.dirname(cfg.contacts_file), "whitelist_contacts.json"
-                ),
-                "w",
-                encoding="utf-8",
-            ) as f_wc:
-                json.dump(["Camille Dupont"], f_wc)
-            with open(
-                os.path.join(
-                    os.path.dirname(cfg.contacts_file), "whitelist_chats.json"
-                ),
+                os.path.join(c_dir, "whitelist_chats.json"),
                 "w",
                 encoding="utf-8",
             ) as f_wt:
                 json.dump(["Dossier Important"], f_wt)
-
             kept_chat: str = os.path.join(cfg.sources_dir, "kept.json")
             with open(kept_chat, "w", encoding="utf-8") as f_k:
                 json.dump(

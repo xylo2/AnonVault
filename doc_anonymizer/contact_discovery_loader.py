@@ -2,9 +2,8 @@
 # Copyright (C) 2026 Utilisateur_A
 """Découverte dynamique et chargement des contacts pour l'étape 2."""
 
-import json
 import os
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 from doc_anonymizer.contact_catalog_parser import (
     build_person_initial_alias,
     normalize_phone_identifier,
@@ -14,6 +13,7 @@ from doc_anonymizer.contact_rule_files_loader import (
     inject_rule_files_entries,
     load_catalog_mapping_and_txt,
 )
+from doc_anonymizer.contact_selection_store import ContactSelectionStore
 from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
 from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
@@ -179,68 +179,18 @@ class ContactLiveDiscoveryLoader:
         merged_items: List[Dict[str, Any]],
         decisions: Dict[str, str],
     ) -> None:
-        """Applique les décisions tri-state et la liste blanche aux fiches contacts."""
-        wl_path: str = os.path.join(paths["contacts_dir"], "whitelist_contacts.json")
-        wl_set: Set[str] = set()
-        has_wl_file: bool = os.path.isfile(wl_path)
-        if has_wl_file:
-            try:
-                with open(wl_path, "r", encoding="utf-8") as f_w:
-                    raw_wl = json.load(f_w)
-                if isinstance(raw_wl, list):
-                    wl_set = {
-                        normalize_phone_identifier(str(x)).lower()
-                        for x in raw_wl
-                        if str(x).strip()
-                    }
-            except (OSError, json.JSONDecodeError):
-                pass
+        """Applique uniquement les décisions issues de contacts_decisions.json."""
+        _ = paths
         for item in merged_items:
             item.setdefault("source_origin", "Carnet")
             item.setdefault("is_discovered", item["source_origin"] != "Carnet")
-            disp_low = str(item["display_name"]).lower()
-            idents = list(item.get("identifiers", []))
-            dec: str = decisions.get(disp_low, "")
-            if not dec:
-                if not has_wl_file or item.get("is_discovered"):
-                    dec = "undecided"
-                elif (
-                    any(
-                        normalize_phone_identifier(id_v).lower() in wl_set
-                        for id_v in idents
-                    )
-                    or disp_low in wl_set
-                ):
-                    dec = "keep"
-                else:
-                    dec = "ignore"
+            disp_low: str = str(item["display_name"]).lower()
+            dec: str = decisions.get(disp_low, "undecided")
             item["decision"], item["selected"] = dec, (dec != "ignore")
 
     @staticmethod
     def sync_selected_extraction_file(
         paths: Dict[str, str], kept_identifiers: List[str]
     ) -> None:
-        """Synchronise selected_extraction_contacts.txt avec les contacts conservés."""
-        alias_lookup: Dict[str, str] = {}
-        if os.path.isfile(paths["mapping_file"]):
-            try:
-                with open(paths["mapping_file"], "r", encoding="utf-8") as f_m:
-                    m_data = json.load(f_m)
-                if isinstance(m_data, dict):
-                    for k, v in m_data.items():
-                        if isinstance(v, dict) and v.get("alias"):
-                            alias_lookup[normalize_phone_identifier(str(k)).lower()] = (
-                                str(v["alias"]).strip()
-                            )
-            except (OSError, json.JSONDecodeError):
-                pass
-        lines: List[str] = []
-        for ident in kept_identifiers:
-            cid: str = normalize_phone_identifier(ident.strip())
-            if cid and ("@" in cid or any(ch.isdigit() for ch in cid)):
-                alias_lbl: str = alias_lookup.get(cid.lower(), "Contact_SMS")
-                lines.append(f"{cid} = {alias_lbl}\n")
-        with open(
-            paths["selected_extraction_contacts_file"], "w", encoding="utf-8"
-        ) as f_sel:
-            f_sel.writelines(lines)
+        """Délègue la synchronisation de selected_extraction_contacts.txt."""
+        ContactSelectionStore.sync_selected_extraction_file(paths, kept_identifiers)

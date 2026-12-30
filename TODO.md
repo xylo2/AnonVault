@@ -17,11 +17,6 @@
 
 ## Reste à faire (Prochaines étapes par ordre de criticité)
 
-### Lot 2 — Cohérence des données : Source unique de sélection des contacts
-* **Commande d'export :**
-  `export AnonVault -m code -s TODO.md doc_anonymizer/contact_csv_importer.py doc_anonymizer/contact_discovery_loader.py doc_anonymizer/contact_catalog_sync_helper.py doc_anonymizer/extraction_helpers.py`
-- [ ] Unifier la persistance des sélections de contacts entre `contacts_decisions.json`, `whitelist_contacts.json` et `selected_extraction_contacts.txt` autour d'une source de vérité unique afin d'éliminer tout risque de désynchronisation entre l'Étape 2 (UI) et l'Étape 6 (extraction) et garantir la fluidité sur 2 400+ contacts / 7 500+ e-mails.
-
 ### Lot 2 bis (UX & SUIVI) — Progression unifiée & Harmonie des tableaux
 * **Commande d'export :**
   `export AnonVault -m code -s TODO.md doc_anonymizer/email_archive_scanner.py doc_anonymizer/gui_loading_banner.py doc_anonymizer/gui_runner_progress_mixin.py doc_anonymizer/gui_contact_setup_page.py doc_anonymizer/gui_contact_actions_mixin.py doc_anonymizer/gui_duplicates_page.py doc_anonymizer/gui_sms_filter_page.py doc_anonymizer/gui_deanon_page_mixin.py doc_anonymizer/gui_dossier_builder_page.py`
@@ -42,12 +37,12 @@
 - [ ] Unifier les caches disque (`.emails_index_cache.json`, `.contacts_items_cache.json`, `.sms_numbers_cache.json`, `.chats_filter_cache.json`) autour d'un socle commun de signature et d'écriture atomique, et centraliser l'énumération des sources actives (`sources_dir` + `linked_sources.json`).
 - [ ] Placer le bandeau de chargement dans un conteneur fixe hors du `Canvas` scrollable et factoriser le gabarit commun des écrans paginés (`gui_sms_filter_page.py`, `gui_contacts_export_page.py`, `gui_deanon_page_mixin.py`).
 - [ ] **[Arbitrage validé — `SPECIFICATIONS_FONCTIONNELLES.md` §2.3]** Remplacer progressivement l'empilement des mixins GUI par des composants d'écrans autonomes conservant leur état en mémoire tant que le dossier reste ouvert, et découper les modules > 250 lignes.
-
 ### Lot 5 — Qualité des tests : Désenchevêtrement & Cas limites critiques
 * **Commande d'export :**
   `export AnonVault -s TODO.md tests/gui_test_helpers.py tests/test_desktop_app_kit_bridge_and_coverage.py tests/test_fix_docs_and_svg_urls.py tests/test_coverage_gui_internals.py tests/test_residual_fuzzy_and_cli_tools.py`
 - [ ] Purger les tests des façades et outils supprimés au Lot 3, remplacer le monkey-patching global de `tk.Misc` dans `tests/gui_test_helpers.py` par un gestionnaire de contexte ciblé, et découpler les tests des attributs privés (`app._*`) et hôtes factices (`_Dummy*Host`).
 - [ ] Ajouter les scénarios critiques manquants : régulation des notifications rapides (`make_throttled_ui_progress`), bascule de dossier A -> B en cours de scan asynchrone sans fuite d'état, parcours GUI complet en mode asynchrone réel sous Xvfb sans deadlock X11, et résilience sur archives `.pst`/`.xml`/`.pdf` corrompues ou verrouillées (`PermissionError`).
+
 ### Lot 5 bis (AUDIT & RÉVERSIBILITÉ) — Révision Étape 7 & Désanonymisation unique (Étape 9)
 * **Commande d'export :**
   `export AnonVault -m code -s TODO.md doc_anonymizer/audit_review_service.py doc_anonymizer/audit_state_manager.py doc_anonymizer/gui_audit_page.py doc_anonymizer/gui_audit_export_mixin.py doc_anonymizer/deanon_catalog_loader.py doc_anonymizer/deanonymizer.py`

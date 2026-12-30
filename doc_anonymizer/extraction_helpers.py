@@ -2,12 +2,12 @@
 # Copyright (C) 2026 Utilisateur_A
 """Chargement des listes blanches et génération des rapports d'extraction."""
 
-import json
 import os
 import re
 from typing import Dict, List, Optional, Set, Tuple
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.contact_csv_importer import normalize_phone_identifier
+from doc_anonymizer.contact_selection_store import ContactSelectionStore
 from doc_anonymizer.text_utils import DocumentTextUtils
 
 
@@ -33,9 +33,8 @@ class ExtractionFilterLoader:
     def has_active_whitelist(self) -> bool:
         """Indique si une sélection explicite de contacts ou numéros est active."""
         contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
-        wl_file: str = os.path.join(contacts_dir, "whitelist_contacts.json")
         sel_file: str = getattr(self.config, "selected_extraction_contacts_file", "")
-        return os.path.isfile(wl_file) or bool(sel_file and os.path.isfile(sel_file))
+        return ContactSelectionStore.has_active_selection(contacts_dir, sel_file)
 
     def load_filter_paths_list(self) -> List[str]:
         """Retourne la liste des fichiers de contacts utilisés pour le filtrage."""
@@ -50,29 +49,17 @@ class ExtractionFilterLoader:
         ]
 
     def load_allowed_chat_names(self) -> Optional[Set[str]]:
-        """Retourne les noms autorisés depuis whitelist_contacts.json, ou None."""
+        """Retourne les noms autorisés depuis la sélection active, ou None."""
         contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
-        wl_file: str = os.path.join(contacts_dir, "whitelist_contacts.json")
-        if not os.path.isfile(wl_file):
-            return None
-        allowed_names: Set[str] = set()
-        try:
-            with open(wl_file, "r", encoding="utf-8") as f_wl:
-                raw_list = json.load(f_wl)
-            if isinstance(raw_list, list):
-                for entry in raw_list:
-                    val: str = str(entry).strip()
-                    if not val or "@" in val or any(ch.isdigit() for ch in val):
-                        continue
-                    norm_n: str = DocumentTextUtils.normalize_word(val)
-                    if len(norm_n) >= 2:
-                        allowed_names.add(norm_n)
-        except (OSError, json.JSONDecodeError):
-            pass
+        _, _, allowed_names = ContactSelectionStore.resolve_allowed_sets(
+            contacts_dir, self.normalize_any_phone
+        )
         return allowed_names
 
     def _load_normalized_json_set(self, filename: str) -> Optional[Set[str]]:
         """Charge un fichier JSON de chaînes normalisées depuis contacts_dir."""
+        import json
+
         contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
         target_f: str = os.path.join(contacts_dir, filename)
         if not os.path.isfile(target_f):
@@ -142,22 +129,14 @@ class ExtractionFilterLoader:
                     elif np := self.normalize_any_phone(left):
                         target_phones[np] = right
         contacts_dir: str = os.path.dirname(os.path.abspath(self.config.contacts_file))
-        wl_file: str = os.path.join(contacts_dir, "whitelist_contacts.json")
-        if os.path.isfile(wl_file):
-            try:
-                with open(wl_file, "r", encoding="utf-8") as f_wl:
-                    raw_wl = json.load(f_wl)
-                if isinstance(raw_wl, list):
-                    for entry in raw_wl:
-                        val: str = str(entry or "").strip()
-                        if "@" in val:
-                            allowed_emails.add(
-                                DocumentTextUtils.normalize_identifier(val)
-                            )
-                        elif np := self.normalize_any_phone(val):
-                            target_phones.setdefault(np, "Contact_SMS")
-            except (OSError, json.JSONDecodeError):
-                pass
+        wl_phones, wl_emails, _ = ContactSelectionStore.resolve_allowed_sets(
+            contacts_dir, self.normalize_any_phone
+        )
+        if wl_emails:
+            allowed_emails.update(wl_emails)
+        if wl_phones:
+            for ph in wl_phones:
+                target_phones.setdefault(ph, "Contact_SMS")
         return target_phones, allowed_emails
 
 
@@ -189,6 +168,23 @@ class ExtractionReportWriter:
                 elif np := ExtractionFilterLoader.normalize_any_phone(s):
                     phones_out.add(np)
 
+    def _write_sorted_report(
+        self,
+        target_path: str,
+        header: str,
+        phones: Set[str],
+        emails: Set[str],
+        items: Set[str],
+    ) -> None:
+        """Fusionne l'existant et écrit un rapport trié de façon atomique."""
+        if not target_path:
+            return
+        self._merge_existing_lines(target_path, phones, emails)
+        os.makedirs(os.path.dirname(os.path.abspath(target_path)), exist_ok=True)
+        DocumentTextUtils.atomic_write_text(
+            target_path, header + "".join(f"{val}\n" for val in sorted(items))
+        )
+
     def finalize_reports(
         self,
         discovered_phones: Set[str],
@@ -209,32 +205,20 @@ class ExtractionReportWriter:
             ne = DocumentTextUtils.normalize_identifier(raw_e)
             if ne and "@" in ne and not ne.endswith(self.IGNORED_SUFFIXES):
                 clean_emails.add(ne)
-        if self.config.all_sms_numbers_file:
-            self._merge_existing_lines(
-                self.config.all_sms_numbers_file, clean_phones, clean_emails
-            )
-            os.makedirs(
-                os.path.dirname(os.path.abspath(self.config.all_sms_numbers_file)),
-                exist_ok=True,
-            )
-            DocumentTextUtils.atomic_write_text(
-                self.config.all_sms_numbers_file,
-                "# NUMÉROS DÉTECTÉS\n"
-                + "".join(f"{p}\n" for p in sorted(clean_phones)),
-            )
-        if self.config.all_emails_file:
-            self._merge_existing_lines(
-                self.config.all_emails_file, clean_phones, clean_emails
-            )
-            os.makedirs(
-                os.path.dirname(os.path.abspath(self.config.all_emails_file)),
-                exist_ok=True,
-            )
-            DocumentTextUtils.atomic_write_text(
-                self.config.all_emails_file,
-                "# E-MAILS DÉTECTÉS\n"
-                + "".join(f"{e}\n" for e in sorted(clean_emails)),
-            )
+        self._write_sorted_report(
+            self.config.all_sms_numbers_file,
+            "# NUMÉROS DÉTECTÉS\n",
+            clean_phones,
+            clean_emails,
+            clean_phones,
+        )
+        self._write_sorted_report(
+            self.config.all_emails_file,
+            "# E-MAILS DÉTECTÉS\n",
+            clean_phones,
+            clean_emails,
+            clean_emails,
+        )
         if self.config.extraction_report_file:
             os.makedirs(
                 os.path.dirname(os.path.abspath(self.config.extraction_report_file)),

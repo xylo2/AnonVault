@@ -20,6 +20,7 @@ from doc_anonymizer.contact_catalog_sync_helper import (
 )
 from doc_anonymizer.contact_discovery_loader import ContactLiveDiscoveryLoader
 from doc_anonymizer.contact_items_cache import ContactItemsDiskCache
+from doc_anonymizer.contact_selection_store import ContactSelectionStore
 from contact_normalizer.contact_grouping_service import ContactGroupingService
 
 __all__ = [
@@ -90,15 +91,7 @@ class ContactCatalogImporter:
 
     def _load_decisions_map(self) -> Dict[str, str]:
         """Charge contacts_decisions.json ({cle_normalisee: statut})."""
-        dec_path: str = os.path.join(
-            self.paths["contacts_dir"], "contacts_decisions.json"
-        )
-        raw = load_json_dict_safe(dec_path)
-        return {
-            str(k).lower(): str(v)
-            for k, v in raw.items()
-            if str(v) in {"undecided", "keep", "ignore"}
-        }
+        return ContactSelectionStore.load_decisions_map(self.paths["contacts_dir"])
 
     def _collect_recorded_sources(self, old_mapping: Dict[str, Any]) -> Set[str]:
         """Extrait l'ensemble normalisé des fichiers sources enregistrés."""
@@ -237,44 +230,10 @@ class ContactCatalogImporter:
 
     def sync_selected_extraction_file(self, kept_identifiers: List[str]) -> None:
         """Synchronise selected_extraction_contacts.txt avec les contacts conservés."""
-        ContactLiveDiscoveryLoader.sync_selected_extraction_file(
+        ContactSelectionStore.sync_selected_extraction_file(
             self.paths, kept_identifiers
         )
 
     def save_filter_selection(self, items: List[Dict[str, Any]]) -> int:
-        """Enregistre contacts_decisions.json et whitelist_contacts.json."""
-        os.makedirs(self.paths["contacts_dir"], exist_ok=True)
-        wl_path = os.path.join(self.paths["contacts_dir"], "whitelist_contacts.json")
-        dec_path = os.path.join(self.paths["contacts_dir"], "contacts_decisions.json")
-        kept_entries: List[str] = []
-        decisions_out: Dict[str, str] = {}
-        kept_contacts: int = 0
-        for item in items:
-            d_name: str = str(item.get("display_name") or "").strip()
-            raw_dec = item.get("decision") or (
-                "keep" if item.get("selected") else "ignore"
-            )
-            dec: str = (
-                str(raw_dec)
-                if str(raw_dec) in {"undecided", "keep", "ignore"}
-                else ("keep" if item.get("selected") else "ignore")
-            )
-            item["decision"], item["selected"] = dec, (dec != "ignore")
-            if d_name:
-                decisions_out[d_name.lower()] = dec
-            is_sms_disc: bool = str(item.get("source_origin") or "") == "SMS découvert"
-            if dec != "ignore":
-                kept_contacts += 1
-                if not (is_sms_disc and dec == "undecided"):
-                    for ident in item.get("identifiers", []):
-                        val: str = str(ident).lstrip("* ").strip()
-                        if val and val not in kept_entries:
-                            kept_entries.append(val)
-                if d_name and d_name not in kept_entries:
-                    kept_entries.append(d_name)
-        with open(dec_path, "w", encoding="utf-8") as f_d:
-            json.dump(decisions_out, f_d, ensure_ascii=False, indent=2)
-        with open(wl_path, "w", encoding="utf-8") as f_w:
-            json.dump(kept_entries, f_w, ensure_ascii=False, indent=2)
-        self.sync_selected_extraction_file(kept_entries)
-        return kept_contacts
+        """Enregistre contacts_decisions.json et synchronise ses dérivés."""
+        return ContactSelectionStore.save_selection(self.paths, items)
