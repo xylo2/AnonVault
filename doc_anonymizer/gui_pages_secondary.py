@@ -6,16 +6,6 @@
 import tkinter as tk
 from typing import Any, Dict
 import desktop_app_kit as _gw
-from doc_anonymizer.gui_audit_page import GuiAuditPageMixin
-from doc_anonymizer.gui_deanon_page_mixin import GuiDeanonPageMixin
-from doc_anonymizer.gui_dossier_builder_page import GuiDossierBuilderPageMixin
-from doc_anonymizer.gui_duplicates_page import GuiDuplicatesPageMixin
-from doc_anonymizer.gui_export_page_mixin import GuiExportPageMixin
-from doc_anonymizer.gui_mode_cards_helper import (
-    build_ctk_mode_card,
-    build_tk_mode_card,
-)
-from doc_anonymizer.gui_run_page_builder import build_run_progress_panel
 from desktop_app_kit import (
     HAS_CTK,
     UI_COLORS,
@@ -26,6 +16,16 @@ from desktop_app_kit import (
     make_styled_button,
     register_scalable_font,
 )
+from doc_anonymizer.gui_audit_page import GuiAuditPageMixin
+from doc_anonymizer.gui_deanon_page_mixin import GuiDeanonPageMixin
+from doc_anonymizer.gui_dossier_builder_page import GuiDossierBuilderPageMixin
+from doc_anonymizer.gui_duplicates_page import GuiDuplicatesPageMixin
+from doc_anonymizer.gui_export_page_mixin import GuiExportPageMixin
+from doc_anonymizer.gui_mode_cards_helper import (
+    build_ctk_mode_card,
+    build_tk_mode_card,
+)
+from doc_anonymizer.gui_run_page_builder import build_run_progress_panel
 
 
 class GuiSecondaryPagesMixin(
@@ -154,7 +154,7 @@ class GuiSecondaryPagesMixin(
             text="Réinitialiser le traitement...",
             command=me._confirm_and_reset_processing,
             variant="danger_soft",
-            tooltip="Supprime les sorties et caches en conservant réglages et contacts.",
+            tooltip="Supprime sorties et caches en conservant réglages et contacts.",
         )
         self.btn_reset_processing.pack(side="left", padx=(0, 8))
         make_styled_button(

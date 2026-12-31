@@ -18,17 +18,24 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 import desktop_app_kit as _gw
+from desktop_app_kit import (
+    HAS_CTK,
+    UI_COLORS,
+    configure_ttk_styles,
+    ctk,
+    load_saved_ui_font_scale,
+    set_screen_reader_mode,
+)
+from desktop_app_kit.startup_error import (
+    run_with_optional_error_dialog as _run_with_optional_error_dialog,
+    show_startup_error_dialog as _show_startup_error_dialog,
+)
 from doc_anonymizer.gui_audit_export_mixin import GuiAuditExportMixin
 from doc_anonymizer.gui_controller import AnonymizerGuiController
 from doc_anonymizer.gui_navigation_mixin import GuiNavigationMixin
 from doc_anonymizer.gui_pages import GuiPagesMixin
 from doc_anonymizer.gui_runner_mixin import GuiRunnerMixin
-from desktop_app_kit.startup_error import (
-    run_with_optional_error_dialog as _run_with_optional_error_dialog,
-    show_startup_error_dialog as _show_startup_error_dialog,
-)
 from doc_anonymizer.gui_tables_mixin import GuiTablesMixin
-from desktop_app_kit import HAS_CTK, UI_COLORS, configure_ttk_styles, ctk, load_saved_ui_font_scale, set_screen_reader_mode
 from doc_anonymizer.gui_window_lifecycle import GuiWindowLifecycleMixin
 
 _ENV_SR: str = os.environ.get("ANONYMIZER_SCREEN_READER", "").strip().lower()
@@ -40,8 +47,6 @@ _BaseTkWindow: Any = (
     if _gw.SCREEN_READER_MODE
     else (ctk.CTk if (HAS_CTK and ctk is not None) else tk.Tk)
 )
-
-
 class AnonymizerGuiApp(
     GuiWindowLifecycleMixin,
     GuiNavigationMixin,
@@ -76,7 +81,7 @@ class AnonymizerGuiApp(
             self.controller.workspaces_base_dir, ".ui_preferences.json"
         )
         load_saved_ui_font_scale(self._ui_prefs_file)
-        self.workspaces: List[Tuple[str, str]] = []
+        self.workspaces: List[Tuple[str, str]] = list()
         self.workflow_mode: str = "ia"
         self.current_ini_var: tk.StringVar = tk.StringVar()
         self.active_ws_badge_var: tk.StringVar = tk.StringVar(value="Dossier : aucun")
@@ -90,16 +95,17 @@ class AnonymizerGuiApp(
         )
         self.is_running: bool = False
         self._closing: bool = False
+        self._mainloop_active: bool = False
         self.current_proc: Optional[subprocess.Popen] = None
         self.pages: Dict[str, Any] = {}
         self.nav_buttons: Dict[str, Any] = {}
         self.active_page_key: str = "gate"
         self.log_visible: bool = False
-        self.contact_filter_items: List[Dict[str, Any]] = []
-        self.sms_filter_items: List[Dict[str, Any]] = []
-        self.chat_filter_items: List[Dict[str, Any]] = []
-        self.deanon_files: List[str] = []
-        self.deanon_proposals: List[Dict[str, Any]] = []
+        self.contact_filter_items: List[Dict[str, Any]] = list()
+        self.sms_filter_items: List[Dict[str, Any]] = list()
+        self.chat_filter_items: List[Dict[str, Any]] = list()
+        self.deanon_files: List[str] = list()
+        self.deanon_proposals: List[Dict[str, Any]] = list()
         self.contact_sort_col: str = "alias"
         self.contact_sort_reverse: bool = False
         self.sms_sort_col: str = "count"
@@ -145,7 +151,6 @@ class AnonymizerGuiApp(
                 self.iconbitmap(default=ico_path)
             except tk.TclError:
                 pass
-
     def _toggle_screen_reader_mode(self) -> None:
         """Redémarre l'interface en activant ou désactivant le mode lecteur d'écran."""
         target_sr: bool = not _gw.SCREEN_READER_MODE
@@ -182,13 +187,16 @@ class AnonymizerGuiApp(
 def show_startup_error_dialog(exc: BaseException, details: str) -> None:
     """Affiche une boîte de dialogue en cas d'erreur critique au démarrage."""
     _ico = os.path.join(ROOT_DIR, "assets", "anonvault_icon.ico")
-    _show_startup_error_dialog(exc, details, app_title="AnonVault — Pièces protégées", ico_path=_ico)
+    _show_startup_error_dialog(
+        exc, details, app_title="AnonVault — Pièces protégées", ico_path=_ico
+    )
 
 
 def _run_app_loop() -> None:
     """Boucle principale relançant la fenêtre en cas de bascule lecteur d'écran."""
     while True:
         app = AnonymizerGuiApp()
+        app._mainloop_active = True
         app.mainloop()
         if app.relaunch_screen_reader is None:
             break

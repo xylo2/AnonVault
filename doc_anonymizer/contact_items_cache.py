@@ -3,11 +3,10 @@
 """Cache disque des fiches contacts consolidées pour l'étape 2."""
 
 import hashlib
-import json
 import os
 from typing import Any, Dict, List, Optional
 from doc_anonymizer.contact_discovery_loader import ContactLiveDiscoveryLoader
-from doc_anonymizer.text_utils import DocumentTextUtils
+from doc_anonymizer.disk_cache_base import JsonDiskCacheStore
 
 
 class ContactItemsDiskCache:
@@ -23,24 +22,11 @@ class ContactItemsDiskCache:
         )
         return os.path.join(os.path.realpath(ws_root), "audits", cls.CACHE_FILENAME)
 
-    @staticmethod
-    def _stat_token(file_path: str) -> str:
-        """Retourne une empreinte taille+mtime_ns d'un fichier s'il existe."""
-        if not file_path or not os.path.isfile(file_path):
-            return ""
-        try:
-            real_p: str = os.path.realpath(file_path)
-            st = os.stat(real_p)
-            return f"{real_p}|{st.st_size}|{st.st_mtime_ns}"
-        except OSError:
-            return ""
-
     @classmethod
     def compute_signature(
         cls, paths: Dict[str, str], active_catalogs: List[str]
     ) -> str:
         """Calcule l'empreinte SHA-256 des sources, carnets et fusions du dossier."""
-        digest = hashlib.sha256()
         c_dir: str = paths.get("contacts_dir", "")
         ws_root: str = paths.get("workspace_root") or os.path.dirname(c_dir)
         audits_dir: str = os.path.join(ws_root, "audits")
@@ -57,14 +43,12 @@ class ContactItemsDiskCache:
             os.path.join(audits_dir, ".sms_numbers_cache.json"),
             os.path.join(audits_dir, ".chats_filter_cache.json"),
         ]
-        watched.extend(sorted(active_catalogs))
-        watched.extend(
-            sorted(ContactLiveDiscoveryLoader.list_workspace_source_files(paths))
-        )
-        for fp in watched:
-            tok: str = cls._stat_token(fp)
-            if tok:
-                digest.update(tok.encode("utf-8"))
+        watched.extend(active_catalogs)
+        watched.extend(ContactLiveDiscoveryLoader.list_workspace_source_files(paths))
+        digest = hashlib.sha256()
+        for entry in JsonDiskCacheStore.compute_files_signature(watched):
+            rp, sz, mt = entry
+            digest.update(f"{rp}|{sz}|{mt}".encode("utf-8"))
         return digest.hexdigest()
 
     @classmethod
@@ -76,16 +60,9 @@ class ContactItemsDiskCache:
     ) -> Optional[List[Dict[str, Any]]]:
         """Recharge les fiches contacts si la signature correspond, sinon None."""
         cp: str = cls._cache_file_path(paths)
-        if not os.path.isfile(cp):
-            return None
-        try:
-            with open(cp, "r", encoding="utf-8") as f_in:
-                payload = json.load(f_in)
-        except (OSError, json.JSONDecodeError):
-            return None
-        if not isinstance(payload, dict) or payload.get("signature") != signature:
-            return None
-        raw_items = payload.get("items")
+        raw_items = JsonDiskCacheStore.load_valid_entry(
+            cp, "signature", signature, "items"
+        )
         if not isinstance(raw_items, list):
             return None
         items: List[Dict[str, Any]] = [
@@ -103,14 +80,6 @@ class ContactItemsDiskCache:
     ) -> None:
         """Sauvegarde atomiquement les fiches contacts et leur signature."""
         cp: str = cls._cache_file_path(paths)
-        parent_dir: str = os.path.dirname(cp)
-        if not os.path.isdir(os.path.dirname(parent_dir)):
-            return
-        try:
-            os.makedirs(parent_dir, exist_ok=True)
-            payload: Dict[str, Any] = {"signature": signature, "items": items}
-            DocumentTextUtils.atomic_write_text(
-                cp, json.dumps(payload, ensure_ascii=False)
-            )
-        except OSError:
-            pass
+        JsonDiskCacheStore.write_json_atomic(
+            cp, {"signature": signature, "items": items}
+        )

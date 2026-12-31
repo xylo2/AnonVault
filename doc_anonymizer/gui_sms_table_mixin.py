@@ -4,10 +4,9 @@
 """Tableau filtrable, paginé et triable des numéros SMS (Étape 3)."""
 
 import re
-import sys
-import threading
 import tkinter as tk
 from typing import Any, Dict, List, Tuple
+from doc_anonymizer.gui_async_tasks import GuiAsyncTaskOrchestrator
 from doc_anonymizer.gui_comm_tree_helpers import (
     configure_comm_tree_headers,
     get_tree_yview_top,
@@ -24,60 +23,46 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
     current_ini_var: tk.StringVar
     status_var: tk.StringVar
 
-    def _start_sms_bg_loader(self, ini_path: str) -> None:
-        """Charge les numéros SMS dans un thread secondaire."""
-
-        def _bg() -> None:
-            """Inspecte les exports SMS hors du thread principal."""
-            try:
-                s_files = self.controller.list_sms_export_files(ini_path)
-                s_items = self.controller.load_sms_number_filter_items(ini_path)
-            except Exception:
-                s_files, s_items = list(), list()
-
-            def _ui() -> None:
-                """Finalise le chargement SMS sur le thread Tkinter."""
-                self._sms_loading_ini = ""
-                self._toggle_sms_loading_banner(False)
-                bg_ui = getattr(self, "_set_background_task", None)
-                if bg_ui is not None:
-                    bg_ui("sms_load", "")
-                self._apply_loaded_sms_data(ini_path, s_files, s_items)
-
-            if not getattr(self, "_closing", False) and hasattr(self, "after"):
-                try:
-                    self.after(0, _ui)  # type: ignore[attr-defined]
-                except (RuntimeError, tk.TclError):
-                    pass
-
-        threading.Thread(target=_bg, daemon=True).start()
-
     def _refresh_sms_number_list(self) -> None:
         """Charge les numéros SMS en arrière-plan ou en mode synchrone."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
-        is_sync: bool = (
-            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
-        ) and not getattr(self, "_force_async_bg", False)
-        if is_sync:
-            self._apply_loaded_sms_data(
-                ini_path,
-                self.controller.list_sms_export_files(ini_path),
-                self.controller.load_sms_number_filter_items(ini_path),
-            )
-            return
-        if getattr(self, "_sms_loading_ini", "") == ini_path:
-            return
-        self._sms_loading_ini = ini_path
         msg_load: str = "Analyse des exports SMS en cours..."
         if hasattr(self, "sms_files_summary_var"):
             self.sms_files_summary_var.set(msg_load)  # type: ignore[attr-defined]
-        self._toggle_sms_loading_banner(True, msg_load)
-        bg_fn = getattr(self, "_set_background_task", None)
-        if bg_fn is not None:
-            bg_fn("sms_load", msg_load)
-        self._start_sms_bg_loader(ini_path)
+        banner = (
+            {
+                "box": self.sms_loading_box,  # type: ignore[attr-defined]
+                "text_var": self.sms_loading_text_var,  # type: ignore[attr-defined]
+                "pbar": self.sms_loading_pbar,  # type: ignore[attr-defined]
+                "page_key": "sms",
+            }
+            if hasattr(self, "sms_loading_box")
+            else None
+        )
+
+        def _worker() -> tuple[List[str], List[Dict[str, Any]]]:
+            """Inspecte les exports SMS hors du thread principal."""
+            return (
+                self.controller.list_sms_export_files(ini_path),
+                self.controller.load_sms_number_filter_items(ini_path),
+            )
+
+        def _done(res: Any) -> None:
+            """Finalise le chargement SMS sur le thread Tkinter."""
+            s_files, s_items = res if isinstance(res, tuple) else (list(), list())
+            self._apply_loaded_sms_data(ini_path, s_files, s_items)
+
+        GuiAsyncTaskOrchestrator.run_workspace_task(
+            self,
+            task_key="sms_load",
+            ini_path=ini_path,
+            loading_msg=msg_load,
+            worker_fn=_worker,
+            apply_fn=_done,
+            banner_widgets=banner,
+        )
 
     def _persist_sms_filter_now(self) -> None:
         """Sauvegarde immédiatement la sélection des numéros SMS."""

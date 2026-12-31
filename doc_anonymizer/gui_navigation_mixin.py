@@ -2,19 +2,18 @@
 # Copyright (C) 2026 Utilisateur_A
 """Orchestration de la navigation, des titres et du chargement paresseux."""
 
-import sys
-import threading
 import tkinter as tk
 from tkinter import messagebox
 from typing import Any, Callable, Dict, List, Tuple
-from doc_anonymizer.gui_page_titles import PAGE_TITLES
-from doc_anonymizer.gui_sidebar_mixin import GuiSidebarMixin
 from desktop_app_kit import (
     ScrollablePageContainer,
     UI_COLORS,
     register_scalable_font,
     scaled_size,
 )
+from doc_anonymizer.gui_async_tasks import GuiAsyncTaskOrchestrator
+from doc_anonymizer.gui_page_titles import PAGE_TITLES
+from doc_anonymizer.gui_sidebar_mixin import GuiSidebarMixin
 
 
 class GuiNavigationMixin(GuiSidebarMixin):
@@ -74,20 +73,21 @@ class GuiNavigationMixin(GuiSidebarMixin):
         tasks = getattr(self, "_bg_tasks", {})
         if not hasattr(self, "global_bg_var") or not hasattr(self, "global_bg_frame"):
             return
+        anchor = getattr(self, "page_loading_host", None) or self.page_scroller
         if tasks:
             summary: str = " • ".join(str(v) for v in tasks.values() if v)
             self.global_bg_var.set(f"Traitement en cours : {summary}")
             if not self.global_bg_frame.winfo_manager():
-                self.global_bg_frame.pack(fill="x", before=self.page_scroller)
+                self.global_bg_frame.pack(fill="x", before=anchor)
         else:
             self.global_bg_var.set("")
             if self.global_bg_frame.winfo_manager():
                 self.global_bg_frame.pack_forget()
 
-    def _get_page_builders_map(self) -> Dict[str, Callable[[], None]]:
-        """Retourne les constructeurs de pages pour chargement paresseux."""
+    def _ensure_page_built(self, page_key: str) -> bool:
+        """Construit une page uniquement lors de son premier affichage."""
         me: Any = self
-        return {
+        builders: Dict[str, Callable[[], None]] = {
             "gate": me._build_page_gate,
             "documents": me._build_page_documents,
             "duplicates": me._build_page_duplicates,
@@ -102,10 +102,6 @@ class GuiNavigationMixin(GuiSidebarMixin):
             "deanon": me._build_page_deanonymize,
             "dossier_builder": me._build_page_dossier_builder,
         }
-
-    def _ensure_page_built(self, page_key: str) -> bool:
-        """Construit une page uniquement lors de son premier affichage."""
-        builders = self._get_page_builders_map()
         if page_key not in builders:
             return False
         if page_key not in self.pages:
@@ -141,7 +137,7 @@ class GuiNavigationMixin(GuiSidebarMixin):
         register_scalable_font(lbl_st, "Segoe UI", 9, "normal")
 
     def _build_status_bars_and_pages(self, content_area: tk.Frame) -> None:
-        """Construit les barres de statut, le conteneur et l'accueil."""
+        """Construit les barres de statut, le bandeau fixe et l'accueil."""
         self._bg_tasks: Dict[str, str] = {}
         self.global_bg_frame = tk.Frame(
             content_area,
@@ -162,6 +158,8 @@ class GuiNavigationMixin(GuiSidebarMixin):
         )
         lbl_bg.pack(side="left", fill="x", expand=True)
         register_scalable_font(lbl_bg, "Segoe UI", 9, "bold")
+        self.page_loading_host = tk.Frame(content_area, bg=UI_COLORS["bg"])
+        self.page_loading_host.pack(fill="x")
         self.page_scroller = ScrollablePageContainer(
             content_area, bg_color=UI_COLORS["bg"], pad_x=16, pad_y=6
         )
@@ -204,39 +202,25 @@ class GuiNavigationMixin(GuiSidebarMixin):
             btn_ws.pack_forget()
 
     def _load_contacts_for_export_async(self, ini_p: str) -> None:
-        """Charge les contacts en arrière-plan pour l'export carnet sans geler l'UI."""
+        """Charge les contacts en arrière-plan pour l'export carnet."""
         me: Any = self
-        is_sync: bool = (
-            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
-        ) and not getattr(self, "_force_async_bg", False)
-        if is_sync:
-            self.contact_filter_items = me.controller.load_contact_filter_items(ini_p)
-            me._refresh_contacts_export_summary()
-            return
         if hasattr(self, "contacts_export_summary_var"):
             me.contacts_export_summary_var.set("Chargement des contacts en cours...")
-        self._set_background_task("contacts_export", "Chargement des contacts...")
-
-        def _worker() -> None:
-            """Exécute le chargement des contacts dans un thread secondaire."""
-            try:
-                items = me.controller.load_contact_filter_items(ini_p)
-            except Exception:
-                items = []
-            if not getattr(self, "_closing", False) and hasattr(self, "after"):
-                try:
-                    me.after(0, lambda: _done(items))
-                except (RuntimeError, tk.TclError):
-                    pass
-
-        def _done(items: List[Dict[str, Any]]) -> None:
-            """Restitue la liste des contacts chargés sur le thread principal."""
-            self._set_background_task("contacts_export", "")
-            if me.current_ini_var.get() == ini_p:
-                self.contact_filter_items = items
-                me._refresh_contacts_export_summary()
-
-        threading.Thread(target=_worker, daemon=True).start()
+        GuiAsyncTaskOrchestrator.run_workspace_task(
+            self,
+            task_key="contacts_export",
+            ini_path=ini_p,
+            loading_msg="Chargement des contacts...",
+            worker_fn=lambda: me.controller.load_contact_filter_items(ini_p),
+            apply_fn=lambda items: (
+                setattr(
+                    self,
+                    "contact_filter_items",
+                    items if isinstance(items, list) else list(),
+                ),
+                me._refresh_contacts_export_summary(),
+            ),
+        )
 
     def _refresh_shown_page_data(self, page_key: str, has_ws: bool) -> None:
         """Actualise les données dynamiques de l'étape affichée."""
@@ -277,8 +261,8 @@ class GuiNavigationMixin(GuiSidebarMixin):
         if getattr(self, "is_running", False) and page_key in blocked:
             if not messagebox.askyesno(
                 "Traitement en cours",
-                "Un traitement est en cours d'exécution.\nVoulez-vous l'arrêter pour"
-                " revenir en arrière ?",
+                "Un traitement est en cours d'exécution.\n"
+                "Voulez-vous l'arrêter pour revenir en arrière ?",
             ):
                 return
             me._stop_current_job(force_kill=True)
@@ -287,6 +271,11 @@ class GuiNavigationMixin(GuiSidebarMixin):
         for key, frame in self.pages.items():
             if key != page_key and frame.winfo_manager():
                 frame.grid_remove()
+        host = getattr(self, "page_loading_host", None)
+        if host is not None:
+            for b in host.winfo_children():
+                if getattr(b, "_owner_page", "") != page_key and b.winfo_ismapped():
+                    b.pack_forget()
         self.active_page_key = page_key
         self.pages[page_key].grid(row=0, column=0, sticky="nsew")
         if hasattr(self, "page_scroller"):

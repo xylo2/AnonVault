@@ -3,7 +3,6 @@
 """Copie les transcriptions brutes correspondant aux fichiers anonymisés listés."""
 
 import argparse
-import json
 import os
 import re
 import shutil
@@ -17,13 +16,11 @@ if ROOT_DIR not in sys.path:
 from common.core_utils import SharedCoreUtils
 from doc_anonymizer.anonymization_runner import DocumentAnonymizationRunner
 from doc_anonymizer.config_manager import PipelineConfig
+from doc_anonymizer.disk_cache_base import JsonDiskCacheStore
 
 
 class UnmaskedTranscriptionCopier:
-    """
-    Copie les transcriptions brutes (extracted_texts/*.txt) correspondant à une
-    liste de chemins ou noms de fichiers anonymisés vers un dossier dédié.
-    """
+    """Copie les transcriptions brutes correspondant à une liste anonymisée."""
 
     BACKTICK_PATH_RE = re.compile(r"`([^`\r\n]+?\.txt)`", re.IGNORECASE)
     HEADER_ANON_RE = re.compile(
@@ -50,20 +47,10 @@ class UnmaskedTranscriptionCopier:
     def _load_json_mapping(self) -> Dict[str, str]:
         """Charge l'index JSON associant les chemins anonymisés aux fichiers bruts."""
         lookup: Dict[str, str] = {}
-        if not os.path.exists(self.mapping_file):
-            return lookup
-        try:
-            with open(self.mapping_file, "r", encoding="utf-8") as f_in:
-                payload: Any = json.load(f_in)
-        except Exception:
-            return lookup
-
-        entries: Any = (
-            payload.get("files", payload) if isinstance(payload, dict) else {}
-        )
+        payload = JsonDiskCacheStore.read_json_dict(self.mapping_file)
+        entries: Any = payload.get("files", payload)
         if not isinstance(entries, dict):
             return lookup
-
         for anon_key, meta in entries.items():
             if not isinstance(meta, dict):
                 continue
@@ -79,32 +66,26 @@ class UnmaskedTranscriptionCopier:
         """Extrait les chemins .txt anonymisés depuis un fichier texte ou Markdown."""
         if not os.path.exists(list_file_path):
             raise FileNotFoundError(f"Fichier liste introuvable : '{list_file_path}'")
-
         with open(list_file_path, "r", encoding="utf-8", errors="ignore") as f_in:
             content: str = f_in.read()
-
-        raw_items: List[str] = []
+        raw_items: List[str] = list()
         for line in content.splitlines():
             stripped: str = line.strip()
             if not stripped or stripped.startswith("//"):
                 continue
-
             m_header = self.HEADER_ANON_RE.match(stripped)
             if m_header:
                 raw_items.append(m_header.group(1).strip())
                 continue
-
             backticks = self.BACKTICK_PATH_RE.findall(stripped)
             if backticks:
                 raw_items.extend(bt.strip() for bt in backticks)
                 continue
-
             cleaned: str = re.sub(
                 r"^(?:[\-\*\•]+\s+|\d+[\.\)]\s+)+", "", stripped
             ).strip("`\"' ")
             if cleaned.lower().endswith(".txt"):
                 raw_items.append(cleaned)
-
         return list(dict.fromkeys(raw_items))
 
     def _get_anonymizer(self) -> DocumentAnonymizationRunner:
@@ -127,17 +108,14 @@ class UnmaskedTranscriptionCopier:
         trans_dir: str = self.config.transcriptions_dir
         if not os.path.isdir(trans_dir):
             return None
-
         norm_target: str = self._canonical_path_key(anon_target)
         target_base: str = norm_target.rsplit("/", 1)[-1]
         target_parts: List[str] = norm_target.split("/")
         suffix_3: str = (
             "/".join(target_parts[-3:]) if len(target_parts) >= 3 else target_base
         )
-
         anonymizer = self._get_anonymizer()
-        candidates: List[str] = []
-
+        candidates: List[str] = list()
         for root_p, _, files in os.walk(trans_dir):
             for fname in sorted(files):
                 if fname.startswith(".") or not fname.lower().endswith(".txt"):
@@ -151,62 +129,59 @@ class UnmaskedTranscriptionCopier:
                 anon_suffix_3: str = (
                     "/".join(anon_parts[-3:]) if len(anon_parts) >= 3 else anon_base
                 )
-
                 if anon_full == norm_target or anon_suffix_3 == suffix_3:
                     return full_p
                 if anon_base == target_base:
                     candidates.append(full_p)
-
         return next(iter(candidates)) if len(candidates) == 1 else None
+
+    def _resolve_single_target(
+        self, target: str, json_lookup: Dict[str, str]
+    ) -> Optional[str]:
+        """Résout le chemin source brut d'une cible anonymisée."""
+        norm_key: str = os.path.normpath(target).lower()
+        src_path: Optional[str] = json_lookup.get(norm_key) or json_lookup.get(
+            os.path.basename(norm_key)
+        )
+        if not src_path or not os.path.exists(src_path):
+            src_path = self._resolve_via_fallback(target)
+        return src_path if (src_path and os.path.exists(src_path)) else None
 
     def copy_from_targets(self, anon_targets: List[str]) -> Tuple[int, int]:
         """Copie chaque transcription brute retrouvée vers le dossier de sortie."""
         if not anon_targets:
             print("Aucun fichier anonymisé fourni.", flush=True)
             return 0, 0
-
         json_lookup: Dict[str, str] = self._load_json_mapping()
         os.makedirs(self.output_dir, exist_ok=True)
         print(
             f"{len(anon_targets)} cible(s) à traiter -> '{self.output_dir}'\n",
             flush=True,
         )
-
         copied: int = 0
         missing: int = 0
         seen_sources: Set[str] = set()
-
         for target in anon_targets:
-            norm_key: str = os.path.normpath(target).lower()
-            src_path: Optional[str] = json_lookup.get(norm_key) or json_lookup.get(
-                os.path.basename(norm_key)
-            )
-            if not src_path or not os.path.exists(src_path):
-                src_path = self._resolve_via_fallback(target)
-
-            if not src_path or not os.path.exists(src_path):
+            src_path = self._resolve_single_target(target, json_lookup)
+            if not src_path:
                 print(f"[INTROUVABLE] {target}", flush=True)
                 missing += 1
                 continue
-
             abs_src: str = os.path.abspath(src_path)
             if abs_src in seen_sources:
                 continue
             seen_sources.add(abs_src)
-
             try:
                 rel_path: str = os.path.relpath(abs_src, self.config.transcriptions_dir)
                 if rel_path.startswith(".."):
                     rel_path = os.path.basename(abs_src)
             except ValueError:
                 rel_path = os.path.basename(abs_src)
-
             dest_path: str = os.path.join(self.output_dir, rel_path)
             os.makedirs(os.path.dirname(dest_path), exist_ok=True)
             shutil.copy2(abs_src, dest_path)
             print(f"[COPIÉ] {rel_path}", flush=True)
             copied += 1
-
         print(
             f"\nTerminé : {copied} fichier(s) copié(s), {missing} introuvable(s).",
             flush=True,
@@ -217,10 +192,7 @@ class UnmaskedTranscriptionCopier:
 def parse_args() -> argparse.Namespace:
     """Analyse les arguments en ligne de commande."""
     parser = argparse.ArgumentParser(
-        description=(
-            "Copie les transcriptions brutes correspondant à une liste de fichiers"
-            " anonymisés."
-        )  # fmt: skip
+        description="Copie les transcriptions brutes des fichiers anonymisés."
     )
     parser.add_argument(
         "-l",
@@ -231,7 +203,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "targets",
         nargs="*",
-        help="Chemins ou noms de fichiers anonymisés passés directement en arguments.",
+        help="Chemins ou noms de fichiers anonymisés passés en arguments.",
     )
     parser.add_argument(
         "-o",
@@ -267,10 +239,7 @@ def main() -> None:
         targets.extend(copier.extract_targets_from_list_file(args.list_file))
     if not targets:
         print(
-            (
-                "Spécifiez --list-file <fichier.txt|md> ou passez des chemins en"
-                " arguments."
-            ),  # fmt: skip
+            "Spécifiez --list-file <fichier.txt|md> ou passez des chemins.",
             flush=True,
         )
         sys.exit(1)

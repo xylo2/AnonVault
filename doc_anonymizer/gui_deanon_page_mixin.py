@@ -6,7 +6,6 @@
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict, Optional
-from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 from desktop_app_kit import (
     UI_COLORS,
     make_card,
@@ -14,6 +13,8 @@ from desktop_app_kit import (
     make_modern_entry,
     make_styled_button,
 )
+from doc_anonymizer.gui_paginated_page_helper import build_step_footer_nav
+from doc_anonymizer.gui_table_helpers import TreeviewTableHelper
 
 
 class GuiDeanonPageMixin:
@@ -23,7 +24,8 @@ class GuiDeanonPageMixin:
 
     def _focus_deanon_edit_entry(self, _event: Any = None) -> str:
         """Sélectionne la ligne et place le focus sur le champ d'édition."""
-        self._on_deanon_row_selected()  # type: ignore[attr-defined]
+        me: Any = self
+        me._on_deanon_row_selected()
         entry = getattr(self, "ent_deanon_edit_val", None)
         if entry is not None:
             entry.focus_set()
@@ -31,10 +33,8 @@ class GuiDeanonPageMixin:
 
     def _bind_deanon_tree_events(self) -> None:
         """Associe Double-clic/Entrée (édition) et Espace (bascule)."""
-        self.deanon_tree.bind(
-            "<<TreeviewSelect>>",
-            self._on_deanon_row_selected,  # type: ignore[attr-defined]
-        )
+        me: Any = self
+        self.deanon_tree.bind("<<TreeviewSelect>>", me._on_deanon_row_selected)
         self.deanon_tree.bind("<Double-1>", self._focus_deanon_edit_entry)
         self.deanon_tree.bind("<Return>", self._focus_deanon_edit_entry)
 
@@ -43,11 +43,11 @@ class GuiDeanonPageMixin:
             st = getattr(self.deanon_tree, "_space_drag_state", None)
             if isinstance(st, dict) and st.get("moved"):
                 return "break"
-            self._toggle_deanon_row_apply()  # type: ignore[attr-defined]
+            me._toggle_deanon_row_apply()
             return None
 
         self.deanon_tree.bind("<space>", _on_deanon_space)
-        on_tog = self._toggle_deanon_row_apply  # type: ignore[attr-defined]
+        on_tog = me._toggle_deanon_row_apply
         TreeviewTableHelper.bind_row_context_menu(
             self.deanon_tree,
             lambda sel: [
@@ -107,6 +107,7 @@ class GuiDeanonPageMixin:
 
     def _build_deanon_edit_and_nav(self, parent: Any) -> None:
         """Construit la carte d'édition et la navigation de l'Étape 9."""
+        me: Any = self
         edit_card = make_card(parent, title="Ajuster la correspondance sélectionnée")
         edit_row = tk.Frame(edit_card, bg=UI_COLORS["card"])
         edit_row.pack(fill="x")
@@ -121,12 +122,12 @@ class GuiDeanonPageMixin:
             self.deanon_alt_var,
             ["Aucun choix probable"],
             width=200,
-            command=lambda _v: self._on_deanon_alt_picked(),  # type: ignore[attr-defined]
+            command=lambda _v: me._on_deanon_alt_picked(),
         )
         btn_apply = make_styled_button(
             edit_row,
             text="Appliquer",
-            command=self._apply_deanon_row_edit,  # type: ignore[attr-defined]
+            command=me._apply_deanon_row_edit,
             variant="secondary",
         )
         btn_apply.pack(side="left", padx=(0, 8))
@@ -134,32 +135,29 @@ class GuiDeanonPageMixin:
         make_styled_button(
             edit_row,
             text="Activer / Désactiver",
-            command=self._toggle_deanon_row_apply,  # type: ignore[attr-defined]
+            command=me._toggle_deanon_row_apply,
             variant="secondary",
         ).pack(side="left")
-        nav_row = tk.Frame(parent, bg=UI_COLORS["bg"])
-        nav_row.pack(fill="x", pady=(2, 0))
-        make_styled_button(
-            nav_row,
-            text="<- Retour",
-            command=lambda: self._show_page("export"),  # type: ignore[attr-defined]
-            variant="secondary",
-        ).pack(side="left")
-        make_styled_button(
-            nav_row,
-            text="Constituer dossier complet ->",
-            command=lambda: self._show_page("dossier_builder"),  # type: ignore[attr-defined]
-            variant="primary",
-        ).pack(side="right", padx=(8, 0))
-        make_styled_button(
-            nav_row,
-            text="Générer les fichiers _nominatif",
-            command=self._export_deanonymized_files,  # type: ignore[attr-defined]
-            variant="success",
-        ).pack(side="right")
+        on_back = lambda: me._show_page("export")
+        on_next = lambda: me._show_page("dossier_builder")
+        extra_btn = (
+            "Générer les fichiers _nominatif",
+            me._export_deanonymized_files,
+            "success",
+        )
+        build_step_footer_nav(
+            parent,
+            "<- Retour",
+            on_back,
+            "Constituer dossier complet ->",
+            on_next,
+            pad_top=2,
+            extra_right_btn=extra_btn,
+        )
 
     def _build_page_deanonymize(self) -> None:
         """Construit l'écran de désanonymisation avec édition et bascule."""
+        me: Any = self
         parent = self.pages["deanon"]
         top = make_card(
             parent,
@@ -172,14 +170,12 @@ class GuiDeanonPageMixin:
         )
         bar = tk.Frame(top, bg=UI_COLORS["card"])
         bar.pack(fill="x")
-        on_sel = self._select_deanon_files  # type: ignore[attr-defined]
-        on_fup = self._open_ai_followup_dialog  # type: ignore[attr-defined]
-        on_clr = self._clear_deanon_files  # type: ignore[attr-defined]
-        for txt_b, cmd_b, var_b in (
-            ("Ajouter un document IA...", on_sel, "primary"),
-            ("Requête IA de suivi...", on_fup, "secondary"),
-            ("Vider la liste", on_clr, "secondary"),
-        ):
+        actions = (
+            ("Ajouter un document IA...", me._select_deanon_files, "primary"),
+            ("Requête IA de suivi...", me._open_ai_followup_dialog, "secondary"),
+            ("Vider la liste", me._clear_deanon_files, "secondary"),
+        )
+        for txt_b, cmd_b, var_b in actions:
             make_styled_button(bar, text=txt_b, command=cmd_b, variant=var_b).pack(
                 side="left", padx=(0, 8)
             )

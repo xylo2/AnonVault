@@ -3,7 +3,6 @@
 """Utilitaires de normalisation linguistique, périodes et nettoyage pour AnonVault."""
 
 import datetime
-import html as html_lib
 import os
 import re
 import xml.etree.ElementTree as ET
@@ -15,6 +14,11 @@ from doc_anonymizer.text_constants import (
     ORG_GENERIC_WORDS,
     REGEX_EMAIL,
     REGEX_PHONE,
+)
+from doc_anonymizer.text_markup_helpers import (
+    html_fragment_to_plain_text,
+    load_filter_contact_rules,
+    parse_webvtt_dialogue,
 )
 
 
@@ -197,10 +201,10 @@ class DocumentTextUtils:
     def split_sms_addresses(cls, raw_address: str) -> List[str]:
         """Découpe et normalise une liste d'adresses SMS/MMS groupées."""
         if not raw_address:
-            return []
+            return list()
         prepared: str = re.sub(r"[;,]+", "~", raw_address.strip())
         prepared = re.sub(r"(?<!^)(?=\+[1-9]\d{7,}|00[1-9]\d{7,})", "~", prepared)
-        result: List[str] = []
+        result: List[str] = list()
         for tok in (t.strip() for t in prepared.split("~") if t.strip()):
             val: str = cls.normalize_any_phone(tok) or (
                 cls.normalize_identifier(tok) if "@" in tok else tok
@@ -257,72 +261,14 @@ class DocumentTextUtils:
     @classmethod
     def html_to_plain_text(cls, html_content: str) -> str:
         """Convertit un fragment HTML Teams/Messenger en texte brut lisible."""
-        if not html_content:
-            return ""
-
-        def _preserve_at(m: re.Match) -> str:
-            """Préserve l'adresse e-mail d'une mention <at>."""
-            attrs, inner = m.group(1) or "", m.group(2) or ""
-            m_mail = re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", attrs)
-            return f"@{inner} ({m_mail.group(0)})" if m_mail else f"@{inner}"
-
-        txt: str = re.sub(r"(?is)<at\b([^>]*)>(.*?)</at>", _preserve_at, html_content)
-        txt = re.sub(r"(?is)<(script|style).*?>.*?</\1>", " ", txt)
-        txt = re.sub(r"(?i)<br\s*/?>", "\n", txt)
-        txt = re.sub(r"(?i)</(?:p|div|li|tr|h[1-6])>", "\n", txt)
-        return cls.clean_extracted_text(html_lib.unescape(re.sub(r"<[^>]+>", " ", txt)))
+        return html_fragment_to_plain_text(html_content, cls.clean_extracted_text)
 
     @classmethod
     def parse_teams_vtt_content(cls, content: str) -> str:
         """Convertit une transcription WebVTT Teams en dialogue horodaté."""
-        if not content:
-            return ""
-        lines: List[str] = []
-        cur_ts: str = ""
-        for raw_ln in content.splitlines():
-            ln: str = raw_ln.strip()
-            if not ln or ln == "WEBVTT" or ln.isdigit():
-                continue
-            if "-->" in ln:
-                start_s: str = next(iter(ln.split("-->", 1)), "").strip()
-                parts: List[str] = next(iter(re.split(r"[.,]", start_s)), "").split(":")
-                it_p = iter(parts)
-                if len(parts) == 2:
-                    cur_ts = f"00:{next(it_p).zfill(2)}:{next(it_p).zfill(2)}"
-                elif len(parts) == 3:
-                    p0, p1, p2 = next(it_p), next(it_p), next(it_p)
-                    cur_ts = f"{p0.zfill(2)}:{p1.zfill(2)}:{p2.zfill(2)}"
-                else:
-                    cur_ts = ""
-                continue
-            v_m = re.match(r"^<v\s+([^>]+)>(.*?)(?:</v>)?$", ln)
-            prefix: str = f"[{cur_ts}] " if cur_ts else ""
-            if v_m:
-                clean_v = re.sub(r"<[^>]+>", "", v_m.group(2)).strip()
-                lines.append(f"{prefix}{v_m.group(1).strip()} : {clean_v}")
-            elif clean_msg := re.sub(r"<[^>]+>", "", ln).strip():
-                lines.append(f"{prefix}{clean_msg}")
-        return "\n".join(lines)
+        return parse_webvtt_dialogue(content)
 
     @classmethod
     def load_filter_contacts(cls, file_path: str) -> Tuple[Dict[str, str], Set[str]]:
         """Charge un fichier de règles Cible = Alias sous forme (mapping, aliases)."""
-        mapping: Dict[str, str] = {}
-        aliases: Set[str] = set()
-        if not file_path:
-            return mapping, aliases
-        try:
-            with open(file_path, "r", encoding="utf-8", errors="ignore") as f_in:
-                for raw_ln in f_in:
-                    ln: str = raw_ln.strip()
-                    if ln and not ln.startswith("#") and "=" in ln:
-                        k_raw, v_alias, norm_id = cls.resolve_contact_pair(
-                            *ln.split("=", 1)
-                        )
-                        if k_raw and v_alias:
-                            aliases.add(v_alias)
-                            if norm_id:
-                                mapping[norm_id] = v_alias
-        except OSError:
-            pass
-        return mapping, aliases
+        return load_filter_contact_rules(file_path, cls.resolve_contact_pair)

@@ -136,12 +136,15 @@ def _build_contact_summary_header(host: object, card_c: tk.Frame) -> None:
     lbl_sum.pack(anchor="w", fill="x", pady=(0, 3))
     register_scalable_font(lbl_sum, "Segoe UI", 9, "bold")
     bind_responsive_wraplength(card_c, lbl_sum, padding=40, min_width=300)
-    banner = create_loading_banner(card_c, "Chargement et analyse des contacts...")
+    banner_host = getattr(host, "page_loading_host", None) or card_c
+    banner = create_loading_banner(banner_host, "Chargement et analyse des contacts...")
+    box, txt_var, pbar = banner
+    setattr(box, "_owner_page", "setup")
     (
         host.contacts_loading_box,  # type: ignore[attr-defined]
         host.contacts_loading_text_var,  # type: ignore[attr-defined]
         host.contacts_loading_pbar,  # type: ignore[attr-defined]
-    ) = banner
+    ) = (box, txt_var, pbar)
 
 
 def build_contact_setup_page(host: object) -> None:

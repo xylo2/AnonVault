@@ -3,12 +3,11 @@
 """Indexation légère mise en cache des archives e-mails (.pst/.ost/.mbox/.eml/.msg)."""
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import json
 import os
 import threading
 from typing import Any, Callable, Dict, Iterable, List, Optional
+from doc_anonymizer.disk_cache_base import JsonDiskCacheStore
 from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
-from doc_anonymizer.text_utils import DocumentTextUtils
 
 
 class EmailArchiveIndexCache:
@@ -66,47 +65,13 @@ class EmailArchiveIndexCache:
             return False
         return os.path.splitext(file_path)[-1].lower() in cls.EMAIL_EXTS
 
-    @staticmethod
-    def _file_sig(file_path: str) -> List[Any]:
-        """Retourne la signature [chemin_canonique, taille, mtime_ns]."""
-        real_p: str = os.path.realpath(file_path)
-        st = os.stat(real_p)
-        return [real_p, int(st.st_size), int(st.st_mtime_ns)]
-
-    @staticmethod
-    def _load_cache_db(cache_path: str) -> Dict[str, Any]:
-        """Charge le fichier JSON de cache s'il existe et est valide."""
-        if not os.path.isfile(cache_path):
-            return {}
-        try:
-            with open(cache_path, "r", encoding="utf-8") as f_in:
-                loaded = json.load(f_in)
-            return loaded if isinstance(loaded, dict) else {}
-        except (OSError, json.JSONDecodeError):
-            return {}
-
-    @staticmethod
-    def _save_cache_db(
-        workspace_root: str, cache_path: str, cache_db: Dict[str, Any]
-    ) -> None:
-        """Écrit atomiquement le cache d'indexation e-mail sur disque."""
-        if not workspace_root or not os.path.isdir(workspace_root):
-            return
-        try:
-            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
-            DocumentTextUtils.atomic_write_text(
-                cache_path, json.dumps(cache_db, ensure_ascii=False, indent=2)
-            )
-        except OSError:
-            pass
-
     @classmethod
     def _read_cached_meta(
         cls, cache_path: str, norm_k: str, sig: List[Any]
     ) -> Optional[Dict[str, Any]]:
         """Retourne l'entrée de cache valide ou None."""
         with cls._CACHE_LOCK:
-            cache_db = cls._load_cache_db(cache_path)
+            cache_db = JsonDiskCacheStore.read_json_dict(cache_path)
             entry = cache_db.get(norm_k)
             if (
                 isinstance(entry, dict)
@@ -153,14 +118,13 @@ class EmailArchiveIndexCache:
         empty: Dict[str, Any] = {
             "contacts": {},
             "contact_counts": {},
-            "threads": [],
+            "threads": list(),
             "total_messages": 0,
         }
         if not cls.is_email_archive(file_path):
             return empty
-        try:
-            sig = cls._file_sig(file_path)
-        except OSError:
+        sig = JsonDiskCacheStore.file_stat_tuple(file_path)
+        if sig is None:
             return empty
         cache_path: str = os.path.join(
             workspace_root, "audits", ".emails_index_cache.json"
@@ -175,9 +139,9 @@ class EmailArchiveIndexCache:
         if meta is None:
             return empty
         with cls._CACHE_LOCK:
-            latest_db = cls._load_cache_db(cache_path)
+            latest_db = JsonDiskCacheStore.read_json_dict(cache_path)
             latest_db[norm_k] = {"signature": sig, "meta": meta}
-            cls._save_cache_db(workspace_root, cache_path, latest_db)
+            JsonDiskCacheStore.write_json_atomic(cache_path, latest_db, indent=2)
         return meta
 
     @classmethod
@@ -249,7 +213,7 @@ class EmailArchiveIndexCache:
             "lock": threading.Lock(),
             "busy_slots": set(),
             "slot_texts": {},
-            "done_labels": [],
+            "done_labels": list(),
             "workers": workers,
             "total_targets": len(targets),
             "parent_cb": getattr(cls._TLS, "progress_cb", None),

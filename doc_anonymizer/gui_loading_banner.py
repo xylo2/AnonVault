@@ -10,23 +10,6 @@ from desktop_app_kit import register_scalable_font, scaled_size
 MAX_WORKER_SLOTS: int = 4
 
 
-def _refresh_ancestor_scroll_canvas(widget: tk.Misc) -> None:
-    """Recalcule la scrollregion du Canvas parent après changement de hauteur."""
-    cur: Optional[tk.Misc] = widget.master
-    while cur is not None:
-        if isinstance(cur, tk.Canvas):
-            try:
-                cur.update_idletasks()
-                bbox = cur.bbox("all")
-                if bbox is not None:
-                    cur.configure(scrollregion=bbox)
-                cur.yview_moveto(0.0)
-            except tk.TclError:
-                pass
-            return
-        cur = getattr(cur, "master", None)
-
-
 def _attach_worker_slots(box: tk.Frame) -> List[tk.StringVar]:
     """Crée les emplacements fixes par thread actif dans le bandeau."""
     slots_frame = tk.Frame(box, bg="#eff6ff")
@@ -113,7 +96,8 @@ def _apply_monotonic_progress(
 ) -> None:
     """Fait avancer la barre sans jamais la faire reculer."""
     if progress is not None and progress[1] > 0:
-        raw_ratio: float = min(1.0, max(0.0, progress[0] / float(progress[1])))
+        cur_v, tot_v = progress
+        raw_ratio: float = min(1.0, max(0.0, cur_v / float(tot_v)))
         prev_ratio: float = float(getattr(box, "_max_ratio", 0.0))
         ratio: float = max(prev_ratio, raw_ratio)
         setattr(box, "_max_ratio", ratio)
@@ -135,7 +119,7 @@ def set_loading_banner_state(
     progress: Optional[Tuple[int, int]] = None,
     worker_slots: Optional[Dict[int, str]] = None,
 ) -> None:
-    """Affiche ou masque le bandeau unifié avec barre croissante et slots."""
+    """Affiche ou masque le bandeau unifié dans son conteneur fixe."""
     if not active:
         setattr(box, "_max_ratio", 0.0)
         update_banner_worker_slots(box, dict())
@@ -145,7 +129,6 @@ def set_loading_banner_state(
             pass
         if box.winfo_ismapped():
             box.pack_forget()
-            _refresh_ancestor_scroll_canvas(box)
         return
     if message:
         msg_var.set(message)
@@ -153,10 +136,9 @@ def set_loading_banner_state(
         update_banner_worker_slots(box, worker_slots)
     if not box.winfo_ismapped():
         if before_widget is not None and before_widget.winfo_ismapped():
-            box.pack(fill="x", pady=(0, 6), before=before_widget)
+            box.pack(fill="x", padx=16, pady=(4, 2), before=before_widget)
         else:
-            box.pack(fill="x", pady=(0, 6))
-        _refresh_ancestor_scroll_canvas(box)
+            box.pack(fill="x", padx=16, pady=(4, 2))
     try:
         _apply_monotonic_progress(box, pbar, progress)
     except tk.TclError:

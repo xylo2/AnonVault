@@ -3,16 +3,10 @@
 """Chargement asynchrone et persistance des conversations (Étape 4)."""
 
 import os
-import sys
-import threading
 import tkinter as tk
 from typing import Any, Dict, List, Optional
-from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
-from doc_anonymizer.gui_loading_banner import (
-    set_loading_banner_state,
-    update_banner_worker_slots,
-)
-from doc_anonymizer.gui_table_utils import make_throttled_ui_progress
+from doc_anonymizer.gui_async_tasks import GuiAsyncTaskOrchestrator
+from doc_anonymizer.gui_loading_banner import set_loading_banner_state
 
 
 class GuiChatLoaderMixin:
@@ -39,7 +33,6 @@ class GuiChatLoaderMixin:
                 self.chats_loading_pbar,  # type: ignore[attr-defined]
                 active=active,
                 message=msg,
-                before_widget=getattr(self, "chats_filter_bars_anchor", None),
                 progress=prog,
                 worker_slots=worker_slots,
             )
@@ -68,78 +61,41 @@ class GuiChatLoaderMixin:
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
-        is_sync: bool = (
-            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
-        ) and not getattr(self, "_force_async_bg", False)
-        if is_sync:
-            c_files = self.controller.list_chat_export_files(ini_path)
-            c_items = self.controller.load_chat_conversation_filter_items(ini_path)
-            self._apply_loaded_chat_data(ini_path, c_files, c_items)
-            return
-        if getattr(self, "_chats_loading_ini", "") == ini_path:
-            return
-        self._chats_loading_ini = ini_path
         msg_load: str = "Analyse des messageries et courriels en cours..."
         if hasattr(self, "chat_files_summary_var"):
-            sum_var = self.chat_files_summary_var  # type: ignore[attr-defined]
-            sum_var.set(msg_load)
-        self._set_chats_loading_visual(True, msg_load, 0, 0, worker_slots={})
-        bg_fn = getattr(self, "_set_background_task", None)
-        if bg_fn is not None:
-            bg_fn("chats_load", msg_load)
-        self._start_chat_bg_loader(ini_path)
-
-    def _start_chat_bg_loader(self, ini_path: str) -> None:
-        """Démarre le thread secondaire d'inspection des exports chats et mails."""
-        on_prog = make_throttled_ui_progress(
-            self, lambda m, c, t: self._set_chats_loading_visual(True, m, c, t)
+            self.chat_files_summary_var.set(msg_load)  # type: ignore[attr-defined]
+        banner = (
+            {
+                "box": self.chats_loading_box,  # type: ignore[attr-defined]
+                "text_var": self.chats_loading_text_var,  # type: ignore[attr-defined]
+                "pbar": self.chats_loading_pbar,  # type: ignore[attr-defined]
+                "page_key": "chats",
+            }
+            if hasattr(self, "chats_loading_box")
+            else None
         )
 
-        def _on_slots(slots: Dict[int, str]) -> None:
-            """Met à jour les emplacements fixes par thread actif sur l'UI."""
-            if not getattr(self, "_closing", False) and hasattr(self, "after"):
-                try:
-                    self.after(
-                        0,
-                        lambda s=dict(slots): (
-                            update_banner_worker_slots(
-                                self.chats_loading_box,
-                                s,  # type: ignore[attr-defined]
-                            )
-                            if hasattr(self, "chats_loading_box")
-                            else None
-                        ),
-                    )  # type: ignore[attr-defined]
-                except (RuntimeError, tk.TclError):
-                    pass
+        def _worker() -> tuple[List[str], List[Dict[str, Any]]]:
+            """Collecte les sources et conversations du dossier."""
+            c_files = self.controller.list_chat_export_files(ini_path)
+            c_items = self.controller.load_chat_conversation_filter_items(ini_path)
+            return c_files, c_items
 
-        def _bg() -> None:
-            """Inspecte les exports chats hors du thread principal."""
-            EmailArchiveIndexCache.set_progress_callback(on_prog, _on_slots)
-            try:
-                c_files = self.controller.list_chat_export_files(ini_path)
-                c_items = self.controller.load_chat_conversation_filter_items(ini_path)
-            except Exception:
-                c_files, c_items = [], []
-            finally:
-                EmailArchiveIndexCache.set_progress_callback(None, None)
+        def _done(res: Any) -> None:
+            """Applique les résultats sur le thread principal."""
+            c_files, c_items = res if isinstance(res, tuple) else (list(), list())
+            self._apply_loaded_chat_data(ini_path, c_files, c_items)
 
-            def _ui() -> None:
-                """Finalise le chargement sur le thread Tkinter."""
-                self._chats_loading_ini = ""
-                self._set_chats_loading_visual(False)
-                bg_fn = getattr(self, "_set_background_task", None)
-                if bg_fn is not None:
-                    bg_fn("chats_load", "")
-                self._apply_loaded_chat_data(ini_path, c_files, c_items)
-
-            if not getattr(self, "_closing", False) and hasattr(self, "after"):
-                try:
-                    self.after(0, _ui)  # type: ignore[attr-defined]
-                except (RuntimeError, tk.TclError):
-                    pass
-
-        threading.Thread(target=_bg, daemon=True).start()
+        GuiAsyncTaskOrchestrator.run_workspace_task(
+            self,
+            task_key="chats_load",
+            ini_path=ini_path,
+            loading_msg=msg_load,
+            worker_fn=_worker,
+            apply_fn=_done,
+            banner_widgets=banner,
+            track_email_progress=True,
+        )
 
     def _persist_chat_filter_now(self) -> None:
         """Sauvegarde immédiatement la sélection des conversations."""

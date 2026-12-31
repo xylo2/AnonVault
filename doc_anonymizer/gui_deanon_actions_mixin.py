@@ -3,11 +3,10 @@
 """Actions de désanonymisation et génération de requête IA de suivi (Étape 9)."""
 
 import os
-import sys
-import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from typing import Any, Dict, List
+from doc_anonymizer.gui_async_tasks import GuiAsyncTaskOrchestrator
 from doc_anonymizer.gui_deanon_table_helpers import (
     render_deanon_treeview,
     sync_deanon_row_selection,
@@ -62,8 +61,8 @@ class GuiDeanonActionsMixin:
 
     def _clear_deanon_files(self) -> None:
         """Vide la liste des fichiers IA sélectionnés."""
-        self.deanon_files = []  # type: ignore[attr-defined]
-        self.deanon_proposals = []  # type: ignore[attr-defined]
+        self.deanon_files = list()  # type: ignore[attr-defined]
+        self.deanon_proposals = list()  # type: ignore[attr-defined]
         f_var = self.deanon_files_var  # type: ignore[attr-defined]
         f_var.set("Aucun document IA sélectionné pour le moment.")
         edit_var = self.deanon_edit_val_var  # type: ignore[attr-defined]
@@ -79,9 +78,6 @@ class GuiDeanonActionsMixin:
     ) -> None:
         """Applique les propositions de désanonymisation sur le thread UI."""
         self._deanon_analyzing = False
-        bg_fn = getattr(self, "_set_background_task", None)
-        if bg_fn is not None:
-            bg_fn("deanon_scan", "")
         if getattr(self, "_closing", False) or ini_path != self.current_ini_var.get():
             return
         if err_msg:
@@ -104,62 +100,51 @@ class GuiDeanonActionsMixin:
     def _run_deanon_analysis(self) -> None:
         """Analyse les fichiers IA en arrière-plan et remplit le tableau."""
         ini_path: str = self.current_ini_var.get()
-        files_list: List[str] = getattr(self, "deanon_files", [])
+        files_list: List[str] = getattr(self, "deanon_files", list())
         if not ini_path or not files_list or getattr(self, "_deanon_analyzing", False):
             return
         files_snap: List[str] = list(files_list)
-        is_sync: bool = (
-            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
-        ) and not getattr(self, "_force_async_bg", False)
-        if is_sync:
+        if not GuiAsyncTaskOrchestrator.is_sync_mode(self):
+            self._deanon_analyzing = True
+            self.status_var.set("Analyse des documents IA en cours...")
+
+        def _worker() -> tuple[List[Dict[str, Any]], List[str], str]:
+            """Exécute l'analyse de désanonymisation hors du thread graphique."""
             try:
                 props, _, arch = self.controller.analyze_ai_files_for_deanonymization(
                     ini_path, files_snap
                 )
-                self._apply_deanon_analysis_result(ini_path, props, arch)
+                return props, arch, ""
             except Exception as exc:
-                self._apply_deanon_analysis_result(ini_path, [], files_snap, str(exc))
-            return
-        self._deanon_analyzing = True
-        self.status_var.set("Analyse des documents IA en cours...")
-        bg_fn = getattr(self, "_set_background_task", None)
-        if bg_fn is not None:
-            bg_fn("deanon_scan", "Analyse des documents IA...")
-        threading.Thread(
-            target=lambda: self._run_deanon_bg_worker(ini_path, files_snap), daemon=True
-        ).start()
+                return list(), files_snap, str(exc)
 
-    def _run_deanon_bg_worker(self, ini_path: str, files_snap: List[str]) -> None:
-        """Exécute l'analyse de désanonymisation hors du thread graphique."""
-        try:
-            props, _, arch = self.controller.analyze_ai_files_for_deanonymization(
-                ini_path, files_snap
+        def _done(res: Any) -> None:
+            """Restitue les propositions sur le thread principal."""
+            props, arch, err = (
+                res if isinstance(res, tuple) else (list(), files_snap, "")
             )
-            err = ""
-        except Exception as exc:
-            props, arch, err = [], files_snap, str(exc)
-        if not getattr(self, "_closing", False) and hasattr(self, "after"):
-            try:
-                self.after(
-                    0,
-                    lambda: self._apply_deanon_analysis_result(
-                        ini_path, props, arch, err
-                    ),
-                )  # type: ignore[attr-defined]
-            except (RuntimeError, tk.TclError):
-                pass
+            self._apply_deanon_analysis_result(ini_path, props, arch, err)
+
+        GuiAsyncTaskOrchestrator.run_workspace_task(
+            self,
+            task_key="deanon_scan",
+            ini_path=ini_path,
+            loading_msg="Analyse des documents IA...",
+            worker_fn=_worker,
+            apply_fn=_done,
+        )
 
     def _render_deanon_tree(self) -> None:
         """Affiche les propositions de désanonymisation dans le tableau."""
         tree = getattr(self, "deanon_tree", None)
         if tree is not None:
-            props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", [])
+            props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", list())
             render_deanon_treeview(tree, props)
 
     def _on_deanon_row_selected(self, _event: object = None) -> None:
         """Met à jour les choix probables de la ligne sélectionnée."""
         tree = self.deanon_tree  # type: ignore[attr-defined]
-        props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", [])
+        props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", list())
         edit_var = self.deanon_edit_val_var  # type: ignore[attr-defined]
         alt_var = self.deanon_alt_var  # type: ignore[attr-defined]
         combo = getattr(self, "combo_deanon_alts", None)
@@ -184,7 +169,7 @@ class GuiDeanonActionsMixin:
         idx: int = int(next(iter(sel)))
         edit_var = self.deanon_edit_val_var  # type: ignore[attr-defined]
         new_val: str = edit_var.get().strip()
-        props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", [])
+        props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", list())
         if 0 <= idx < len(props):
             props[idx]["proposed"] = new_val
             props[idx]["apply"] = bool(new_val)
@@ -196,7 +181,7 @@ class GuiDeanonActionsMixin:
     def _toggle_deanon_row_apply(self) -> None:
         """Active ou désactive en lot toutes les lignes sélectionnées."""
         tree = self.deanon_tree  # type: ignore[attr-defined]
-        props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", [])
+        props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", list())
         valid: List[int] = [
             int(s)
             for s in tree.selection()
@@ -211,12 +196,12 @@ class GuiDeanonActionsMixin:
     def _export_deanonymized_files(self) -> None:
         """Génère les documents restitués suffixés '_nominatif'."""
         ini_path: str = self.current_ini_var.get()
-        files_list: List[str] = getattr(self, "deanon_files", [])
+        files_list: List[str] = getattr(self, "deanon_files", list())
         if not ini_path or not files_list:
             messagebox.showwarning("Aucun fichier", "Ajoutez d'abord un document IA.")
             return
         try:
-            props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", [])
+            props: List[Dict[str, Any]] = getattr(self, "deanon_proposals", list())
             exported, out_dir = self.controller.export_deanonymized_ai_files(
                 ini_path, files_list, props
             )
@@ -245,7 +230,7 @@ class GuiDeanonActionsMixin:
         paths: Dict[str, str] = self.controller.resolve_workspace_paths(ini_path)
         raw_ai: str = "\n\n".join(
             DocumentDeanonymizer.read_document_text(fp)
-            for fp in getattr(self, "deanon_files", [])
+            for fp in getattr(self, "deanon_files", list())
             if os.path.isfile(fp)
         )
         batches: List[str] = AiFollowupPromptBuilder.list_recent_batch_files(

@@ -5,13 +5,12 @@
 
 import os
 import subprocess
-import sys
-import threading
 import time
 import tkinter as tk
 from tkinter import messagebox
 from typing import Any, Optional
 from desktop_app_kit import set_ui_font_scale, theme as _dak_theme
+from doc_anonymizer.gui_async_tasks import GuiAsyncTaskOrchestrator
 from doc_anonymizer.gui_dialogs import ExportGuideDialog
 from doc_anonymizer.gui_shortcuts_helper import (
     bind_global_window_shortcuts,
@@ -111,27 +110,16 @@ class GuiWindowLifecycleMixin:
         if (now - me._last_focus_refresh_ts) < 2.0:
             return
         me._last_focus_refresh_ts = now
-        is_sync: bool = (
-            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
-        ) and not getattr(self, "_force_async_bg", False)
-        if is_sync:
-            if self._has_workspace_sources_changed_on_focus(ini_path):
-                self._apply_focus_refresh_ui(ini_path)
-            return
-
-        def _worker() -> None:
-            """Calcule la signature des sources sans bloquer l'interface."""
-            try:
-                changed: bool = self._has_workspace_sources_changed_on_focus(ini_path)
-            except Exception:
-                changed = False
-            if changed and not self._closing and hasattr(self, "after"):
-                try:
-                    me.after(0, lambda: self._apply_focus_refresh_ui(ini_path))
-                except (RuntimeError, tk.TclError):
-                    pass
-
-        threading.Thread(target=_worker, daemon=True).start()
+        GuiAsyncTaskOrchestrator.run_workspace_task(
+            self,
+            task_key="focus_check",
+            ini_path=ini_path,
+            loading_msg="",
+            worker_fn=lambda: self._has_workspace_sources_changed_on_focus(ini_path),
+            apply_fn=lambda changed: (
+                self._apply_focus_refresh_ui(ini_path) if changed else None
+            ),
+        )
 
     def _focus_contact_search(self, _event: object = None) -> str:
         """Place le curseur dans la barre de recherche de l'écran actif."""

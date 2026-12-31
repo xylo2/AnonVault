@@ -11,6 +11,7 @@ from doc_anonymizer.chat_filter_helpers import (
     inspect_chat_metadata,
 )
 from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
+from doc_anonymizer.disk_cache_base import JsonDiskCacheStore
 from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
 from doc_anonymizer.email_archive_scanner import EmailArchiveIndexCache
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
@@ -55,29 +56,14 @@ class ChatFilterManager:
 
     def find_all_chat_files(self) -> List[str]:
         """Liste tous les exports de messageries et courriels (internes et liés)."""
-        found: List[str] = []
-        seen: Set[str] = set()
-        for base in (self.sources_dir, self.chat_exports_dir):
-            if not os.path.isdir(base):
-                continue
-            for root_p, dirs, files in os.walk(base):
-                dirs[:] = [d for d in sorted(dirs) if not d.startswith(".")]
-                for fn in sorted(files):
-                    if fn.startswith("."):
-                        continue
-                    fp: str = os.path.normpath(os.path.join(root_p, fn))
-                    norm_k: str = os.path.normcase(fp)
-                    if norm_k not in seen and self.is_messaging_or_email_file(fp):
-                        seen.add(norm_k)
-                        found.append(fp)
-        ws_root: str = os.path.dirname(os.path.abspath(self.audits_dir))
-        linked_files, _ = LinkedSourcesManager(ws_root).expand_linked_files(set())
-        for fp in linked_files:
-            norm_k = os.path.normcase(fp)
-            if norm_k not in seen and self.is_messaging_or_email_file(fp):
-                seen.add(norm_k)
-                found.append(fp)
-        return sorted(found)
+        effective_paths: Dict[str, str] = {
+            **self.paths,
+            "sources_dir": self.sources_dir,
+            "workspace_root": os.path.dirname(os.path.abspath(self.audits_dir)),
+        }
+        return LinkedSourcesManager.list_active_workspace_files(
+            effective_paths, predicate=self.is_messaging_or_email_file
+        )
 
     def list_export_files(self) -> List[str]:
         """Alias vers find_all_chat_files."""
@@ -112,14 +98,7 @@ class ChatFilterManager:
 
     def _compute_chat_files_signature(self, chat_files: List[str]) -> List[List[Any]]:
         """Calcule la signature [chemin, taille, mtime_ns] des sources messagerie."""
-        sig: List[List[Any]] = []
-        for fp in sorted(chat_files):
-            try:
-                st = os.stat(fp)
-                sig.append([os.path.abspath(fp), int(st.st_size), int(st.st_mtime_ns)])
-            except OSError:
-                continue
-        return sig
+        return JsonDiskCacheStore.compute_files_signature(chat_files)
 
     def _load_whitelist_json(self, filename: str) -> Optional[Set[str]]:
         """Charge un fichier JSON de titres/sujets autorisés normalisés."""
@@ -169,13 +148,13 @@ class ChatFilterManager:
         chat_titles = self._load_whitelist_json("whitelist_chats.json")
         mail_subjects = self._load_whitelist_json("whitelist_email_subjects.json")
         allowed_emails = self._load_allowed_emails_from_step2()
-        result: List[Dict[str, Any]] = []
+        result: List[Dict[str, Any]] = list()
         for entry in raw_items:
             if not isinstance(entry, dict):
                 continue
             is_mail: bool = str(entry.get("platform") or "") == "Email"
             if is_mail and allowed_emails is not None:
-                th_mails = {str(m).lower() for m in entry.get("emails", [])}
+                th_mails = {str(m).lower() for m in entry.get("emails", list())}
                 if th_mails and not (th_mails & allowed_emails):
                     continue
             norm_t: str = DocumentTextUtils.normalize_word(
@@ -190,29 +169,15 @@ class ChatFilterManager:
         """Charge les conversations et fils e-mails depuis le cache ou le disque."""
         chat_files: List[str] = self.find_all_chat_files()
         sig: List[List[Any]] = self._compute_chat_files_signature(chat_files)
-        if sig and os.path.isfile(self.cache_file):
-            try:
-                with open(self.cache_file, "r", encoding="utf-8") as f_c:
-                    cached = json.load(f_c)
-                if (
-                    isinstance(cached, dict)
-                    and cached.get("signature") == sig
-                    and isinstance(cached.get("metas"), list)
-                ):
-                    return self._apply_filters_and_decisions(cached["metas"])
-            except (OSError, json.JSONDecodeError):
-                pass
+        cached_metas = JsonDiskCacheStore.load_valid_entry(
+            self.cache_file, "signature", sig, "metas"
+        )
+        if isinstance(cached_metas, list):
+            return self._apply_filters_and_decisions(cached_metas)
         raw_items = self._build_raw_items(chat_files)
-        try:
-            os.makedirs(self.audits_dir, exist_ok=True)
-            DocumentTextUtils.atomic_write_text(
-                self.cache_file,
-                json.dumps(
-                    {"signature": sig, "metas": raw_items}, ensure_ascii=False, indent=2
-                ),
-            )
-        except OSError:
-            pass
+        JsonDiskCacheStore.write_json_atomic(
+            self.cache_file, {"signature": sig, "metas": raw_items}, indent=2
+        )
         return self._apply_filters_and_decisions(raw_items)
 
     def build_chat_filter_items(self) -> List[Dict[str, Any]]:
@@ -221,8 +186,8 @@ class ChatFilterManager:
 
     def save_conversation_filter_selection(self, items: List[Dict[str, Any]]) -> int:
         """Sauvegarde les chats et fils e-mails sélectionnés en JSON."""
-        kept_chats: List[str] = []
-        kept_mails: List[str] = []
+        kept_chats: List[str] = list()
+        kept_mails: List[str] = list()
         seen_c: Set[str] = set()
         seen_m: Set[str] = set()
         for it in items:
@@ -239,14 +204,15 @@ class ChatFilterManager:
             elif norm_t not in seen_c:
                 seen_c.add(norm_t)
                 kept_chats.append(title)
-        os.makedirs(self.paths["contacts_dir"], exist_ok=True)
-        DocumentTextUtils.atomic_write_text(
+        JsonDiskCacheStore.write_json_atomic(
             os.path.join(self.paths["contacts_dir"], "whitelist_chats.json"),
-            json.dumps(kept_chats, ensure_ascii=False, indent=2),
+            kept_chats,
+            indent=2,
         )
-        DocumentTextUtils.atomic_write_text(
+        JsonDiskCacheStore.write_json_atomic(
             os.path.join(self.paths["contacts_dir"], "whitelist_email_subjects.json"),
-            json.dumps(kept_mails, ensure_ascii=False, indent=2),
+            kept_mails,
+            indent=2,
         )
         return len(kept_chats) + len(kept_mails)
 

@@ -3,7 +3,7 @@
 """Découverte dynamique et chargement des contacts pour l'étape 2."""
 
 import os
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Set, Tuple
 from doc_anonymizer.contact_catalog_parser import (
     build_person_initial_alias,
     normalize_phone_identifier,
@@ -25,29 +25,7 @@ class ContactLiveDiscoveryLoader:
     @staticmethod
     def list_workspace_source_files(paths: Dict[str, str]) -> List[str]:
         """Énumère les fichiers sources internes et référencés du dossier."""
-        found: List[str] = []
-        seen: Set[str] = set()
-        src_d: str = paths.get("sources_dir", "")
-        if src_d and os.path.isdir(src_d):
-            for root_p, dirs, files in os.walk(src_d):
-                dirs[:] = [d for d in sorted(dirs) if not d.startswith(".")]
-                for fn in sorted(files):
-                    if not fn.startswith("."):
-                        fp: str = os.path.normpath(os.path.join(root_p, fn))
-                        nk: str = os.path.normcase(fp)
-                        if nk not in seen:
-                            seen.add(nk)
-                            found.append(fp)
-        ws_root: str = paths.get("workspace_root") or os.path.dirname(
-            paths["contacts_dir"]
-        )
-        linked_files, _ = LinkedSourcesManager(ws_root).expand_linked_files(set())
-        for fp in linked_files:
-            nk = os.path.normcase(fp)
-            if nk not in seen:
-                seen.add(nk)
-                found.append(fp)
-        return found
+        return LinkedSourcesManager.list_active_workspace_files(paths)
 
     @classmethod
     def inject_from_sms_and_chats(
@@ -150,7 +128,7 @@ class ContactLiveDiscoveryLoader:
             grouped[f"disc|Chat découvert|{p_name}|{alias_c}"] = {
                 "display_name": p_name,
                 "alias": alias_c,
-                "identifiers": [],
+                "identifiers": list(),
                 "source_origin": "Chat découvert",
                 "is_discovered": True,
             }
