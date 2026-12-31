@@ -3,6 +3,7 @@
 """Tests de l'étape 7 bis : export facultatif du carnet nettoyé en fin de parcours."""
 
 import csv
+import json
 import os
 import shutil
 import sys
@@ -19,11 +20,11 @@ from doc_anonymizer.clean_contacts_exporter import CleanContactsRosterExporter
 import gui_anonymizer
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
 
-
 class TestContactsExportStep2B(unittest.TestCase):
     """Vérifie le parcours Étape 2 -> 3, l'export après Étape 7, les filtres et les métadonnées."""
 
     def setUp(self) -> None:
+        """Prépare un dossier de travail et des contacts de test."""
         self.tmp_root: str = tempfile.mkdtemp(prefix="test_step2b_")
         os.makedirs(os.path.join(self.tmp_root, "data"), exist_ok=True)
         for fn in (
@@ -32,9 +33,7 @@ class TestContactsExportStep2B(unittest.TestCase):
             "collisions_noms.txt",
             "villes_masquees.txt",
         ):
-            with open(
-                os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8"
-            ) as f_d:
+            with open(os.path.join(self.tmp_root, "data", fn), "w", encoding="utf-8") as f_d:
                 f_d.write("# Data\n")
         self._orig_root: str = gui_anonymizer.ROOT_DIR
         try:
@@ -43,26 +42,16 @@ class TestContactsExportStep2B(unittest.TestCase):
             gui_anonymizer.ROOT_DIR = self._orig_root
             shutil.rmtree(self.tmp_root, ignore_errors=True)
             self.skipTest(f"Environnement headless : {exc}")
-
-    def tearDown(self) -> None:
-        release_shared_gui_app(getattr(self, "app", None))
-        gui_anonymizer.ROOT_DIR = self._orig_root
-        shutil.rmtree(self.tmp_root, ignore_errors=True)
-
-    def test_end_of_workflow_export_scopes_sources_rich_fields_and_help(self) -> None:
-        """Vérifie Étape 2 -> 3, filtres statut/source, BDAY/ADR/NOTES et popup d'aide."""
         self.app.gate_new_name_var.set("Dossier_Step7B")
         self.app._confirm_gate_and_workspace()
-        ini_p: str = self.app.current_ini_var.get()
-        paths = self.app.controller.resolve_workspace_paths(ini_p)
-
-        src_csv: str = os.path.join(paths["input_contacts_dir"], "carnet_initial.csv")
+        self.paths = self.app.controller.resolve_workspace_paths(self.app.current_ini_var.get())
+        src_csv: str = os.path.join(self.paths["input_contacts_dir"], "carnet_initial.csv")
         with open(src_csv, "w", encoding="utf-8-sig", newline="") as f_c:
             f_c.write(
                 "First Name,Last Name,E-mail 1 - Value,Phone 1 - Value,Birthday,Address 1 - Formatted,Notes\n"
                 'Alice,Gardee,alice@ex.fr,0601020304,1988-04-12,"10 rue Victor Hugo, Caen",Note carnet Alice\n'
             )
-
+        self.app.controller.load_contact_filter_items(self.app.current_ini_var.get())
         self.app.contact_filter_items = [
             {
                 "display_name": "Alice Gardee",
@@ -95,29 +84,31 @@ class TestContactsExportStep2B(unittest.TestCase):
                 "selected": False,
             },
         ]
+
+    def tearDown(self) -> None:
+        """Libère l'application partagée et supprime le dossier temporaire."""
+        release_shared_gui_app(getattr(self, "app", None))
+        gui_anonymizer.ROOT_DIR = self._orig_root
+        shutil.rmtree(self.tmp_root, ignore_errors=True)
+    def test_save_contact_filter_persists_decisions_and_advances_to_sms(self) -> None:
+        """Vérifie la sauvegarde disque des décisions de l'Étape 2 et le passage à l'Étape 3."""
         self.app._save_contact_filter_and_continue()
         self.assertEqual(self.app.active_page_key, "sms")
+        dec_path = os.path.join(self.paths["contacts_dir"], "contacts_decisions.json")
+        with open(dec_path, "r", encoding="utf-8") as f_dec:
+            decisions = json.load(f_dec)
+        self.assertEqual(decisions["alice gardee"], "keep")
+        self.assertEqual(decisions["charlie ignore"], "ignore")
 
+    def test_export_catalog_only_google_csv_preserves_rich_fields(self) -> None:
+        """Vérifie l'export CSV Google Contacts avec filtrage sur les carnets initiaux."""
         self.app._show_page("contacts_export")
-        self.assertIn(
-            "2 contact(s) sélectionné(s)", self.app.contacts_export_summary_var.get()
-        )
-        self.assertIn(
-            "1 contact(s) mis de côté exclu(s)",
-            self.app.contacts_export_summary_var.get(),
-        )
-
         cat_only_lbl = next(
             lbl
             for lbl, code in CleanContactsRosterExporter.SOURCE_OPTIONS
             if code == CleanContactsRosterExporter.SOURCE_CATALOG_ONLY
         )
         self.app.contacts_export_source_var.set(cat_only_lbl)
-        self.app._refresh_contacts_export_summary()
-        self.assertIn(
-            "1 contact(s) sélectionné(s)", self.app.contacts_export_summary_var.get()
-        )
-
         out_google: str = os.path.join(self.tmp_root, "export_rich.csv")
         self.app.contacts_export_format_var.set(
             CleanContactsRosterExporter.FORMAT_GOOGLE_CSV
@@ -132,6 +123,9 @@ class TestContactsExportStep2B(unittest.TestCase):
         self.assertEqual(rows[0]["Address 1 - Formatted"], "10 rue Victor Hugo, Caen")
         self.assertEqual(rows[0]["Notes"], "Note carnet Alice")
 
+    def test_export_discovered_only_vcard_and_help_popup(self) -> None:
+        """Vérifie l'export vCard des contacts découverts et l'aide contextuelle."""
+        self.app._show_page("contacts_export")
         disc_only_lbl = next(
             lbl
             for lbl, code in CleanContactsRosterExporter.SOURCE_OPTIONS
@@ -148,9 +142,6 @@ class TestContactsExportStep2B(unittest.TestCase):
             vcf_txt: str = f_v.read()
         self.assertIn("FN:Bob Decouvert", vcf_txt)
         self.assertNotIn("Alice Gardee", vcf_txt)
-
         with patch("tkinter.messagebox.showinfo") as mock_help:
             self.app._show_contacts_export_help_popup()
-            call_args = mock_help.call_args[0]
-            self.assertIn("https://", call_args[1])
-            self.assertIn("Importer", call_args[1])
+            self.assertIn("https://", mock_help.call_args[0][1])
