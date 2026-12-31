@@ -77,7 +77,9 @@ def _extract_single_with_notice(
         )
     finally:
         with slot_ctx["lock"]:
-            slot_ctx["slots"].pop(slot_idx, None)
+            slot_ctx["slots"][slot_idx] = (
+                f"[Thread {slot_idx + 1}] Travaux terminés sur cette partie"
+            )
             slot_ctx["busy"].discard(slot_idx)
             _emit_slots_snapshot(slot_ctx)
 
@@ -170,6 +172,7 @@ def extract_sources_parallel(
         }
         total_gen: int = _drain_extraction_futures(futs, total_f, anonymizer)
         executor.shutdown(wait=True)
+        print(f"[WORKER_SLOTS] {json.dumps({})}", flush=True)
     except KeyboardInterrupt:
         stop_event.set()
         executor.shutdown(wait=False, cancel_futures=True)

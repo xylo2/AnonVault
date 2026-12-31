@@ -114,7 +114,9 @@ class EmailArchiveIndexCache:
 
     @classmethod
     def inspect_cached(cls, workspace_root: str, file_path: str) -> Dict[str, Any]:
-        """Retourne l'index {contacts, threads} depuis le cache ou DocumentExtractor."""
+        """
+        Retourne l'index {contacts, threads} depuis le cache SHA-256 ou l'extracteur.
+        """
         empty: Dict[str, Any] = {
             "contacts": {},
             "contact_counts": {},
@@ -123,7 +125,7 @@ class EmailArchiveIndexCache:
         }
         if not cls.is_email_archive(file_path):
             return empty
-        sig = JsonDiskCacheStore.file_stat_tuple(file_path)
+        sig = JsonDiskCacheStore.file_sha256_tuple(file_path)
         if sig is None:
             return empty
         cache_path: str = os.path.join(
@@ -158,19 +160,24 @@ class EmailArchiveIndexCache:
 
     @classmethod
     def _emit_parallel_step(cls, ctx: Dict[str, Any], detail_msg: str) -> None:
-        """Émet les emplacements fixes et la progression globale monotone."""
+        """Émet les emplacements ordonnés et le pourcentage global pondéré."""
         with ctx["lock"]:
             done_cnt: int = len(ctx["done_labels"])
-            snap_slots = dict(ctx["slot_texts"])
-        total_targets: int = ctx["total_targets"]
+            partials: float = sum(ctx["slot_ratios"].values())
+            snap_slots = {k: ctx["slot_texts"][k] for k in sorted(ctx["slot_texts"])}
+        total_targets: int = max(1, int(ctx["total_targets"]))
+        weighted_cur: int = min(
+            total_targets * 100, int(round((done_cnt + partials) * 100))
+        )
+        weighted_tot: int = total_targets * 100
+        global_pct: int = min(100, int(round((weighted_cur * 100) / weighted_tot)))
         if callable(ctx["slots_cb"]):
             ctx["slots_cb"](snap_slots)
         if callable(ctx["parent_cb"]):
-            ctx["parent_cb"](
-                f"[{done_cnt}/{total_targets}] {detail_msg}",
-                done_cnt,
-                total_targets,
+            title = (
+                f"Indexation des archives ({done_cnt}/{total_targets} — {global_pct} %)"
             )
+            ctx["parent_cb"](title, weighted_cur, weighted_tot)
 
     @classmethod
     def _inspect_parallel_worker(
@@ -180,10 +187,12 @@ class EmailArchiveIndexCache:
         slot_idx: int = cls._alloc_slot(ctx["lock"], ctx["busy_slots"], ctx["workers"])
         fname: str = os.path.basename(fp)
 
-        def _wrapped_cb(msg: str, _cur: int = 0, _tot: int = 0) -> None:
-            """Met à jour l'emplacement du thread et la progression globale."""
+        def _wrapped_cb(msg: str, cur: int = 0, tot: int = 0) -> None:
+            """Met à jour l'emplacement du thread et son avancement interne."""
             with ctx["lock"]:
                 ctx["slot_texts"][slot_idx] = f"[Thread {slot_idx + 1}] {msg}"
+                if tot > 0:
+                    ctx["slot_ratios"][slot_idx] = min(0.99, max(0.0, cur / float(tot)))
             cls._emit_parallel_step(ctx, msg)
 
         cls.set_progress_callback(_wrapped_cb)
@@ -195,9 +204,12 @@ class EmailArchiveIndexCache:
         with ctx["lock"]:
             tot_m: int = int(meta.get("total_messages", 0) or 0)
             ctx["done_labels"].append(f"✓ {fname} ({tot_m} msgs)")
-            ctx["slot_texts"].pop(slot_idx, None)
+            ctx["slot_ratios"].pop(slot_idx, None)
+            ctx["slot_texts"][slot_idx] = (
+                f"[Thread {slot_idx + 1}] Travaux terminés sur cette partie"
+            )
             ctx["busy_slots"].discard(slot_idx)
-        cls._emit_parallel_step(ctx, "Finalisation...")
+        cls._emit_parallel_step(ctx, "Consolidation des index...")
         return meta
 
     @classmethod
@@ -213,6 +225,7 @@ class EmailArchiveIndexCache:
             "lock": threading.Lock(),
             "busy_slots": set(),
             "slot_texts": {},
+            "slot_ratios": {},
             "done_labels": list(),
             "workers": workers,
             "total_targets": len(targets),

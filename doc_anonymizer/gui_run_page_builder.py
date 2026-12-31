@@ -2,11 +2,15 @@
 # Copyright (C) 2026 Utilisateur_A
 """Construction visuelle et mise à jour de l'encadré d'avancement (Étape 6)."""
 
+import time
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict, List, Tuple
-from doc_anonymizer.gui_loading_banner import MAX_WORKER_SLOTS
 from desktop_app_kit import register_scalable_font, scaled_size
+from doc_anonymizer.gui_loading_banner import (
+    BANNER_MIN_REFRESH_INTERVAL,
+    MAX_WORKER_SLOTS,
+)
 from doc_anonymizer.gui_table_utils import bind_responsive_wraplength
 
 PROGRESS_STATE_PALETTE: Dict[str, Tuple[str, str, str, str]] = {
@@ -17,13 +21,21 @@ PROGRESS_STATE_PALETTE: Dict[str, Tuple[str, str, str, str]] = {
 
 
 def update_run_worker_slots(host: Any, slots: Dict[int, str]) -> None:
-    """Met à jour les emplacements fixes par thread actif à l'Étape 6."""
+    """Met à jour les emplacements fixes en ordre croissant (Thread 1 -> 4)."""
     slot_vars: List[tk.StringVar] = getattr(host, "run_worker_slot_vars", [])
     slot_labels: List[tk.Label] = getattr(host, "run_worker_slot_labels", [])
     if not slot_vars or not slot_labels:
         return
-    for idx, (s_var, lbl) in enumerate(zip(slot_vars, slot_labels)):
-        text_val: str = slots.get(idx, "")
+    now: float = time.monotonic()
+    last_ts: float = float(getattr(host, "_last_run_slots_refresh", 0.0))
+    has_active: bool = any(bool(v) for v in slots.values())
+    if has_active and (now - last_ts) < BANNER_MIN_REFRESH_INTERVAL:
+        return
+    setattr(host, "_last_run_slots_refresh", now)
+    for idx in range(min(MAX_WORKER_SLOTS, len(slot_vars))):
+        s_var = slot_vars[idx]
+        lbl = slot_labels[idx]
+        text_val: str = str(slots.get(idx, "") or "")
         if text_val:
             if s_var.get() != text_val:
                 s_var.set(text_val)
@@ -55,7 +67,7 @@ def _sync_progress_box_colors(box: tk.Frame, lbl_badge: tk.Label, state: str) ->
 def update_run_progress_visual(
     host: Any, badge: str, detail: str, pct: int, state: str = "running"
 ) -> None:
-    """Met à jour le bandeau d'avancement contrasté de l'Étape 6."""
+    """Met à jour le bandeau d'avancement et le replie intégralement à la fin."""
     if (lbl_var := getattr(host, "run_progress_label_var", None)) is not None:
         lbl_var.set(detail)
     if (badge_var := getattr(host, "run_phase_badge_var", None)) is not None:
@@ -64,8 +76,21 @@ def update_run_progress_visual(
         pct_var.set(f"{max(0, min(100, int(pct)))} %")
     box = getattr(host, "run_progress_box", None)
     lbl_badge = getattr(host, "lbl_run_phase_badge", None)
-    if box is not None and lbl_badge is not None:
-        _sync_progress_box_colors(box, lbl_badge, state)
+    if box is None:
+        return
+    if state == "running":
+        if not box.winfo_ismapped():
+            anchor = getattr(host, "run_progress_anchor", None)
+            if anchor is not None and anchor.winfo_ismapped():
+                box.pack(fill="x", pady=(2, 10), before=anchor)
+            else:
+                box.pack(fill="x", pady=(2, 10))
+        if lbl_badge is not None:
+            _sync_progress_box_colors(box, lbl_badge, state)
+    else:
+        update_run_worker_slots(host, {})
+        if box.winfo_ismapped():
+            box.pack_forget()
 
 
 def _build_progress_header_row(host: Any, box: tk.Frame) -> None:
@@ -112,7 +137,7 @@ def _build_progress_header_row(host: Any, box: tk.Frame) -> None:
 
 
 def build_run_progress_panel(host: Any, card: tk.Frame) -> None:
-    """Construit un bandeau d'avancement unifié avec emplacements par thread."""
+    """Construit un bandeau d'avancement unifié masqué tant qu'inactif."""
     box = tk.Frame(
         card,
         bg="#f8fafc",
@@ -121,7 +146,6 @@ def build_run_progress_panel(host: Any, card: tk.Frame) -> None:
         padx=12,
         pady=10,
     )
-    box.pack(fill="x", pady=(2, 10))
     host.run_progress_box = box
     _build_progress_header_row(host, box)
     bind_responsive_wraplength(

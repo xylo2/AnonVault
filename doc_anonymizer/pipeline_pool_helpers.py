@@ -7,7 +7,7 @@ import json
 import multiprocessing
 import os
 import threading
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Set, Tuple
 from doc_anonymizer.anonymization_runner import DocumentAnonymizationRunner
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.parallel_anon_worker import (
@@ -114,6 +114,59 @@ def commit_parallel_worker_item(
     anonymizer._commit_anonymized_result((norm_p, raw_txt, anon_txt, anon_hdr, f_stats))
 
 
+def _emit_anon_worker_slots(
+    pending_futs: Set[Any],
+    fut_to_slot: Dict[Any, Tuple[int, str]],
+    max_workers: int,
+) -> None:
+    """Émet l'état ordonné des workers d'anonymisation en direct."""
+    active_by_slot: Dict[int, str] = {}
+    for fut in pending_futs:
+        slot_idx, fname = fut_to_slot[fut]
+        active_by_slot[slot_idx] = f"[Thread {slot_idx + 1}] Anonymisation {fname}"
+    snap: Dict[str, str] = {}
+    for idx in range(max_workers):
+        snap[str(idx)] = active_by_slot.get(
+            idx, f"[Thread {idx + 1}] Travaux terminés sur cette partie"
+        )
+    print(f"[WORKER_SLOTS] {json.dumps(snap, ensure_ascii=False)}", flush=True)
+
+
+def _drain_anon_futures(
+    anonymizer: DocumentAnonymizationRunner,
+    fut_map: Dict[Any, str],
+    fut_to_slot: Dict[Any, Tuple[int, str]],
+    workers: int,
+    stop_event: threading.Event,
+    on_stats: Callable[[DocumentAnonymizationRunner], None],
+) -> int:
+    """Collecte les résultats des workers d'anonymisation au fil de l'eau."""
+    total_pending: int = len(fut_map)
+    processed_count: int = 0
+    pending_futs = set(fut_map.keys())
+    _emit_anon_worker_slots(pending_futs, fut_to_slot, workers)
+    while pending_futs and not stop_event.is_set():
+        done_b, pending_futs = wait(
+            pending_futs, timeout=0.2, return_when=FIRST_COMPLETED
+        )
+        for fut in done_b:
+            idx: int = total_pending - len(pending_futs)
+            print(
+                f"    [Anonymisation {idx}/{total_pending}] "
+                f"{os.path.basename(fut_map[fut])}",
+                flush=True,
+            )
+            res_item = fut.result()
+            if res_item is not None:
+                commit_parallel_worker_item(anonymizer, res_item)
+                processed_count += 1
+            on_stats(anonymizer)
+        if done_b:
+            _emit_anon_worker_slots(pending_futs, fut_to_slot, workers)
+    print(f"[WORKER_SLOTS] {json.dumps({})}", flush=True)
+    return processed_count
+
+
 def run_mp_anonymization_pool(
     config: PipelineConfig,
     anonymizer: DocumentAnonymizationRunner,
@@ -123,10 +176,9 @@ def run_mp_anonymization_pool(
     on_stats: Callable[[DocumentAnonymizationRunner], None],
 ) -> int:
     """Exécute le masquage en parallèle sur un pool de processus."""
-    total_pending: int = len(pending_files)
-    processed_count: int = 0
+    workers: int = max(1, min(4, int(cpu_workers)))
     pool = ProcessPoolExecutor(
-        max_workers=cpu_workers,
+        max_workers=workers,
         mp_context=multiprocessing.get_context("spawn"),
         initializer=init_anon_worker,
         initargs=(config.config_path, anonymizer.manual_only),
@@ -135,23 +187,12 @@ def run_mp_anonymization_pool(
         fut_map = {
             pool.submit(process_transcription_in_worker, fp): fp for fp in pending_files
         }
-        pending_futs = set(fut_map.keys())
-        while pending_futs and not stop_event.is_set():
-            done_b, pending_futs = wait(
-                pending_futs, timeout=0.2, return_when=FIRST_COMPLETED
-            )
-            for fut in done_b:
-                idx: int = total_pending - len(pending_futs)
-                print(
-                    f"    [Anonymisation {idx}/{total_pending}] "
-                    f"{os.path.basename(fut_map[fut])}",
-                    flush=True,
-                )
-                res_item = fut.result()
-                if res_item is not None:
-                    commit_parallel_worker_item(anonymizer, res_item)
-                    processed_count += 1
-                on_stats(anonymizer)
+        fut_to_slot: Dict[Any, Tuple[int, str]] = {}
+        for i, (fut, fp) in enumerate(fut_map.items()):
+            fut_to_slot[fut] = (i % workers, os.path.basename(fp))
+        return _drain_anon_futures(
+            anonymizer, fut_map, fut_to_slot, workers, stop_event, on_stats
+        )
     finally:
         for proc in getattr(pool, "_processes", {}).values():
             try:
@@ -159,7 +200,18 @@ def run_mp_anonymization_pool(
             except Exception:
                 pass
         pool.shutdown(wait=False, cancel_futures=True)
-    return processed_count
 
 
-from doc_anonymizer.pipeline_extraction_pool import extract_sources_parallel  # noqa: E402, F401
+from doc_anonymizer.pipeline_extraction_pool import (  # noqa: E402
+    extract_sources_parallel,
+)
+
+__all__ = [
+    "commit_parallel_worker_item",
+    "emit_live_stats",
+    "extract_sources_parallel",
+    "register_extracted_mapping",
+    "run_mp_anonymization_pool",
+    "run_optional_pdf_redaction",
+    "save_extraction_dashboard_state",
+]

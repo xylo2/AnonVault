@@ -10,7 +10,7 @@ from doc_anonymizer.disk_cache_base import JsonDiskCacheStore
 
 
 class ContactItemsDiskCache:
-    """Persiste les fiches contacts tant que les sources et règles sont inchangées."""
+    """Persiste les fiches contacts tant que les empreintes SHA-256 sont inchangées."""
 
     CACHE_FILENAME: str = ".contacts_items_cache.json"
 
@@ -47,8 +47,8 @@ class ContactItemsDiskCache:
         watched.extend(ContactLiveDiscoveryLoader.list_workspace_source_files(paths))
         digest = hashlib.sha256()
         for entry in JsonDiskCacheStore.compute_files_signature(watched):
-            rp, sz, mt = entry
-            digest.update(f"{rp}|{sz}|{mt}".encode("utf-8"))
+            rp, file_sha = entry
+            digest.update(f"{rp}|{file_sha}".encode("utf-8"))
         return digest.hexdigest()
 
     @classmethod
@@ -58,7 +58,7 @@ class ContactItemsDiskCache:
         signature: str,
         decisions: Dict[str, str],
     ) -> Optional[List[Dict[str, Any]]]:
-        """Recharge les fiches contacts si la signature correspond, sinon None."""
+        """Recharge les fiches contacts si la signature SHA-256 correspond."""
         cp: str = cls._cache_file_path(paths)
         raw_items = JsonDiskCacheStore.load_valid_entry(
             cp, "signature", signature, "items"
@@ -78,7 +78,7 @@ class ContactItemsDiskCache:
         signature: str,
         items: List[Dict[str, Any]],
     ) -> None:
-        """Sauvegarde atomiquement les fiches contacts et leur signature."""
+        """Sauvegarde atomiquement les fiches contacts et leur signature SHA-256."""
         cp: str = cls._cache_file_path(paths)
         JsonDiskCacheStore.write_json_atomic(
             cp, {"signature": signature, "items": items}

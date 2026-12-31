@@ -2,12 +2,14 @@
 # Copyright (C) 2026 Utilisateur_A
 """Bandeau visuel unifié avec barre monotone et emplacements par thread."""
 
+import time
 import tkinter as tk
 from tkinter import ttk
 from typing import Dict, List, Optional, Tuple
 from desktop_app_kit import register_scalable_font, scaled_size
 
 MAX_WORKER_SLOTS: int = 4
+BANNER_MIN_REFRESH_INTERVAL: float = 0.5
 
 
 def _attach_worker_slots(box: tk.Frame) -> List[tk.StringVar]:
@@ -62,21 +64,26 @@ def create_loading_banner(
     )
     lbl.pack(side="left", fill="x", expand=True, padx=(0, 12))
     register_scalable_font(lbl, "Segoe UI", 9, "bold")
-    pbar = ttk.Progressbar(top_row, mode="indeterminate", length=200)
+    pbar = ttk.Progressbar(
+        top_row, mode="determinate", maximum=1000, value=0, length=200
+    )
     pbar.pack(side="right")
     _attach_worker_slots(box)
     setattr(box, "_max_ratio", 0.0)
+    setattr(box, "_last_ui_refresh", 0.0)
     return box, msg_var, pbar
 
 
 def update_banner_worker_slots(box: tk.Frame, slots: Dict[int, str]) -> None:
-    """Met à jour les emplacements fixes par thread actif sans clignotement."""
+    """Met à jour les emplacements fixes en ordre croissant (Thread 1 -> 4)."""
     slot_vars: List[tk.StringVar] = getattr(box, "_worker_slot_vars", list())
     slot_labels: List[tk.Label] = getattr(box, "_worker_slot_labels", list())
     if not slot_vars or not slot_labels:
         return
-    for idx, (s_var, lbl) in enumerate(zip(slot_vars, slot_labels)):
-        text_val: str = slots.get(idx, "")
+    for idx in range(min(MAX_WORKER_SLOTS, len(slot_vars))):
+        s_var = slot_vars[idx]
+        lbl = slot_labels[idx]
+        text_val: str = str(slots.get(idx, "") or "")
         if text_val:
             if s_var.get() != text_val:
                 s_var.set(text_val)
@@ -94,7 +101,7 @@ def _apply_monotonic_progress(
     pbar: ttk.Progressbar,
     progress: Optional[Tuple[int, int]],
 ) -> None:
-    """Fait avancer la barre sans jamais la faire reculer."""
+    """Fait avancer la barre déterminée sans jamais la faire reculer."""
     if progress is not None and progress[1] > 0:
         cur_v, tot_v = progress
         raw_ratio: float = min(1.0, max(0.0, cur_v / float(tot_v)))
@@ -104,9 +111,8 @@ def _apply_monotonic_progress(
         pbar.stop()
         pbar.configure(mode="determinate", maximum=1000, value=int(round(ratio * 1000)))
     elif float(getattr(box, "_max_ratio", 0.0)) <= 0.0:
-        if str(pbar.cget("mode")) != "indeterminate":
-            pbar.configure(mode="indeterminate")
-        pbar.start(12)
+        pbar.stop()
+        pbar.configure(mode="determinate", maximum=1000, value=0)
 
 
 def set_loading_banner_state(
@@ -119,9 +125,10 @@ def set_loading_banner_state(
     progress: Optional[Tuple[int, int]] = None,
     worker_slots: Optional[Dict[int, str]] = None,
 ) -> None:
-    """Affiche ou masque le bandeau unifié dans son conteneur fixe."""
+    """Affiche ou replie intégralement le bandeau unifié dans son conteneur."""
     if not active:
         setattr(box, "_max_ratio", 0.0)
+        setattr(box, "_last_ui_refresh", 0.0)
         update_banner_worker_slots(box, dict())
         try:
             pbar.stop()
@@ -130,11 +137,17 @@ def set_loading_banner_state(
         if box.winfo_ismapped():
             box.pack_forget()
         return
+    now: float = time.monotonic()
+    last_ts: float = float(getattr(box, "_last_ui_refresh", 0.0))
+    is_mapped: bool = bool(box.winfo_ismapped())
+    if is_mapped and (now - last_ts) < BANNER_MIN_REFRESH_INTERVAL:
+        return
+    setattr(box, "_last_ui_refresh", now)
     if message:
         msg_var.set(message)
     if worker_slots is not None:
         update_banner_worker_slots(box, worker_slots)
-    if not box.winfo_ismapped():
+    if not is_mapped:
         if before_widget is not None and before_widget.winfo_ismapped():
             box.pack(fill="x", padx=16, pady=(4, 2), before=before_widget)
         else:
