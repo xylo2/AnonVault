@@ -28,7 +28,7 @@ from doc_anonymizer.workflow_navigator import WorkflowNavigator
 from doc_anonymizer.workspace_settings_dialog import WorkspaceSettingsDialog
 from doc_anonymizer.workspace_step1_scanner import WorkspaceStep1Scanner
 from tests.gui_test_helpers import acquire_shared_gui_app, release_shared_gui_app
-from tests_runner import parse_failed_tests_arg
+from tests_runner import check_directory_rules, parse_failed_tests_arg
 import tools.complete_manual_contacts as cmc
 import tools.generate_pdf_guide as gpg
 import tools.install_desktop_shortcut as ids
@@ -72,7 +72,6 @@ class TestResidualFuzzyAndCliTools(unittest.TestCase):
                 lambda s, _p: s.replace("Camille D.", "Camille Dupont"),
             )
             self.assertIn("Camille Dupont", DeanonFileIO.read_document_text(exp_docx))
-
     def test_html_vtt_table_identifiers_and_workspace_settings(self) -> None:
         """Vérifie le nettoyage HTML/VTT, le dédoublonnage d'identifiants et la modale."""
         raw_html: str = '<p style="color:red">@Camille (camille@exemple.invalid)</p>'
@@ -132,10 +131,8 @@ class TestResidualFuzzyAndCliTools(unittest.TestCase):
 
     def test_cli_tools_and_check_rules_entrypoints(self) -> None:
         """Vérifie les points d'entrée CLI des utilitaires et de check_code_rules."""
-        from tests_runner import check_directory_rules
-
-        self.assertIsInstance(
-            check_directory_rules(os.path.join(ROOT_DIR, "doc_anonymizer")), list
+        self.assertEqual(
+            check_directory_rules(os.path.join(ROOT_DIR, "tests")), []
         )
         self.assertEqual(
             parse_failed_tests_arg('["test_demo (tests.test_mod.Suite)"]'),
@@ -186,3 +183,7 @@ class TestResidualFuzzyAndCliTools(unittest.TestCase):
                 ),
             ):
                 self.assertEqual(ids.main(), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

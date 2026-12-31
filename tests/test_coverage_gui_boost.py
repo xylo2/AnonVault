@@ -64,8 +64,8 @@ class TestCoverageGuiBoost(unittest.TestCase):
             finally:
                 host.destroy()
                 release_shared_gui_app(app)
-    def test_app_lifecycle_runner_workers_and_shortcuts(self) -> None:
-        """Exerce _step_page, _stop_current_job, _run_cli_worker et les modales."""
+    def test_navigation_and_job_stop_lifecycle(self) -> None:
+        """Exerce la navigation pas-à-pas (_step_page) et l'arrêt d'exécution."""
         with tempfile.TemporaryDirectory() as tmpdir:
             try:
                 app = acquire_shared_gui_app(tmpdir)
@@ -76,7 +76,7 @@ class TestCoverageGuiBoost(unittest.TestCase):
                 app.controller.ws_manager._last_ws_state_file = os.path.join(
                     tmpdir, ".last.json"
                 )
-                app.gate_new_name_var.set("Dossier_Gui_Boost")
+                app.gate_new_name_var.set("Dossier_Gui_Nav")
                 app._confirm_gate_and_workspace()
                 ini_p = app.current_ini_var.get()
                 paths = app.controller.resolve_workspace_paths(ini_p)
@@ -101,6 +101,24 @@ class TestCoverageGuiBoost(unittest.TestCase):
                 self.assertIn("Arrêt demandé", app.status_var.get())
                 app._stop_current_job(force_kill=True)
                 self.assertFalse(app.is_running)
+            finally:
+                release_shared_gui_app(app)
+
+    def test_workflow_mode_next_step_and_chat_decision(self) -> None:
+        """Exerce la transition post-anonymisation selon le mode et le tri chats."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            try:
+                app = acquire_shared_gui_app(tmpdir)
+            except tk.TclError:
+                self.skipTest("Affichage Tkinter indisponible")
+                return
+            try:
+                app.controller.ws_manager._last_ws_state_file = os.path.join(
+                    tmpdir, ".last.json"
+                )
+                app.gate_new_name_var.set("Dossier_Gui_Flow")
+                app._confirm_gate_and_workspace()
+                ini_p = app.current_ini_var.get()
 
                 app._set_workflow_mode("lawyer", navigate=False)
                 app._refresh_dashboard_cards()

@@ -52,16 +52,15 @@ class TestCoverageCoreAndPower(unittest.TestCase):
             patch("subprocess.Popen", return_value=_FakeProc()),
         ):
             with SystemSleepInhibitor(enabled=True) as inh_lin:
-                self.assertEqual(inh_lin._linux_proc is not None, True)
-            self.assertEqual(inh_lin._linux_proc, None)
+                self.assertTrue(inh_lin.enabled)
+                self.assertIsNotNone(inh_lin._linux_proc)
+            self.assertIsNone(inh_lin._linux_proc)
             self.assertEqual(events, ["terminate", "wait"])
-            self.assertEqual(len(events), 2)
-
-    def test_audit_review_deanon_io_and_metadata(self) -> None:
-        """Vérifie le comptage d'audit, la résolution IA, DeanonFileIO et MetadataCleaner."""
+    def test_audit_review_occurrences_and_decisions(self) -> None:
+        """Vérifie le comptage d'audit, les extraits contextuels et les décisions."""
         with tempfile.TemporaryDirectory() as tmpdir:
             wm = WorkspaceManager(tmpdir)
-            ini_p = wm.create_workspace("Affaire_Audit_Cov")
+            ini_p = wm.create_workspace("Affaire_Audit_Occ")
             paths = wm.resolve_workspace_paths(ini_p)
             sub_dir = os.path.join(paths["transcriptions_dir"], "2026-03", "Documents")
             os.makedirs(sub_dir, exist_ok=True)
@@ -80,6 +79,21 @@ class TestCoverageCoreAndPower(unittest.TestCase):
             self.assertEqual(len(occs), 2)
             AuditReviewService.approve_audit_mask(paths, "Paul Martin", "Paul M.")
             AuditReviewService.exclude_audit_false_positive(paths, "Contrat Signe")
+            masked_map, excluded = AuditReviewService.load_audit_decisions(paths)
+            self.assertEqual(masked_map.get("paul martin"), "Paul M.")
+            self.assertEqual(excluded, {"contrat", "signe"})
+
+    def test_audit_resolve_ai_cited_pieces(self) -> None:
+        """Vérifie la résolution des pièces citées par l'IA depuis mapping.json."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            wm = WorkspaceManager(tmpdir)
+            ini_p = wm.create_workspace("Affaire_Audit_Cited")
+            paths = wm.resolve_workspace_paths(ini_p)
+            sub_dir = os.path.join(paths["transcriptions_dir"], "2026-03", "Documents")
+            os.makedirs(sub_dir, exist_ok=True)
+            txt_p = os.path.join(sub_dir, "piece_test.txt")
+            with open(txt_p, "w", encoding="utf-8") as f_t:
+                f_t.write("Contenu de pièce.\n")
 
             with open(paths["mapping_file"], "w", encoding="utf-8") as f_m:
                 json.dump(
@@ -97,7 +111,11 @@ class TestCoverageCoreAndPower(unittest.TestCase):
                 paths, "Voir `2026-03/Documents/piece_test.txt`."
             )
             self.assertEqual(len(cited), 1)
+            self.assertIn("piece_test.txt", str(next(iter(cited))))
 
+    def test_deanon_file_io_and_metadata_cleaner(self) -> None:
+        """Vérifie l'archivage, l'export nominatif et l'inspection de métadonnées."""
+        with tempfile.TemporaryDirectory() as tmpdir:
             raw_ai = os.path.join(tmpdir, "retour_ia.txt")
             with open(raw_ai, "w", encoding="utf-8") as f_ai:
                 f_ai.write("Analyse pour Paul M.\n")
@@ -110,4 +128,9 @@ class TestCoverageCoreAndPower(unittest.TestCase):
                 lambda txt, _p: txt.replace("Paul M.", "Paul Martin"),
             )
             self.assertTrue(nom_out.endswith("_nominatif.txt"))
+            self.assertIn("Paul Martin", DeanonFileIO.read_document_text(nom_out))
             self.assertEqual(MetadataCleaner.inspect_file(raw_ai)["findings"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

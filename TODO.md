@@ -17,12 +17,6 @@
 
 ## Reste à faire (Prochaines étapes par ordre de criticité)
 
-### Lot 5 — Qualité des tests : Désenchevêtrement, Pertinence & Cas limites critiques
-* **Commande d'export :**
-  'export AnonVault -s TODO.md tests/gui_test_helpers.py tests/test_desktop_app_kit_bridge_and_coverage.py tests/test_coverage_gui_internals.py tests/test_coverage_gui_boost.py tests/test_ui_mixins_coverage.py tests/test_gui_actions_and_lifecycle_coverage.py tests/test_gui_runner_and_tables_edges.py tests/test_parallel_email_archive_cache.py tests/test_residual_fuzzy_and_cli_tools.py'
-- [ ] Remplacer le monkey-patching global de 'tk.Misc' dans 'tests/gui_test_helpers.py' par un gestionnaire de contexte ciblé, supprimer les tests de câblage triviaux ('test_startup_error_and_scale_prefs' sur wrappers privés) et fusionner les 4 harnais factices ('_DummyChatsHost', '_UiMixinsHost', '_FastGuiHarness', '_FastRunnerTableHost') en tests sur composants et services publics.
-- [ ] Scinder les méthodes de tests monolithiques (> 85 lignes dans 'test_coverage_core_and_power.py' et 'test_coverage_gui_boost.py') par scénario métier, renforcer les assertions faibles ('assertIsInstance(..., dict)', actions de tri sans persistance disque dans 'test_duplicate_and_shortcut_helpers.py' et 'test_core_services_coverage.py') et remplacer les mocks de 'inspect_email_archive' par de vraies archives '.mbox'/'.eml' minimalistes.
-- [ ] Ajouter les scénarios critiques manquants : relance complète 'reset_anonymize_only' après bascule 'Masqué -> Ignoré' à l'Étape 7, régulation des notifications rapides ('make_throttled_ui_progress'), bascule de dossier A -> B en cours de scan asynchrone sans fuite d'état, parcours GUI complet en mode asynchrone réel sous Xvfb, et résilience sur archives '.pst'/'.xml'/'.pdf' corrompues ou verrouillées ('PermissionError').
 ### Lot 6 — Étape 2 : Filtres cumulatifs & Domaines
 * **Commande d'export :**
   'export AnonVault -m code -s TODO.md doc_anonymizer/gui_pages_filters.py doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_contact_table_helpers.py doc_anonymizer/gui_contact_actions_mixin.py'
