@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Actualisation des compteurs et du tableau des sources (Étape 1)."""
+"""Actualisation non bloquante des compteurs et sources (Étape 1)."""
 
 import os
 import sys
 import threading
 import tkinter as tk
-from typing import Any, List, Tuple
+from typing import Any, Dict, List, Tuple
+from doc_anonymizer.app_activity_logger import AppActivityLogger
 
 
 class GuiWorkspaceCountersMixin:
@@ -23,8 +24,8 @@ class GuiWorkspaceCountersMixin:
 
     def _scan_workspace_counts_sync(
         self, ini_path: str
-    ) -> Tuple[int, int, int, int, int, int, List[str]]:
-        """Calcule les compteurs de fichiers et détecte les .zip sur disque."""
+    ) -> Tuple[int, int, int, int, int, int, List[str], Dict[str, bool]]:
+        """Calcule les compteurs de fichiers et vérifie les liens hors UI."""
         paths = self.controller.resolve_workspace_paths(ini_path)
         src_dir, c_dir = paths["sources_dir"], paths["input_contacts_dir"]
         sms_dir = os.path.abspath(os.path.join(src_dir, "sms_exports"))
@@ -40,7 +41,15 @@ class GuiWorkspaceCountersMixin:
                     chats_cnt += vis_cnt
                 else:
                     raw_docs += vis_cnt
-        linked_files, missing_links = self.controller.expand_linked_files(ini_path)
+        links = self.controller.list_linked_sources(ini_path)
+        link_states: Dict[str, bool] = {}
+        missing_cnt: int = 0
+        for it in links:
+            fp: str = str(it.get("path") or "")
+            ok: bool = bool(fp) and os.path.exists(fp)
+            link_states[fp] = ok
+            if not ok:
+                missing_cnt += 1
         contacts_cnt: int = (
             len(
                 [
@@ -55,23 +64,24 @@ class GuiWorkspaceCountersMixin:
         zips: List[str] = self.controller.detect_zip_files(ini_path)
         return (
             raw_docs,
-            len(linked_files),
+            len(links),
             contacts_cnt,
             sms_cnt,
             chats_cnt,
-            len(missing_links),
+            missing_cnt,
             zips,
+            link_states,
         )
 
     def _apply_workspace_counts_ui(
         self,
         ini_path: str,
-        stats: Tuple[int, int, int, int, int, int, List[str]],
+        stats: Tuple[int, int, int, int, int, int, List[str], Dict[str, bool]],
     ) -> None:
-        """Applique les compteurs calculés et la bannière ZIP à l'Étape 1."""
+        """Applique les compteurs calculés, l'état des liens et l'alerte ZIP."""
         if self.current_ini_var.get() != ini_path:
             return
-        raw_d, linked_n, contacts_n, sms_n, chats_n, missing_n, zips = stats
+        raw_d, linked_n, contacts_n, sms_n, chats_n, missing_n, zips, states = stats
         total_n: int = raw_d + sms_n + chats_n + contacts_n + linked_n
         missing_note: str = (
             f" • {missing_n} support(s) débranché(s)" if missing_n else ""
@@ -82,15 +92,16 @@ class GuiWorkspaceCountersMixin:
                 f"interne(s), {linked_n} référencé(s), {contacts_n} "
                 f"carnet(s), {sms_n} SMS, {chats_n} chat(s){missing_note})."
             )
+        self._render_links_tree(ini_path, link_states=states)
         self._apply_zip_warning_list(zips)
 
     def _refresh_workspace_counters(self) -> None:
-        """Actualise le tableau des sources et lance le comptage non bloquant."""
+        """Affiche immédiatement les liens puis calcule les compteurs en fond."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
         self._ensure_documents_page_ready()
-        self._render_links_tree(ini_path)
+        self._render_links_tree(ini_path, link_states=None)
         is_sync: bool = (
             getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
         ) and not getattr(self, "_force_async_bg", False)
@@ -104,7 +115,15 @@ class GuiWorkspaceCountersMixin:
             """Calcule les compteurs de l'Étape 1 en arrière-plan."""
             try:
                 res = self._scan_workspace_counts_sync(ini_path)
-            except Exception:
+            except Exception as exc:
+                AppActivityLogger.log_event(
+                    self.controller.root_dir,
+                    "ETAPE_1",
+                    f"Erreur comptage sources : {exc}",
+                    level="ERROR",
+                    ini_path=ini_path,
+                    exc=exc,
+                )
                 return
             if not getattr(self, "_closing", False) and hasattr(self, "after"):
                 try:
@@ -116,26 +135,32 @@ class GuiWorkspaceCountersMixin:
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    def _render_links_tree(self, ini_path: str) -> None:
-        """Remplit le Treeview des références externes de l'Étape 1."""
+    def _render_links_tree(self, ini_path: str, link_states: Any = None) -> None:
+        """Remplit le Treeview des sources liées sans appel réseau bloquant."""
         if not hasattr(self, "links_tree"):
             return
         tree = self.links_tree  # type: ignore[attr-defined]
         for iid in tree.get_children():
             tree.delete(iid)
         tree.tag_configure("ok", background="#ecfdf5", foreground="#065f46")
+        tree.tag_configure("pending", background="#eff6ff", foreground="#1e40af")
         tree.tag_configure("missing", background="#fef2f2", foreground="#991b1b")
         for idx, it in enumerate(self.controller.list_linked_sources(ini_path)):
             full_p: str = str(it.get("path") or "")
-            exists: bool = os.path.exists(full_p)
-            lbl_s: str = "✓ Actif" if exists else "✕ Déconnecté"
             base_n: str = os.path.basename(full_p.rstrip("\\/")) or full_p
+            if isinstance(link_states, dict) and full_p in link_states:
+                exists: bool = bool(link_states[full_p])
+                lbl_s: str = "✓ Actif" if exists else "✕ Déconnecté"
+                tag_name: str = "ok" if exists else "missing"
+            else:
+                lbl_s = "⏳ Lié"
+                tag_name = "pending"
             tree.insert(
                 "",
                 "end",
                 iid=str(idx),
                 values=(lbl_s, str(it.get("storage") or "Local"), base_n, full_p),
-                tags=("ok" if exists else "missing",),
+                tags=(tag_name,),
             )
 
     def _apply_zip_warning_list(self, zips: List[str]) -> None:

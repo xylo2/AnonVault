@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Pré-scan silencieux en arrière-plan et transition depuis l'Étape 1."""
+"""Tri léger en arrière-plan et transition immédiate depuis l'Étape 1."""
 
 import os
 import threading
 import tkinter as tk
 from typing import Any, List, Optional, Tuple
+from doc_anonymizer.app_activity_logger import AppActivityLogger
 from doc_anonymizer.gui_loading_banner import set_loading_banner_state
 
 
 class GuiStep1PrewarmMixin:
-    """Gère l'analyse asynchrone des pièces déposées et le passage à l'Étape 2."""
+    """Gère le tri léger des dépôts et le passage immédiat à l'étape suivante."""
 
     controller: Any
     current_ini_var: tk.StringVar
@@ -66,30 +67,38 @@ class GuiStep1PrewarmMixin:
                 pass
 
     def _current_workspace_sig(self, ini_path: str) -> str:
-        """Calcule la signature courante des sources d'un espace de travail."""
+        """Calcule la signature rapide des dépôts locaux d'un dossier."""
         paths = self.controller.resolve_workspace_paths(ini_path)
         return self.controller.ws_manager.compute_sources_signature(paths)
 
     def _run_step1_scan_worker(self, ini_path: str, token: int = 0) -> None:
-        """Classe les fichiers déposés et recherche les doublons en arrière-plan."""
+        """Classe les dépôts en arrière-plan sans lecture réseau bloquante."""
         moved_c = moved_s = 0
-        dups: List[Any] = []
+        dups: List[Any] = list()
         try:
             self._update_step1_bg_label(
                 "Étape 1 : classement des carnets, SMS et messageries...",
                 token,
-                progress=(1, 3),
+                progress=(1, 2),
             )
             moved_c, moved_s, dups = self.controller.ws_manager.scan_workspace_step1(
                 ini_path
             )
-            self._update_step1_bg_label(
-                "Étape 1 : vérification des doublons terminée.",
-                token,
-                progress=(3, 3),
+            AppActivityLogger.log_event(
+                self.controller.root_dir,
+                "ETAPE_1",
+                f"Tri terminé ({moved_c} carnet(s), {moved_s} SMS).",
+                ini_path=ini_path,
             )
-        except Exception:
-            dups = []
+        except Exception as exc:
+            AppActivityLogger.log_event(
+                self.controller.root_dir,
+                "ETAPE_1",
+                f"Erreur lors du tri Étape 1 : {exc}",
+                level="ERROR",
+                ini_path=ini_path,
+                exc=exc,
+            )
         if token and token != getattr(self, "_step1_scan_token", 0):
             return
         post_sig: str = self._current_workspace_sig(ini_path)
@@ -102,7 +111,7 @@ class GuiStep1PrewarmMixin:
     def _apply_step1_scan_to_active_page(
         self, dups: List[Any], has_new_files: bool
     ) -> None:
-        """Actualise l'écran actif uniquement si le scan a déplacé des sources."""
+        """Actualise l'écran actif uniquement si le tri a déplacé des sources."""
         cur_page: str = getattr(self, "active_page_key", "")
         if cur_page == "setup" and has_new_files:
             if hasattr(self, "_refresh_contact_filter_list"):
@@ -120,7 +129,7 @@ class GuiStep1PrewarmMixin:
     def _dispatch_step1_scan_ui(
         self, ini_path: str, dups: List[Any], has_new_files: bool = False
     ) -> None:
-        """Planifie la mise à jour de l'interface après le scan de l'Étape 1."""
+        """Planifie la mise à jour de l'interface après le tri Étape 1."""
 
         def _finish_ui() -> None:
             """Rafraîchit les compteurs et l'écran actif sans double chargement."""
@@ -165,7 +174,7 @@ class GuiStep1PrewarmMixin:
         self._update_step1_bg_label(
             "Étape 1 : analyse des pièces déposées en cours...",
             token,
-            progress=(0, 3),
+            progress=(0, 2),
         )
         is_sync: bool = getattr(self, "_sync_docs_tasks", False) and not getattr(
             self, "_force_async_bg", False
@@ -178,14 +187,20 @@ class GuiStep1PrewarmMixin:
         ).start()
 
     def _advance_from_documents(self) -> None:
-        """Passe immédiatement vers Doublons (si détectés) ou Contacts."""
+        """Passe immédiatement vers Doublons (Étape 1 bis) ou Contacts (Étape 2)."""
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
+        AppActivityLogger.log_event(
+            self.controller.root_dir,
+            "NAVIGATION",
+            "Passage depuis l'Étape 1 vers l'étape suivante.",
+            ini_path=ini_path,
+        )
         cur_sig: str = self._current_workspace_sig(ini_path)
         cached = getattr(self, "_prewarm_cache_result", None)
         cache_hit: bool = False
-        dups: List[Any] = []
+        dups: List[Any] = list()
         if isinstance(cached, tuple) and len(cached) == 5:
             c_ini, c_sig, _, _, c_dups = cached
             if c_ini == ini_path and c_sig == cur_sig:

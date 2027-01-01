@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Utilisateur_A
 """Fenêtre modale de configuration d'un dossier de travail."""
 
+import os
 import tkinter as tk
 from typing import Any, Callable, Dict, Optional, Tuple
 from desktop_app_kit import (
@@ -14,6 +15,7 @@ from desktop_app_kit import (
     scaled_size,
     theme as _dak_theme,
 )
+from doc_anonymizer.app_activity_logger import AppActivityLogger
 from doc_anonymizer.workspace_settings_store import WorkspaceSettingsManager
 
 
@@ -47,6 +49,11 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         data = WorkspaceSettingsManager.load_settings(ini_path)
         self._build_ui(data)
 
+    def _open_activity_log(self) -> None:
+        """Ouvre le fichier journal anonymisé du dossier actif."""
+        ws_root: str = os.path.dirname(os.path.abspath(self.ini_path))
+        AppActivityLogger.open_log_file(ws_root, ini_path=self.ini_path)
+
     def _build_ui(self, data: Dict[str, Any]) -> None:
         """Construit les en-têtes, cartes d'options et boutons de la modale."""
         hdr = tk.Frame(self, bg=UI_COLORS["sidebar"], padx=18, pady=12)
@@ -66,6 +73,13 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         self._build_extraction_card(body, data)
         footer = tk.Frame(self, bg=UI_COLORS["bg"], padx=16, pady=10)
         footer.pack(fill="x")
+        make_styled_button(
+            footer,
+            text="Ouvrir le journal",
+            command=self._open_activity_log,
+            variant="secondary",
+            tooltip="Ouvrir le journal d'activité anonymisé du dossier",
+        ).pack(side="left")
         make_styled_button(
             footer, text="Annuler", command=self.destroy, variant="secondary"
         ).pack(side="right")
@@ -159,13 +173,8 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         ).pack(side="left", padx=(8, 0))
         self._build_anon_checkboxes(card_anon, data)
 
-    def _build_extraction_card(self, body: tk.Frame, data: Dict[str, Any]) -> None:
-        """Construit la carte des options OCR, transcription vocale et période."""
-        card_ext = make_card(
-            body,
-            title="Extraction OCR, Audio & Période chronologique",
-            accent_color="#059669",
-        )
+    def _build_date_range_row(self, card_ext: tk.Frame, data: Dict[str, Any]) -> None:
+        """Construit la ligne de sélection de période chronologique."""
         row_dates = tk.Frame(card_ext, bg=UI_COLORS["card"])
         row_dates.pack(fill="x", pady=(0, 6))
         tk.Label(
@@ -190,6 +199,15 @@ class WorkspaceSettingsDialog(tk.Toplevel):
         make_modern_entry(
             row_dates, self.date_to_var, width=130, placeholder="JJ/MM/AAAA"
         ).pack(side="left", padx=(6, 0))
+
+    def _build_extraction_card(self, body: tk.Frame, data: Dict[str, Any]) -> None:
+        """Construit la carte des options OCR, transcription vocale et période."""
+        card_ext = make_card(
+            body,
+            title="Extraction OCR, Audio & Période chronologique",
+            accent_color="#059669",
+        )
+        self._build_date_range_row(card_ext, data)
         self.ocr_var = tk.BooleanVar(value=bool(data["enable_ocr"]))
         self.audio_var = tk.BooleanVar(value=bool(data["enable_audio"]))
         self.diarization_var = tk.BooleanVar(value=bool(data["enable_diarization"]))
@@ -247,6 +265,7 @@ class WorkspaceSettingsDialog(tk.Toplevel):
                 "whisper_model": self.whisper_var.get(),
             },
         )
+        AppActivityLogger.invalidate_sanitizer(self.ini_path)
         if self.on_saved is not None:
             self.on_saved()
         self.destroy()

@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import messagebox
 from typing import Any, Optional
 from desktop_app_kit import set_ui_font_scale, theme as _dak_theme
+from doc_anonymizer.app_activity_logger import AppActivityLogger
 from doc_anonymizer.gui_async_tasks import GuiAsyncTaskOrchestrator
 from doc_anonymizer.gui_dialogs import ExportGuideDialog
 from doc_anonymizer.gui_shortcuts_helper import (
@@ -163,6 +164,12 @@ class GuiWindowLifecycleMixin:
     def _on_workspace_settings_saved(self, ini_path: str) -> None:
         """Propose de recalculer les lots après modification des réglages."""
         me: Any = self
+        AppActivityLogger.log_event(
+            self.controller.root_dir,
+            "PARAMETRES",
+            "Paramètres du dossier enregistrés dans config.ini.",
+            ini_path=ini_path,
+        )
         self.status_var.set("Paramètres du dossier enregistrés dans config.ini.")
         paths = self.controller.resolve_workspace_paths(ini_path)
         res_dir: str = paths.get("results_dir", "")

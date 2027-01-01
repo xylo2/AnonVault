@@ -56,7 +56,17 @@ ne doit plus être remise en question lors des sessions suivantes.
     inchangée n'est relue ; seuls les fichiers nouveaux ou
     modifiés sont traités.
 
+### 1.4 Ouverture non bloquante Étape 1 & Journal local anonymisé
+* **Règle validée (Option A)** :
+  * L'ouverture de l'Étape 1 affiche immédiatement les sources
+    liées sans analyser leur contenu ni calculer d'empreinte
+    sur l'interface (le calcul reste différé à l'Étape 1 bis
+    en arrière-plan).
+  * Un journal d'activité local anonymisé enregistre chaque
+    opération et erreur éventuelle, consultable depuis
+    **Paramètres du dossier** via le bouton **« Ouvrir le journal »**.
 ---
+
 ## 2. Gestion des dossiers & Paramètres
 
 ### 2.1 Profils d'anonymisation réutilisables (Export / Import)
@@ -119,6 +129,7 @@ ne doit plus être remise en question lors des sessions suivantes.
     ('◀' / '▶') pour replier/déplier le menu latéral gauche.
 
 ---
+
 ## 4. Découpage, Relance & Réorganisation des lots IA (Étapes 6 & 8)
 
 ### 4.1 Gabarits de volume de lot & Relance depuis l'Étape 6

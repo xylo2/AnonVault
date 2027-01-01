@@ -37,7 +37,7 @@ class LinkedSourcesManager:
                 pass
 
     def load_links(self) -> List[Dict[str, str]]:
-        """Charge les chemins référencés depuis linked_sources.json."""
+        """Charge les chemins référencés sans appel réseau bloquant."""
         payload = JsonDiskCacheStore.read_json_dict(self.links_file)
         items = payload.get("links", list())
         if not isinstance(items, list):
@@ -46,11 +46,13 @@ class LinkedSourcesManager:
         for item in items:
             if isinstance(item, dict) and str(item.get("path") or "").strip():
                 raw_p: str = str(item["path"]).strip()
-                default_kind: str = "dir" if os.path.isdir(raw_p) else "file"
+                saved_kind: str = str(item.get("kind") or "").strip()
+                if not saved_kind:
+                    saved_kind = "dir" if os.path.isdir(raw_p) else "file"
                 valid.append(
                     {
                         "path": os.path.normpath(raw_p),
-                        "kind": str(item.get("kind") or default_kind),
+                        "kind": saved_kind,
                         "storage": str(item.get("storage") or "Local"),
                     }
                 )
@@ -73,8 +75,7 @@ class LinkedSourcesManager:
     def add_links(self, paths_to_add: List[str], storage_label: str = "Local") -> int:
         """Ajoute des références en fusionnant enfants et dossiers parents."""
         existing: List[Dict[str, str]] = self.load_links()
-        changed: bool = False
-        added: int = 0
+        changed, added = False, 0
         ordered: List[str] = sorted(
             [p for p in paths_to_add if p and os.path.exists(p)],
             key=lambda p: (0 if os.path.isdir(p) else 1, len(os.path.abspath(p))),
@@ -83,14 +84,13 @@ class LinkedSourcesManager:
             abs_p: str = os.path.normpath(os.path.abspath(raw_path))
             norm_k: str = os.path.normcase(abs_p)
             is_dir: bool = os.path.isdir(abs_p)
-            covered: bool = any(
+            if any(
                 it.get("kind") == "dir"
                 and self._is_same_or_child(
                     norm_k, os.path.normcase(os.path.abspath(it["path"]))
                 )
                 for it in existing
-            )
-            if covered:
+            ):
                 continue
             if is_dir:
                 prev_len: int = len(existing)
@@ -152,10 +152,7 @@ class LinkedSourcesManager:
 
     @staticmethod
     def _walk_directory(
-        root_dir: str,
-        ignored_dirs: Set[str],
-        seen: Set[str],
-        out_files: List[str],
+        root_dir: str, ignored_dirs: Set[str], seen: Set[str], out_files: List[str]
     ) -> None:
         """Parcourt récursivement un dossier en ignorant les répertoires cachés."""
         for r_dir, d_names, f_names in os.walk(root_dir):
@@ -180,9 +177,7 @@ class LinkedSourcesManager:
         cls, links: List[Dict[str, str]], ignored_dirs: Set[str]
     ) -> Tuple[List[str], List[str]]:
         """Parcourt l'ensemble des fichiers et dossiers liés."""
-        files: List[str] = list()
-        missing: List[str] = list()
-        seen: Set[str] = set()
+        files, missing, seen = list(), list(), set()
         for item in links:
             p_val: str = item.get("path", "")
             if not p_val:
@@ -241,8 +236,7 @@ class LinkedSourcesManager:
         """Énumère de façon centralisée les sources actives (sources_dir + liés)."""
         ign_dirs: Set[str] = ignored_dirs or set()
         excl_norm: Set[str] = {os.path.normcase(p) for p in (excluded_paths or set())}
-        found: List[str] = list()
-        seen: Set[str] = set()
+        found, seen = list(), set()
         src_dir: str = paths.get("sources_dir", "")
         if src_dir and os.path.isdir(src_dir):
             cls._walk_directory(src_dir, ign_dirs, seen, found)
@@ -256,14 +250,12 @@ class LinkedSourcesManager:
                 if nk not in seen:
                     seen.add(nk)
                     found.append(fp)
-        result: List[str] = list()
-        for fp in sorted(found):
-            if os.path.normcase(fp) in excl_norm:
-                continue
-            if predicate is not None and not predicate(fp):
-                continue
-            result.append(fp)
-        return result
+        return [
+            fp
+            for fp in sorted(found)
+            if os.path.normcase(fp) not in excl_norm
+            and (predicate is None or predicate(fp))
+        ]
 
     @staticmethod
     def classify_storage_location(
