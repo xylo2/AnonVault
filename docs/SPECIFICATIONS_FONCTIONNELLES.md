@@ -57,222 +57,143 @@ ne doit plus être remise en question lors des sessions suivantes.
     modifiés sont traités.
 
 ---
-
 ## 2. Gestion des dossiers & Paramètres
 
 ### 2.1 Profils d'anonymisation réutilisables (Export / Import)
 * **Règle validée (Option B)** :
-  * Un profil exportable/importable (fichier '.json') embarque :
-    1. Les règles manuelles ('contacts_manuels.txt').
-    2. Les mots exclus du dossier ('mots_exclus_dossier.txt').
-    3. Les réglages d'anonymisation et d'extraction de
-       'config.ini' (dates de naissance masquées, lieux
-       supplémentaires, balises numérotées, options
-       NIR/IBAN/adresses/URLs, OCR, diarisation, modèle Whisper)
-       — **à l'exclusion** du sel cryptographique '.secret_salt'
-       propre à chaque dossier.
-    4. Les décisions de tri des contacts
-       ('contacts_decisions.json' : contacts *Gardés* et *Mis de
-       côté*), fusionnées sans écraser les décisions déjà prises
-       dans le dossier cible.
+  * Un profil exportable/importable (fichier '.json') embarque
+    'contacts_manuels.txt', 'mots_exclus_dossier.txt', les
+    réglages d'anonymisation/extraction de 'config.ini' (hors
+    '.secret_salt') et les décisions 'contacts_decisions.json'
+    fusionnées sans écraser l'existant.
+
 ### 2.2 Diagnostic de santé au démarrage (OCR & Transcription vocale)
 * **Règle validée (Option A)** :
-  * Le contrôle de disponibilité des moteurs hors-ligne ('rapidocr'
-    / OCR et 'audio_transcriber' / 'faster-whisper') s'exécute
-    de manière **silencieuse et non bloquante** en arrière-plan
-    au démarrage (sans pop-up ni bandeau bloquant à l'accueil).
-  * L'état réel de chaque moteur (*Opérationnel* ou *Module
-    manquant* avec indication d'installation) est affiché
-    directement dans la fenêtre **Paramètres du dossier**, et
-    une alerte ciblée n'est émise que si un fichier image/scan
-    ou audio/vidéo est effectivement soumis au traitement sans le
-    moteur requis.
+  * Contrôle silencieux en arrière-plan au démarrage ('rapidocr'
+    et 'faster-whisper'), état affiché dans **Paramètres du
+    dossier** et alerte uniquement lors d'un traitement requis.
 
 ### 2.3 Réactivité UI & persistance de navigation entre étapes
 * **Règle validée (Option A)** :
-  * Le chargement des contacts (Étape 2), le calcul d'empreintes
-    SHA-256 des doublons, l'export du Pack Avocat Nominatif et
-    l'analyse de désanonymisation IA (Étape 9) s'exécutent en
-    thread secondaire avec notification dans la barre globale
-    d'arrière-plan, et l'audit résiduel met en cache les
-    transcriptions lues.
-  * Chaque écran d'étape conserve son état en mémoire tant que le
-    dossier reste ouvert (recherche saisie, page affichée et
-    lignes sélectionnées intactes lors d'un aller-retour entre
-    deux étapes), et n'est réinitialisé que lors du changement
-    de dossier.
+  * Chargement contacts, empreintes doublons, Pack Avocat et
+    désanonymisation IA en thread secondaire avec notification
+    globale ; chaque écran conserve recherche, page et sélection
+    tant que le dossier reste ouvert.
 
-### 2.4 Affichage unifié de l'avancement et parallélisme sur toutes les étapes
+### 2.4 Affichage unifié de l'avancement et parallélisme
 * **Règle validée (Option A — complétée)** :
-  * Toutes les étapes comportant un traitement lourd (**Étape 1 bis
-    Doublons**, **Étape 2 Contacts**, **Étape 3 SMS**, **Étape 4
-    Messageries** et **Étape 6 Traitement**) s'exécutent en
-    **parallèle sur plusieurs threads** (jusqu'à 4 cœurs) et
-    utilisent un **composant d'affichage strictement identique**.
-  * L'en-tête affiche uniquement un titre générique d'étape
-    (sans nom de fichier mouvant) et une barre de progression
-    déterminée reflétant l'avancement **global pondéré** (jamais
-    le pourcentage isolé d'un thread).
-  * Les emplacements des threads actifs sont affichés dans un
-    ordre croissant fixe ('Thread 1' à 'Thread 4'), avec un
-    rafraîchissement visuel plafonné à **2 fois par seconde**
-    (échantillonnage temporel pour préserver les performances),
-    et détaillent également la progression interne des gros
-    fichiers en cours de lecture ou d'anonymisation.
-  * Lorsqu'un thread termine avant les autres, sa ligne est
-    conservée avec la mention **'Travaux terminés sur cette
-    partie'**.
-  * La phase de **Finalisation** indique l'opération réelle en
-    cours (consolidation, calcul d'activité, écriture du cache)
-    et le panneau de progression se replie intégralement dès la
-    fin du traitement pour ne laisser aucun espace vide.
+  * Étapes 1b, 2, 3, 4 et 6 exécutées en parallèle (jusqu'à 4
+    cœurs) avec bandeau unifié : titre générique, barre de
+    progression globale pondérée, slots fixes 'Thread 1' à
+    'Thread 4' rafraîchis max 2 fois/s, mention **'Travaux
+    terminés sur cette partie'**, détail en **'Finalisation...'**
+    et repli intégral en fin de traitement.
 
 ---
 
 ## 3. Navigation clavier, Tableaux & Accessibilité
 
-### 3.1 Règle uniforme Double-clic / Entrée / Espace sur tous les tableaux
+### 3.1 Règle uniforme Double-clic / Entrée / Espace
 * **Règle validée (Option A)** :
-  * Sur **tous** les tableaux de l'application (Étapes 1, 1 bis,
-    2, 3, 4, 7, 9 et 10), le **double-clic** et la touche
-    'Entrée' ouvrent systématiquement la fenêtre d'aperçu
-    (ou l'édition de la correspondance à l'Étape 9), tandis que
-    la touche 'Espace', les boutons dédiés et le clic droit
-    servent à basculer le statut de sélection/tri.
-### 3.2 Raccourcis de tri rapide ('Ctrl+G' / 'Ctrl+I' / 'Ctrl+U')
+  * Sur tous les tableaux (Étapes 1, 1b, 2, 3, 4, 7, 9 et 10),
+    **double-clic** et 'Entrée' ouvrent l'aperçu (ou l'édition à
+    l'Étape 9) ; 'Espace', boutons dédiés et clic droit basculent
+    le statut.
+
+### 3.2 Raccourcis de tri rapide & Aide-mémoire 'F1'
 * **Règle validée (Mélange A + B)** :
-  * Sur les tableaux de tri (Étapes 2 Contacts, 3 SMS et 4
-    Messageries), les combinaisons 'Ctrl+G' (Garder),
-    'Ctrl+I' (Ignorer / Mettre de côté) et 'Ctrl+U'
-    (Remettre à trier, Étape 2) s'appliquent en lot aux lignes
-    sélectionnées **uniquement lorsque le tableau a le focus**.
-  * La touche 'F1' ouvre depuis n'importe quel écran une
-    modale d'aide-mémoire listant tous les raccourcis clavier.
+  * 'Ctrl+G' (Garder), 'Ctrl+I' (Ignorer) et 'Ctrl+U' (Remettre
+    à trier) s'appliquent en lot uniquement quand le tableau a le
+    focus ; 'F1' ouvre la modale d'aide des raccourcis.
 
 ### 3.3 Thèmes « Contraste élevé » (Clair et Sombre)
 * **Règle validée (Option A + B)** :
-  * Un bouton 'Contraste élevé...' dans la barre latérale
-    ouvre un menu proposant : **Standard**, **Contraste élevé
-    clair** ('#FFFFFF' / '#000000') et **Contraste élevé sombre**
-    ('#000000' / '#FFFFFF' / '#FACC15'), mémorisé dans
-    '.ui_preferences.json'.
+  * Menu 'Contraste élevé...' dans la barre latérale proposant
+    **Standard**, **Contraste élevé clair** et **Contraste élevé
+    sombre**, mémorisé dans '.ui_preferences.json'.
 
 ### 3.4 Zoom texte exact & Menu latéral rétractable
 * **Règle validée (Option A)** :
-  * Le zoom texte suit des paliers réguliers ('80 %', '90 %',
-    '100 %', '110 %', '120 %', '130 %') permettant de revenir
-    exactement à **'100 %'** via 'A-' / 'A+' (en plus du clic
-    sur le pourcentage central), et la hauteur de l'en-tête
-    s'adapte dynamiquement pour que le titre et le sous-titre
-    restent toujours entièrement visibles.
-  * Un bouton flèche ('◀' / '▶') permet de replier/déplier le
-    menu latéral gauche afin de supprimer tout défilement
-    horizontal par défaut sur les tableaux.
+  * Paliers '80 %' à '130 %' par pas de '10 %' (retour exact à
+    '100 %'), hauteur d'en-tête adaptative et bouton flèche
+    ('◀' / '▶') pour replier/déplier le menu latéral gauche.
 
 ---
-
 ## 4. Découpage, Relance & Réorganisation des lots IA (Étapes 6 & 8)
 
-### 4.1 Sélecteur de volume de lot & Relance depuis l'Étape 6
+### 4.1 Gabarits de volume de lot & Relance depuis l'Étape 6
 * **Règle validée (Options A & B)** :
-  * Sur l'écran **Étape 6 — Extraction et traitement** (en
-    **Mode IA**), un menu déroulant propose 3 gabarits fixes :
-    'Lot léger (~25 000 tokens)', 'Lot standard (~60 000 tokens)'
-    *(par défaut)* et 'Grand contexte (~150 000 tokens)'.
-  * Lors d'une relance depuis l'Étape 7 ou via « Ré-anonymiser
-    uniquement », l'outil repart toujours des textes déjà extraits
-    (sans relire les archives ni refaire l'OCR/transcription) et
-    reconstruit proprement les lots selon le gabarit actif.
+  * Gabarits 'Lot léger (~25 000 tokens)', 'Lot standard (~60 000
+    tokens)' *(défaut)* et 'Grand contexte (~150 000 tokens)' ; la
+    relance repart toujours des textes déjà extraits.
 
-### 4.2 Regroupement par budget de tokens, Fichiers par dossier & Bilan Étape 6
+### 4.2 Double plafond (Tokens & Fichiers par dossier) & Bilan Étape 6
 * **Règle validée (Option A — complétée)** :
-  * À l'Étape 6 (Mode IA), l'utilisateur règle à la fois la
-    **taille maximale d'un lot** (en tokens) et le **nombre
-    maximal de fichiers par dossier** ('1', '5', '10', '20',
-    '50' ou 'Illimité').
-  * Un nouveau dossier 'batch_XX/' est créé dès que **l'un des
-    deux plafonds** (volume maximal *ou* nombre maximal de
-    fichiers) est atteint.
-  * En fin de traitement, un **bilan synthétique** affiche le
-    nombre de dossiers générés, la moyenne de fichiers et de
-    tokens par dossier ainsi qu'un bouton d'accès direct au
-    répertoire des résultats, complété par un **avertissement
-    clair** si la taille élevée de certaines pièces a contraint
-    à créer des dossiers de moins de fichiers que le plafond
-    choisi.
-  * Lorsqu'une pièce unique dépasse le budget d'un lot, elle est
-    scindée automatiquement en parties numérotées ('_partie_01.txt',
-    '_partie_02.txt'...) entre deux messages ou paragraphes.
+  * Création d'un nouveau dossier 'batch_XX/' dès que le budget
+    de tokens **ou** le plafond de fichiers ('1', '5', '10',
+    '20', '50', 'Illimité') est atteint ; bilan synthétique et
+    avertissement si la taille des pièces fragmente les lots.
 
 ### 4.3 Séries de lots & Réorganisation à la volée à l'Étape 8
 * **Règle validée (Option A)** :
-  * Si des lots ciblés (Étape 10) existent, un sélecteur de série
-    en haut de l'Étape 8 distingue clairement 'Lots complets
-    (Étape 6)' et 'Lot ciblé IA #N (Étape 10)' (activé
-    automatiquement après génération), et reste masqué sinon.
-  * Un bouton **« Réorganiser les lots... »** permet sur la série
-    active de **regrouper** des lots trop fragmentés ou
-    d'**exploser** des lots trop volumineux selon un nombre fixe
-    de fichiers par dossier ('1', '5', '10', '20'
-    ou 'Tout dans 1 seul dossier') sans relancer l'anonymisation.
+  * Sélecteur de série ('Lots complets' vs 'Lot ciblé IA #N',
+    masqué si unique) et bouton **« Réorganiser les lots... »**
+    sans relancer l'anonymisation.
+
+### 4.4 Compactage intelligent des lots IA & Déduplication Pack Avocat
+* **Règle validée (Options A partout — strictement périmétrée)** :
+  * **Pièces extraites brutes intactes** : les textes bruts et
+    pièces originales restent complets pour l'aperçu, le coffre
+    et le Pack Avocat.
+  * **Identifiants courts dans les lots IA** : chaque pièce est
+    désignée par un identifiant court unique ('PIECE_001',
+    'PIECE_002'…) sans chemin ni nom de fichier complet, résolu
+    automatiquement vers le fichier réel aux Étapes 9 et 10 et
+    dans le Pack Avocat.
+  * **Règles de compactage des lots IA (Étapes 6 & 10)** :
+    1. *Déduplication des historiques de courriels* : texte cité
+       remplacé par *« [Historique déjà présent dans le dossier] »*
+       **uniquement si le message parent est inclus dans le lot
+       ou la sélection en cours**.
+    2. *Purge des clauses légales et bannières externes* :
+       avertissements de sécurité externe, clauses RGPD et liens
+       de désabonnement retirés ou remplacés par *« [Mentions
+       légales retirées] »*.
+    3. *Condensation des signatures récurrentes* : signature
+       complète à la première apparition et à chaque changement
+       de fonction/service, puis mention courte ensuite.
+    4. *Compactage des espaces et lignes répétitives* : sauts de
+       ligne multiples réduits à un seul et lignes consécutives
+       identiques regroupées *(ex. « [Ligne répétée N fois] »)*.
+    5. *En-têtes condensés & destinataires nominatifs* : en-tête
+       sur une ligne unique avec sujet abrégé si fil connu, et
+       liste complète des destinataires ('À :' / 'Cc :') sous
+       forme **Nom / Prénom** uniquement (sans '(Acoss)' ni
+       '<EMAIL_XXX>').
+    6. *Condensation des absences, Viva Engage et blocs Teams* :
+       absences automatiques sur une ligne, Viva Engage réduit à
+       auteur/communauté/titre/extrait, et blocs Teams condensés.
+    7. *Plafonnement des listes techniques répétitives* : tout
+       bloc de plus de **15 lignes consécutives** de données
+       techniques structurées est limité aux **10 premières lignes**.
+  * **Pack Avocat Nominatif (Étapes 8 & 10)** : case à cocher
+    **« Masquer les historiques de courriels déjà présents dans le
+    dossier »** (**cochée par défaut**), évaluée strictement sur
+    les pièces retenues dans la sélection.
 
 ---
 
-## 5. Étape 7 — Contrôle qualité humain & Enrichissement lexical
+## 5. Étape 7, Étapes 9-10 & Fonctionnalités abandonnées
 
-### 5.1 Signalement des villes et mots courants par dossier
-* **Règle validée (Option A)** :
-  * À l'Étape 7, l'action **« C'est une ville »** (bouton et menu
-    contextuel) enregistre la commune dans un fichier dédié du
-    dossier ('contacts/villes_ajoutees_dossier.txt') et la masque
-    immédiatement, tandis que **« Ignorer »** alimente
-    'contacts/mots_exclus_dossier.txt'.
+### 5.1 Étape 7 — Villes, Filtres & Boutons séparés (Options A)
+* Action **« C'est une ville »** ('contacts/villes_ajoutees_dossier.txt'),
+  filtres uniformes ('À vérifier | Masqués | Ignorés | Tous') et
+  boutons séparés **« Ré-anonymiser les lots »** / **« Étape
+  suivante -> »** avec alerte anti-oubli.
 
-### 5.2 Barre de filtres uniforme pour revoir les noms traités
-* **Règle validée (Option A)** :
-  * Tous les noms détectés restent dans le tableau de l'Étape 7
-    avec la même barre de filtres segmentée que les Étapes 2 à 4
-    ('Afficher : À vérifier (N) | Masqués (N) | Ignorés (N) |
-    Tous (N)') afin de pouvoir revoir et modifier une décision à
-    tout moment avant relance.
+### 5.2 Étapes 9 & 10 — Correspondance unique & Lots ciblés (Options A)
+* Sélection automatique sur identité unique à l'Étape 9 et bouton
+  **« Générer un lot IA ciblé »** ('results/cible_ia_01/') à l'Étape 10.
 
-### 5.3 Boutons de navigation séparés à l'Étape 7 & Alerte anti-oubli
-* **Règle validée (Option A)** :
-  * L'Étape 7 affiche en permanence **deux boutons distincts** :
-    1. **« Ré-anonymiser les lots »** : ramène à l'Étape 6 et
-       relance le recalcul de l'anonymisation depuis les textes
-       déjà extraits ;
-    2. **« Étape suivante -> »** : passe directement à l'étape
-       suivante sans relancer l'anonymisation.
-  * Si l'utilisateur clique sur **« Étape suivante -> »** alors
-    que des décisions de masquage ou d'exclusion ont été modifiées
-    depuis la dernière anonymisation, un message d'alerte lui
-    propose soit de **relancer l'anonymisation maintenant**, soit
-    de **continuer sans recalculer**.
-
----
-
-## 6. Étapes 9 & 10 — Désanonymisation & Boucle itérative IA
-
-### 6.1 Correspondance unique automatique à l'Étape 9
-* **Règle validée (Option A)** :
-  * Lorsqu'un alias ou jeton correspond à une seule identité
-    connue dans le dossier, l'outil sélectionne automatiquement
-    cette identité unique sans proposer d'homonymes théoriques ;
-    la liste déroulante n'est affichée qu'en cas d'ambiguïté réelle.
-
-### 6.2 Génération de lots ciblés depuis l'Étape 10
-* **Règle validée (Option A)** :
-  * À l'Étape 10, un bouton **« Générer un lot IA ciblé »** crée
-    dans un sous-dossier isolé ('results/cible_ia_01/batch_01/'…)
-    un nouveau jeu de lots contenant uniquement les pièces citées
-    et cochées dans le retour IA, sans mélanger ni écraser les
-    lots initiaux.
-
----
-
-## 7. Fonctionnalités explicitement abandonnées
-
-### 7.1 Journal d'audit horodaté des actions utilisateur
-* **Statut : Abandonné** — Ne pas implémenter de journal
-  d'historique des actions utilisateur ('audits/user_actions.log').
+### 5.3 Abandonné — Journal d'audit horodaté des actions utilisateur
+* **Statut : Abandonné** ('audits/user_actions.log').
