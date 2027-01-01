@@ -24,17 +24,17 @@
 - [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §3.4]** Calibrer les paliers de zoom ('80 %' -> '130 %' par pas de '10 %') pour retomber exactement sur '100 %', et rendre la hauteur de l'en-tête adaptative au zoom pour que le titre ne disparaisse plus à '100 %+' ni ne soit tronqué à '85 %'.
 - [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §3.4]** Ajouter un bouton flèche ('◀' / '▶') permettant de replier/déplier le menu latéral gauche et ajuster les largeurs de colonnes pour supprimer le défilement horizontal par défaut.
 
-### Lot 5 ter — Pertinence des tests (passe 2) : Cache SHA-256, Multi-threads, Reprise pipeline & Audit -> Dé-anonymisation
+### Lot 5 ter — Pertinence des tests (passe 2) : Cas limites critiques, Étape 10 PIECE_XXX & Réduction des mocks
 * **Commande d'export :**
-  'export AnonVault -s TODO.md tests/test_critical_edge_cases_lot5.py tests/test_linked_and_duplicates.py tests/test_gui_runner_and_tables_edges.py tests/test_gui_mixins_workflows_coverage.py tests/test_coverage_core_boost.py tests/test_coverage_gui_boost.py doc_anonymizer/pipeline_runner.py doc_anonymizer/audit_review_service.py doc_anonymizer/deanonymizer.py doc_anonymizer/email_archive_scanner.py doc_anonymizer/sms_filter_manager.py doc_anonymizer/gui_loading_banner.py'
-- [ ] **Ajouter les 5 scénarios critiques manquants (dans 'tests/test_critical_edge_cases_lot5.py')** :
+  'export AnonVault -s TODO.md tests/test_critical_edge_cases_lot5.py tests/test_lot8ter_compactor_and_pieces.py tests/test_linked_and_duplicates.py tests/test_gui_runner_and_tables_edges.py tests/test_gui_mixins_workflows_coverage.py tests/test_coverage_core_boost.py tests/test_coverage_gui_boost.py doc_anonymizer/pipeline_runner.py doc_anonymizer/audit_review_service.py doc_anonymizer/deanonymizer.py doc_anonymizer/deanon_sources_loader.py doc_anonymizer/email_archive_scanner.py doc_anonymizer/sms_filter_manager.py doc_anonymizer/gui_loading_banner.py'
+- [ ] **Ajouter les 6 scénarios critiques manquants (dans 'tests/test_critical_edge_cases_lot5.py' et 'tests/test_lot8ter_compactor_and_pieces.py')** :
   1. Invalidation du cache SHA-256 ('EmailArchiveIndexCache' / 'ContactItemsDiskCache') lorsqu'une archive est modifiée **à taille d'octets identique** ;
   2. Exécution parallèle multi-threads ('SmsFilterManager' & 'EmailArchiveIndexCache.inspect_many_cached') vérifiant l'ordre fixe 'Thread 1..4', la mention 'Travaux terminés sur cette partie' et le repli final du bandeau ('gui_loading_banner.py') ;
   3. Interruption ('stop_event.set()') en cours d'exécution Étape 6 puis reprise sans perte ni doublon dans 'results/batch_*' ;
   4. Changement d'utilisateur principal ('main_character') entre deux passes et vérification de la mise à jour des en-têtes et règles ;
-  5. Décision prise à l'Étape 7 ('approve_audit_mask' / 'exclude_audit_false_positive') exploitée directement par 'DocumentDeanonymizer' à l'Étape 10.
+  5. Décision prise à l'Étape 7 ('approve_audit_mask' / 'exclude_audit_false_positive') exploitée directement par 'DocumentDeanonymizer' à l'Étape 10 ;
+  6. Restitution complète à l'Étape 10 ('DocumentDeanonymizer') d'un compte-rendu IA citant 'PIECE_001' / 'PIECE_002' et générant le dossier complet nominatif ('Dossier_Complet_Nominatif.zip').
 - [ ] **Alléger les assertions fragiles et mocks de pure couverture** : découpler 'test_linked_and_duplicates.py' du comptage interne d'appels 'compute_sha256', et dans 'test_gui_runner_and_tables_edges.py', 'test_gui_mixins_workflows_coverage.py', 'test_coverage_core_boost.py' et 'test_coverage_gui_boost.py', remplacer les 'MagicMock' de contrôleur/pipeline par des exécutions sur répertoire temporaire vérifiant les fichiers produits sur disque.
-
 ### Lot 6 — Étapes 1 & 2 : Période utile dès le dépôt, Filtres cumulatifs & Domaines
 * **Commande d'export :**
   'export AnonVault -m code -s TODO.md docs/SPECIFICATIONS_FONCTIONNELLES.md doc_anonymizer/gui_pages.py doc_anonymizer/gui_gate_documents_pages.py doc_anonymizer/gui_pages_filters.py doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_contact_table_helpers.py doc_anonymizer/gui_contact_actions_mixin.py doc_anonymizer/workspace_settings_store.py'
@@ -47,6 +47,7 @@
   'export AnonVault -m code -s TODO.md gui_anonymizer.py doc_anonymizer/workspace_settings_dialog.py doc_anonymizer/workspace_manager.py doc_anonymizer/config_manager.py doc_anonymizer/gui_window_lifecycle.py doc_anonymizer/comm_extractors.py'
 - [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §2.1]** Implémenter l'export/import de « Profils d'anonymisation » réutilisables ('contacts_manuels.txt' + 'mots_exclus_dossier.txt' + réglages INI + 'contacts_decisions.json').
 - [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §2.2]** Ajouter un diagnostic de santé silencieux au démarrage (OCR/Whisper, affiché dans Paramètres) et la purge des fichiers temporaires orphelins ('.tmp_shared_*.txt').
+
 ### Lot 8 — Ergonomie UI : Tokens, Barre latérale, Tri & Zoom
 * **Commande d'export :**
   'export AnonVault -m code -s TODO.md doc_anonymizer/gui_sidebar_mixin.py doc_anonymizer/gui_navigation_mixin.py doc_anonymizer/gui_export_page_mixin.py doc_anonymizer/gui_audit_export_mixin.py doc_anonymizer/gui_tables_mixin.py'
