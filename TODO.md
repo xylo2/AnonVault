@@ -17,6 +17,13 @@
 
 ## Reste à faire (Prochaines étapes par ordre de criticité)
 
+### Lot 5 bis — Ergonomie UI globale, Zone unique d'avancement & Navigation non bloquante Étape 1
+* **Commande d'export :**
+  'export AnonVault -m code -s TODO.md docs/SPECIFICATIONS_FONCTIONNELLES.md doc_anonymizer/gui_shell_builder.py doc_anonymizer/gui_window_lifecycle.py doc_anonymizer/gui_navigation_mixin.py doc_anonymizer/gui_loading_banner.py doc_anonymizer/gui_async_tasks.py doc_anonymizer/gui_step1_prewarm_mixin.py doc_anonymizer/gui_ingest_mixin.py doc_anonymizer/gui_gate_mixin.py doc_anonymizer/gui_run_page_builder.py doc_anonymizer/anonymization_runner.py doc_anonymizer/pipeline_pool_helpers.py'
+- [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §3.4]** Déplacer les contrôles de zoom ('A-', '100 %', 'A+') en bas du menu latéral gauche (juste au-dessus de *Guide d'export...*) pour libérer 100 % de la largeur de l'en-tête au titre et au sous-titre, et placer la poignée de repli ('◀' / '▶') sur la bordure verticale séparant le menu latéral de la zone principale.
+- [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §2.4]** Créer une zone d'avancement unique partagée située sous l'en-tête supérieur et au-dessus de l'écran actif (masquée au repos, affichée automatiquement pendant les traitements) remplaçant les bandeaux dispersés, et afficher le détail en direct par fil ('Thread 1' à 'Thread 4' avec le nom de la pièce en cours) pendant l'anonymisation.
+- [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §1.4]** Démarrer immédiatement la pré-analyse en arrière-plan dès qu'une pièce est listée à l'Étape 1 (sans attendre le clic sur « Étape suivante ») et garantir une navigation instantanée sans gel de la fenêtre (y compris sur partage réseau).
+
 ### Lot 5 ter — Pertinence des tests (passe 2) : Cas limites critiques, Étape 10 PIECE_XXX & Réduction des mocks
 * **Commande d'export :**
   'export AnonVault -s TODO.md tests/test_critical_edge_cases_lot5.py tests/test_lot8ter_compactor_and_pieces.py tests/test_linked_and_duplicates.py tests/test_gui_runner_and_tables_edges.py tests/test_gui_mixins_workflows_coverage.py tests/test_coverage_core_boost.py tests/test_coverage_gui_boost.py doc_anonymizer/pipeline_runner.py doc_anonymizer/audit_review_service.py doc_anonymizer/deanonymizer.py doc_anonymizer/deanon_sources_loader.py doc_anonymizer/email_archive_scanner.py doc_anonymizer/sms_filter_manager.py doc_anonymizer/gui_loading_banner.py'
@@ -31,7 +38,6 @@
 - [ ] **Finaliser les tests du journal local anonymisé (dans 'tests/test_activity_logger_and_step1_nonblocking.py')** :
   1. Remplacer l'accès direct à l'attribut privé '_MAX_BYTES' lors du test de rotation par un paramètre explicite ou une méthode dédiée sur 'AppActivityLogger' ;
   2. Vérifier en test d'intégration que l'enregistrement des paramètres du dossier ('_on_workspace_settings_saved') écrit bien une entrée horodatée dans 'audits/anonvault_activity.log'.
-
 ### Lot 6 — Étapes 1 & 2 : Période utile dès le dépôt, Filtres cumulatifs & Domaines
 * **Commandes d'export :**
   - 'export AnonVault -m code -s TODO.md docs/SPECIFICATIONS_FONCTIONNELLES.md doc_anonymizer/gui_pages.py doc_anonymizer/gui_gate_documents_pages.py doc_anonymizer/gui_pages_filters.py doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_contact_table_helpers.py doc_anonymizer/gui_contact_actions_mixin.py doc_anonymizer/workspace_settings_store.py'
@@ -44,6 +50,7 @@
   - 'export AnonVault -m code -s TODO.md gui_anonymizer.py doc_anonymizer/workspace_settings_dialog.py doc_anonymizer/workspace_manager.py doc_anonymizer/config_manager.py doc_anonymizer/gui_window_lifecycle.py doc_anonymizer/comm_extractors.py'
 - [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §2.1]** Implémenter l'export/import de « Profils d'anonymisation » réutilisables ('contacts_manuels.txt' + 'mots_exclus_dossier.txt' + réglages INI + 'contacts_decisions.json').
 - [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §2.2]** Ajouter un diagnostic de santé silencieux au démarrage (OCR/Whisper, affiché dans Paramètres) et la purge des fichiers temporaires orphelins ('.tmp_shared_*.txt').
+
 ### Lot 8 — Ergonomie UI : Tokens, Barre latérale, Tri & Zoom
 * **Commandes d'export :**
   - 'export AnonVault -m code -s TODO.md doc_anonymizer/gui_sidebar_mixin.py doc_anonymizer/gui_navigation_mixin.py doc_anonymizer/gui_export_page_mixin.py doc_anonymizer/gui_audit_export_mixin.py doc_anonymizer/gui_tables_mixin.py'

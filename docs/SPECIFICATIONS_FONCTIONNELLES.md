@@ -55,13 +55,13 @@ ne doit plus être remise en question lors des sessions suivantes.
   * Lors du retour à l'Étape 2, aucune archive déjà analysée et
     inchangée n'est relue ; seuls les fichiers nouveaux ou
     modifiés sont traités.
-
 ### 1.4 Ouverture non bloquante Étape 1 & Journal local anonymisé
-* **Règle validée (Option A)** :
+* **Règle validée (Option A — complétée)** :
   * L'ouverture de l'Étape 1 affiche immédiatement les sources
     liées sans analyser leur contenu ni calculer d'empreinte
-    sur l'interface (le calcul reste différé à l'Étape 1 bis
-    en arrière-plan).
+    sur l'interface ; dès qu'une pièce est listée, l'analyse en
+    arrière-plan démarre immédiatement, et le passage à l'étape
+    suivante ne bloque jamais la fenêtre.
   * Un journal d'activité local anonymisé enregistre chaque
     opération et erreur éventuelle, consultable depuis
     **Paramètres du dossier** via le bouton **« Ouvrir le journal »**.
@@ -90,17 +90,20 @@ ne doit plus être remise en question lors des sessions suivantes.
     globale ; chaque écran conserve recherche, page et sélection
     tant que le dossier reste ouvert.
 
-### 2.4 Affichage unifié de l'avancement et parallélisme
+### 2.4 Zone unique d'avancement et suivi détaillé par fil
 * **Règle validée (Option A — complétée)** :
-  * Étapes 1b, 2, 3, 4 et 6 exécutées en parallèle (jusqu'à 4
-    cœurs) avec bandeau unifié : titre générique, barre de
-    progression globale pondérée, slots fixes 'Thread 1' à
-    'Thread 4' rafraîchis max 2 fois/s, mention **'Travaux
-    terminés sur cette partie'**, détail en **'Finalisation...'**
-    et repli intégral en fin de traitement.
+  * Une **zone d'avancement unique partagée**, située juste sous
+    l'en-tête supérieur et au-dessus de l'écran actif (masquée
+    au repos), centralise la progression de toutes les étapes
+    asynchrones (Étapes 1b, 2, 3, 4, 6, 8, 9 et 10).
+  * Elle affiche un titre générique, une barre de progression
+    globale pondérée, les slots fixes 'Thread 1' à 'Thread 4'
+    (y compris pendant l'anonymisation avec le nom de la pièce
+    en cours de masquage), la mention **'Travaux terminés sur
+    cette partie'**, puis **'Finalisation...'** et se replie
+    intégralement en fin de traitement.
 
 ---
-
 ## 3. Navigation clavier, Tableaux & Accessibilité
 
 ### 3.1 Règle uniforme Double-clic / Entrée / Espace
@@ -122,11 +125,17 @@ ne doit plus être remise en question lors des sessions suivantes.
     **Standard**, **Contraste élevé clair** et **Contraste élevé
     sombre**, mémorisé dans '.ui_preferences.json'.
 
-### 3.4 Zoom texte exact & Menu latéral rétractable
-* **Règle validée (Option A)** :
-  * Paliers '80 %' à '130 %' par pas de '10 %' (retour exact à
-    '100 %'), hauteur d'en-tête adaptative et bouton flèche
-    ('◀' / '▶') pour replier/déplier le menu latéral gauche.
+### 3.4 Zoom texte exact, En-tête dégagé & Poignée de menu latéral
+* **Règle validée (Options A & B combinées)** :
+  * Les contrôles de zoom ('A-', '80 %' à '130 %' par pas de
+    '10 %', 'A+', retour exact à '100 %') sont intégrés
+    proprement en bas du menu latéral gauche afin de réserver
+    100 % de la largeur de l'en-tête au titre et au sous-titre
+    de l'étape.
+  * La poignée de repli ('◀' / '▶') est placée directement sur
+    la bordure verticale séparant le menu latéral de la zone
+    principale et reste accessible même lorsque le menu est
+    replié.
 
 ---
 
@@ -144,7 +153,6 @@ ne doit plus être remise en question lors des sessions suivantes.
     de tokens **ou** le plafond de fichiers ('1', '5', '10',
     '20', '50', 'Illimité') est atteint ; bilan synthétique et
     avertissement si la taille des pièces fragmente les lots.
-
 ### 4.3 Séries de lots & Réorganisation à la volée à l'Étape 8
 * **Règle validée (Option A)** :
   * Sélecteur de série ('Lots complets' vs 'Lot ciblé IA #N',
@@ -191,7 +199,6 @@ ne doit plus être remise en question lors des sessions suivantes.
     **« Masquer les historiques de courriels déjà présents dans le
     dossier »** (**cochée par défaut**), évaluée strictement sur
     les pièces retenues dans la sélection.
-
 ---
 
 ## 5. Étape 7, Étapes 9-10 & Fonctionnalités abandonnées
