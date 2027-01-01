@@ -91,17 +91,8 @@ class GuiDossierBuilderPageMixin:
         TreeviewTableHelper.enable_selection_checkboxes(self.dossier_pieces_tree)
         self._bind_dossier_tree_events()
 
-    def _build_dossier_input_card(self, parent: Any) -> None:
-        """Construit la carte supérieure de saisie du compte-rendu IA."""
-        top = make_card(
-            parent,
-            title="Constituer un dossier complet depuis le compte-rendu IA",
-            subtitle=(
-                "Double-clic / Entrée : Aperçu rapide • Espace : Inclure / Exclure"
-                " • Collez ou importez la réponse de l'IA."
-            ),
-            accent_color="#059669",
-        )
+    def _build_dossier_toolbar(self, top: tk.Frame) -> None:
+        """Construit la barre d'actions de saisie du compte-rendu IA."""
         bar_in = tk.Frame(top, bg=UI_COLORS["card"])
         bar_in.pack(fill="x", pady=(0, 6))
         buttons = (
@@ -122,6 +113,19 @@ class GuiDossierBuilderPageMixin:
             make_styled_button(bar_in, text=txt_b, command=cmd_b, variant=var_b).pack(
                 side="left", padx=(0, 8)
             )
+
+    def _build_dossier_input_card(self, parent: Any) -> None:
+        """Construit la carte supérieure de saisie du compte-rendu IA."""
+        top = make_card(
+            parent,
+            title="Constituer un dossier complet depuis le compte-rendu IA",
+            subtitle=(
+                "Double-clic / Entrée : Aperçu rapide • Espace : Inclure / Exclure"
+                " • Collez ou importez la réponse de l'IA."
+            ),
+            accent_color="#059669",
+        )
+        self._build_dossier_toolbar(top)
         self.txt_dossier_ai_input = tk.Text(
             top,
             height=5,
@@ -153,6 +157,15 @@ class GuiDossierBuilderPageMixin:
         self._build_dossier_table_section(parent)
         opt_row = tk.Frame(parent, bg=UI_COLORS["bg"])
         opt_row.pack(fill="x", pady=(0, 4))
+        self.dossier_dedup_history_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(
+            opt_row,
+            text="Masquer les historiques de courriels déjà présents dans le dossier",
+            variable=self.dossier_dedup_history_var,
+            bg=UI_COLORS["bg"],
+            fg=UI_COLORS["text"],
+            font=("Segoe UI", 9, "bold"),
+        ).pack(anchor="w", pady=(0, 2))
         self.dossier_create_zip_var = tk.BooleanVar(value=True)
         tk.Checkbutton(
             opt_row,
@@ -161,7 +174,7 @@ class GuiDossierBuilderPageMixin:
             bg=UI_COLORS["bg"],
             fg=UI_COLORS["text"],
             font=("Segoe UI", 9, "bold"),
-        ).pack(side="left")
+        ).pack(anchor="w")
         nav_row = tk.Frame(parent, bg=UI_COLORS["bg"])
         nav_row.pack(fill="x", pady=(2, 0))
         make_styled_button(

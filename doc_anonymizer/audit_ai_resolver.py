@@ -11,7 +11,7 @@ from doc_anonymizer.text_utils import DocumentTextUtils
 
 
 def load_mapping_lookup(paths: Dict[str, str]) -> Dict[str, Dict[str, str]]:
-    """Charge l'index des fichiers extraits et sources originales."""
+    """Charge l'index des fichiers extraits, sources originales et PIECE_XXX."""
     lookup: Dict[str, Dict[str, str]] = {}
     for map_path in (
         paths.get("mapping_file", ""),
@@ -31,12 +31,16 @@ def load_mapping_lookup(paths: Dict[str, str]) -> Dict[str, Dict[str, str]]:
             if isinstance(files_map, dict):
                 for k, meta in files_map.items():
                     if isinstance(meta, dict) and meta.get("extracted_file"):
-                        lookup[str(k).strip().replace("\\", "/").lower()] = {
+                        entry = {
                             "extracted_file": str(meta.get("extracted_file") or ""),
                             "original_source_file": str(
                                 meta.get("original_source_file") or ""
                             ),
                         }
+                        lookup[str(k).strip().replace("\\", "/").lower()] = entry
+                        pid: str = str(meta.get("piece_id") or "").strip().lower()
+                        if pid:
+                            lookup[pid] = entry
         except (OSError, json.JSONDecodeError):
             pass
     return lookup
@@ -48,7 +52,7 @@ def _resolve_single_extracted_path(
     ws_root: str,
     trans_dir: str,
 ) -> tuple[str, str]:
-    """Résout le chemin extrait et original pour une référence relative."""
+    """Résout le chemin extrait et original pour une référence ou PIECE_XXX."""
     hit = lookup.get(rel_cand.lower()) or next(
         (v for k_l, v in lookup.items() if k_l.endswith(rel_cand.lower())), None
     )
@@ -57,7 +61,9 @@ def _resolve_single_extracted_path(
         if hit
         else ("", "")
     )
-    if not ext_p or not os.path.isfile(ext_p):
+    if (not ext_p or not os.path.isfile(ext_p)) and not re.fullmatch(
+        r"piece_\d+", rel_cand, re.I
+    ):
         trimmed = re.sub(r"^extracted_texts/", "", rel_cand, flags=re.I)
         for base, r_o in (
             (ws_root, rel_cand),
@@ -74,13 +80,14 @@ def _resolve_single_extracted_path(
 def resolve_ai_cited_pieces_details(
     paths: Dict[str, str], raw_ai_text: str
 ) -> List[Dict[str, Any]]:
-    """Résout chaque référence anonymisée citée par l'IA."""
+    """Résout chaque référence anonymisée (PIECE_XXX ou fichier) citée par l'IA."""
     ws_root, trans_dir = paths["workspace_root"], paths["transcriptions_dir"]
     lookup = load_mapping_lookup(paths)
     items: List[Dict[str, Any]] = []
     seen_ext: Set[str] = set()
+    ref_rx = re.compile(r"(\bPIECE_\d+\b|[^\s`\"':#<>|;*?]+\.txt)\b", re.I)
     for raw_ln in (raw_ai_text or "").splitlines():
-        for m in re.finditer(r"([^\s`\"':#<>|;*?]+\.txt)\b", raw_ln.strip(), re.I):
+        for m in ref_rx.finditer(raw_ln.strip()):
             rel_cand: str = m.group(1).replace("\\", "/").lstrip("./")
             ext_p, orig_p = _resolve_single_extracted_path(
                 rel_cand, lookup, ws_root, trans_dir

@@ -30,7 +30,8 @@ GENERIC_TOKEN_RE = re.compile(
 TITLE_INITIAL_RE = re.compile(rf"\b(?:{_TITLES})\s+(?:{_WORD_CAP}\s+)?{_INITIALS}")
 INITIAL_PAIR_RE = re.compile(rf"\b({_WORD_CAP})\s+({_INITIALS})")
 DOC_REF_RE = re.compile(
-    rf"(?:(?:extracted_texts|transcriptions)[\\/][^\s`\"'<>|;*?\r\n]+?\.(?:{_EXTS})"
+    rf"(?:\bPIECE_\d+\b"
+    rf"|(?:extracted_texts|transcriptions)[\\/][^\s`\"'<>|;*?\r\n]+?\.(?:{_EXTS})"
     rf"|[A-Za-zÀ-ÿ0-9_.\-()]+?\.(?:{_EXTS}))",
     re.IGNORECASE,
 )
@@ -103,6 +104,8 @@ def match_people_by_initial(
 def looks_like_anonymized_doc_ref(ref_str: str) -> bool:
     """Indique si une référence documentaire contient des marqueurs anonymisés."""
     low: str = ref_str.lower()
+    if re.fullmatch(r"piece_\d+", low):
+        return True
     if low.startswith(
         (
             "extracted_texts/",

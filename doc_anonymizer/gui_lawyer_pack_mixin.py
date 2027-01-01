@@ -197,6 +197,8 @@ class GuiLawyerPackMixin:
             return
         paths = self.controller.resolve_workspace_paths(ini_path)
         cfg = PipelineConfig(ini_path)
+        dedup_var = getattr(self, "lawyer_dedup_history_var", None)
+        dedup_hist: bool = bool(dedup_var.get()) if dedup_var is not None else True
         out_dir: str = os.path.join(
             os.path.dirname(os.path.abspath(ini_path)), "pack_avocat"
         )
@@ -217,6 +219,7 @@ class GuiLawyerPackMixin:
                 selected_extracted_files=selected_set,
                 date_filter=cfg.date_filter,
                 clean_metadata=cfg.clean_metadata_before_export,
+                deduplicate_email_history=dedup_hist,
             )
             return exporter.export_lawyer_pack()
 

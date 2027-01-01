@@ -104,11 +104,14 @@ def export_complete_dossier_ui(host: Any, msgbox: Any) -> None:
             "Cochez au moins une pièce à inclure dans le dossier.",
         )
         return
+    dedup_var = getattr(host, "dossier_dedup_history_var", None)
+    dedup_hist: bool = bool(dedup_var.get()) if dedup_var is not None else True
     count, out_dir, zip_path = host.controller.build_complete_dossier_from_ai(
         ini_path=ini_path,
         nominative_report_text=host._dossier_nominative_report,
         selected_extracted_files=selected_set,
         create_zip=bool(host.dossier_create_zip_var.get()),
+        deduplicate_email_history=dedup_hist,
     )
     zip_info: str = f"\nArchive ZIP : {os.path.basename(zip_path)}" if zip_path else ""
     msgbox.showinfo(

@@ -93,6 +93,7 @@ class GuiControllerDeanonMixin:
         selected_extracted_files: Optional[Set[str]] = None,
         create_zip: bool = True,
         export_dir: Optional[str] = None,
+        deduplicate_email_history: bool = True,
     ) -> Tuple[int, str, str]:
         """Constitue le dossier complet nominatif + bordereau + pièces."""
         from doc_anonymizer.config_manager import PipelineConfig
@@ -112,6 +113,7 @@ class GuiControllerDeanonMixin:
             selected_extracted_files=selected_extracted_files,
             date_filter=cfg.date_filter,
             clean_metadata=cfg.clean_metadata_before_export,
+            deduplicate_email_history=deduplicate_email_history,
         )
         return exporter.export_ai_complete_dossier(
             nominative_report_text=nominative_report_text, create_zip=create_zip

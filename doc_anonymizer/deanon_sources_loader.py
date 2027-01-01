@@ -5,7 +5,6 @@
 import configparser
 import json
 import os
-import re
 from typing import Any, Dict, List
 from text_anonymizer.deanon_vault import DeanonVaultManager
 
@@ -81,8 +80,8 @@ def load_dates_and_locations_sources(loader: Any) -> None:
 def _register_mapping_pair(
     loader: Any, ws_root: str, anon_str: str, target_file: str, label: str
 ) -> None:
-    """Enregistre les variantes de chemin d'une pièce mappée."""
-    if not target_file:
+    """Enregistre les variantes de chemin ou PIECE_XXX d'une pièce mappée."""
+    if not target_file or not anon_str:
         return
     anon_unix: str = anon_str.replace("\\", "/")
     anon_base: str = os.path.basename(anon_unix)
@@ -99,7 +98,7 @@ def _register_mapping_pair(
 
 
 def load_document_references_sources(loader: Any) -> None:
-    """Charge les correspondances lots anonymisés <-> pièces extraites/sources."""
+    """Charge les correspondances lots anonymisés / PIECE_XXX <-> pièces sources."""
     ws_root: str = loader.paths.get("workspace_root", "")
     audit_rep: str = loader.paths.get("audit_report_file", "")
     candidates: List[str] = [
@@ -123,20 +122,16 @@ def load_document_references_sources(loader: Any) -> None:
                 if not isinstance(meta, dict) or not str(anon_key).strip():
                     continue
                 anon_s: str = str(anon_key).strip()
-                _register_mapping_pair(
-                    loader,
-                    ws_root,
-                    anon_s,
-                    str(meta.get("extracted_file") or "").strip(),
-                    "Transcription extraite",
-                )
-                _register_mapping_pair(
-                    loader,
-                    ws_root,
-                    anon_s,
-                    str(meta.get("original_source_file") or "").strip(),
-                    "Fichier source original",
-                )
+                piece_id: str = str(meta.get("piece_id") or "").strip()
+                ext_f: str = str(meta.get("extracted_file") or "").strip()
+                orig_f: str = str(meta.get("original_source_file") or "").strip()
+                for ref_key in (anon_s, piece_id):
+                    _register_mapping_pair(
+                        loader, ws_root, ref_key, ext_f, "Transcription extraite"
+                    )
+                    _register_mapping_pair(
+                        loader, ws_root, ref_key, orig_f, "Fichier source original"
+                    )
         except (OSError, json.JSONDecodeError):
             pass
 

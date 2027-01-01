@@ -34,6 +34,7 @@
   4. Changement d'utilisateur principal ('main_character') entre deux passes et vérification de la mise à jour des en-têtes et règles ;
   5. Décision prise à l'Étape 7 ('approve_audit_mask' / 'exclude_audit_false_positive') exploitée directement par 'DocumentDeanonymizer' à l'Étape 10.
 - [ ] **Alléger les assertions fragiles et mocks de pure couverture** : découpler 'test_linked_and_duplicates.py' du comptage interne d'appels 'compute_sha256', et dans 'test_gui_runner_and_tables_edges.py', 'test_gui_mixins_workflows_coverage.py', 'test_coverage_core_boost.py' et 'test_coverage_gui_boost.py', remplacer les 'MagicMock' de contrôleur/pipeline par des exécutions sur répertoire temporaire vérifiant les fichiers produits sur disque.
+
 ### Lot 6 — Étapes 1 & 2 : Période utile dès le dépôt, Filtres cumulatifs & Domaines
 * **Commande d'export :**
   'export AnonVault -m code -s TODO.md docs/SPECIFICATIONS_FONCTIONNELLES.md doc_anonymizer/gui_pages.py doc_anonymizer/gui_gate_documents_pages.py doc_anonymizer/gui_pages_filters.py doc_anonymizer/gui_tables_mixin.py doc_anonymizer/gui_contact_table_helpers.py doc_anonymizer/gui_contact_actions_mixin.py doc_anonymizer/workspace_settings_store.py'
@@ -46,7 +47,6 @@
   'export AnonVault -m code -s TODO.md gui_anonymizer.py doc_anonymizer/workspace_settings_dialog.py doc_anonymizer/workspace_manager.py doc_anonymizer/config_manager.py doc_anonymizer/gui_window_lifecycle.py doc_anonymizer/comm_extractors.py'
 - [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §2.1]** Implémenter l'export/import de « Profils d'anonymisation » réutilisables ('contacts_manuels.txt' + 'mots_exclus_dossier.txt' + réglages INI + 'contacts_decisions.json').
 - [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §2.2]** Ajouter un diagnostic de santé silencieux au démarrage (OCR/Whisper, affiché dans Paramètres) et la purge des fichiers temporaires orphelins ('.tmp_shared_*.txt').
-
 ### Lot 8 — Ergonomie UI : Tokens, Barre latérale, Tri & Zoom
 * **Commande d'export :**
   'export AnonVault -m code -s TODO.md doc_anonymizer/gui_sidebar_mixin.py doc_anonymizer/gui_navigation_mixin.py doc_anonymizer/gui_export_page_mixin.py doc_anonymizer/gui_audit_export_mixin.py doc_anonymizer/gui_tables_mixin.py'
@@ -57,13 +57,6 @@
   'export AnonVault -m code -s TODO.md doc_anonymizer/gui_dossier_builder_page.py doc_anonymizer/gui_export_page_mixin.py doc_anonymizer/gui_lawyer_pack_mixin.py doc_anonymizer/batch_splitter.py doc_anonymizer/batch_writer.py'
 - [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §5.2]** Ajouter à l'Étape 10 le bouton **« Générer un lot IA ciblé »** créant un sous-dossier isolé ('results/cible_ia_01/batch_01/'…) à partir des pièces cochées dans le retour IA.
 - [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §4.3]** Ajouter à l'Étape 8 le sélecteur de série ('Lots complets (Étape 6)' vs 'Lot ciblé IA #N (Étape 10)', masqué si une seule série existe) et l'outil **« Réorganiser les lots... »** pour regrouper ou exploser les lots selon un nombre fixe de fichiers ('1', '5', '10', '20' ou '1 seul dossier').
-
-### Lot 8 ter — Compactage intelligent des lots IA, Identifiants courts & Déduplication dans le Pack Avocat
-* **Commande d'export :**
-  'export AnonVault -m code -s TODO.md docs/SPECIFICATIONS_FONCTIONNELLES.md doc_anonymizer/anonymization_runner.py doc_anonymizer/batch_splitter.py doc_anonymizer/batch_writer.py doc_anonymizer/text_utils.py doc_anonymizer/deanonymizer.py doc_anonymizer/dossier_exporter.py doc_anonymizer/dossier_piece_collector.py doc_anonymizer/gui_export_page_mixin.py doc_anonymizer/gui_dossier_builder_page.py doc_anonymizer/gui_lawyer_pack_mixin.py'
-- [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §4.4]** Attribuer à chaque pièce des lots IA un **identifiant court unique** ('PIECE_001', 'PIECE_002'…) avec table de correspondance interne résolue automatiquement vers le fichier réel aux Étapes 9 et 10 et lors de la génération du Pack Avocat.
-- [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §4.4]** Implémenter le compactage lors de la génération des lots IA : déduplication des historiques de courriels présents dans le périmètre du lot, purge des clauses légales et bannières externes, condensation des signatures récurrentes après première apparition ou changement de poste, en-têtes condensés sur une ligne avec destinataires nominatifs (Nom/Prénom uniquement), condensation Viva Engage / sondages / absences automatiques, condensation des encarts de visioconférence, plafonnement à 10 lignes des listes techniques répétitives > 15 lignes, et compression des lignes vides/répétitives.
-- [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §4.4]** Ajouter la case à cocher **« Masquer les historiques de courriels déjà présents dans le dossier »** (cochée par défaut) à la génération du Pack Avocat Nominatif (Étape 8 et Étape 10), évaluée strictement sur le sous-ensemble de pièces effectivement retenues dans le pack.
 
 ### Lot 9 — Accessibilité : Contraste élevé, Lecteur d'écran & Clavier
 * **Commandes d'export :**

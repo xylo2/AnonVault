@@ -5,6 +5,10 @@
 import os
 import shutil
 from typing import Dict, List, Optional, Set, Tuple
+from doc_anonymizer.ai_batch_compactor import (
+    collect_parent_bodies,
+    strip_known_email_history,
+)
 from doc_anonymizer.date_range_filter import DateRangeFilter
 from doc_anonymizer.dossier_docx_writer import (
     build_dossier_zip,
@@ -48,6 +52,7 @@ class LawyerDossierExporter:
         selected_extracted_files: Optional[Set[str]] = None,
         date_filter: Optional[DateRangeFilter] = None,
         clean_metadata: bool = True,
+        deduplicate_email_history: bool = True,
     ) -> None:
         """Initialise les chemins et filtres d'exportation du dossier."""
         self.results_dir: str = results_dir
@@ -67,6 +72,7 @@ class LawyerDossierExporter:
         )
         self.date_filter: Optional[DateRangeFilter] = date_filter
         self.clean_metadata: bool = clean_metadata
+        self.deduplicate_email_history: bool = deduplicate_email_history
 
     def _load_source_lookup(self) -> Tuple[Dict[str, str], Dict[str, str]]:
         """Délègue la construction des tables de correspondance des sources."""
@@ -105,13 +111,23 @@ class LawyerDossierExporter:
                 self._matches_date_filter,
             )
         raw_entries.sort(key=lambda item: (next(iter(item)), item[1].lower()))
+        parent_bodies: Set[str] = (
+            collect_parent_bodies([body for _, _, body, _, _ in raw_entries])
+            if self.deduplicate_email_history
+            else set()
+        )
         pieces: List[Dict[str, str]] = []
         for num, (date_tag, title_lbl, body, orig_path, media_kind) in enumerate(
             raw_entries, start=1
         ):
+            final_body: str = (
+                strip_known_email_history(body, parent_bodies)
+                if self.deduplicate_email_history
+                else body
+            )
             pieces.append(
                 format_piece_record(
-                    num, date_tag, title_lbl, body, orig_path, media_kind
+                    num, date_tag, title_lbl, final_body, orig_path, media_kind
                 )
             )
         return pieces
