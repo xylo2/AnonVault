@@ -29,6 +29,17 @@ from doc_anonymizer.gui_mode_cards_helper import (
 )
 from doc_anonymizer.gui_run_page_builder import build_run_progress_panel
 
+_IA_DESC: str = (
+    "• Masque identités, téléphones, e-mails, NIR et IBAN.\n"
+    "• Audit humain Avant/Après inclus.\n"
+    "• Désanonymisation automatique du retour de l'IA."
+)
+_LAW_DESC: str = (
+    "• Conserve tous les vrais noms, dates et lieux.\n"
+    "• OCR sur les images + transcription des audios.\n"
+    "• Génère un recueil chronologique numéroté."
+)
+
 
 class GuiSecondaryPagesMixin(
     GuiDuplicatesPageMixin,
@@ -56,16 +67,6 @@ class GuiSecondaryPagesMixin(
         grid.pack(fill="both", expand=True, pady=(0, 8))
         grid.columnconfigure(0, weight=1, uniform="mode")
         grid.columnconfigure(1, weight=1, uniform="mode")
-        ia_desc: str = (
-            "• Masque identités, téléphones, e-mails, NIR et IBAN.\n"
-            "• Audit humain Avant/Après inclus.\n"
-            "• Désanonymisation automatique du retour de l'IA."
-        )
-        law_desc: str = (
-            "• Conserve tous les vrais noms, dates et lieux.\n"
-            "• OCR sur les images + transcription des audios.\n"
-            "• Génère un recueil chronologique numéroté."
-        )
         builder = build_ctk_mode_card if use_ctk else build_tk_mode_card
         builder(
             grid,
@@ -74,7 +75,7 @@ class GuiSecondaryPagesMixin(
             "#2563eb",
             "OPTION A — PRÉ-ANALYSE PAR UNE IA",
             "Mode Anonymisé (Protégé)",
-            ia_desc,
+            _IA_DESC,
             "Choisir le Mode IA (Anonymisé) ->",
             "primary",
             lambda: me._set_workflow_mode("ia", navigate=True),
@@ -86,7 +87,7 @@ class GuiSecondaryPagesMixin(
             "#059669",
             "OPTION B — TRANSMETTRE À MON AVOCAT",
             "Mode Nominatif (Vrais noms)",
-            law_desc,
+            _LAW_DESC,
             "Choisir le Mode Avocat (Nominatif) ->",
             "success",
             lambda: me._set_workflow_mode("lawyer", navigate=True),
@@ -132,12 +133,11 @@ class GuiSecondaryPagesMixin(
         )
         lbl_files.pack(side="left", padx=(0, 6))
         register_scalable_font(lbl_files, "Segoe UI", 9, "bold")
-        files_opts = list(self.FILES_PER_FOLDER_OPTIONS.keys())
         self.files_per_folder_var = tk.StringVar(value="10")
         make_modern_dropdown(
             self.row_batch_preset,
             self.files_per_folder_var,
-            files_opts,
+            list(self.FILES_PER_FOLDER_OPTIONS.keys()),
             width=105,
             command=me._on_files_per_folder_selected,
         ).pack(side="left")
@@ -206,9 +206,20 @@ class GuiSecondaryPagesMixin(
                 row=0, column=idx, sticky="nsew", padx=pad
             )
 
-    def _build_run_bottom_nav(self, parent: tk.Frame) -> None:
-        """Construit la barre de navigation inférieure de l'Étape 6."""
+    def _build_run_footer_and_log(self, parent: tk.Frame) -> None:
+        """Construit le journal technique repliable et la barre de navigation."""
         me: Any = self
+        self.log_text = tk.Text(
+            parent,
+            height=7,
+            bg=UI_COLORS["log_bg"],
+            fg=UI_COLORS["log_fg"],
+            font=("Consolas", 9),
+            state="disabled",
+            relief="flat",
+            padx=10,
+            pady=8,
+        )
         nav_row = tk.Frame(parent, bg=UI_COLORS["bg"])
         nav_row.pack(fill="x", pady=(4, 0))
         make_styled_button(
@@ -232,7 +243,7 @@ class GuiSecondaryPagesMixin(
         card = make_card(
             parent,
             title="Lancer le traitement et suivre la protection en temps réel",
-            subtitle="Cliquez sur le bouton principal. Les compteurs évoluent en direct.",
+            subtitle="Cliquez sur le bouton principal : compteurs en direct.",
             accent_color="#2563eb",
         )
         self._build_run_action_rows(card)
@@ -257,15 +268,4 @@ class GuiSecondaryPagesMixin(
             variant="secondary",
         )
         self._build_run_stats_grid(parent)
-        self.log_text = tk.Text(
-            parent,
-            height=7,
-            bg=UI_COLORS["log_bg"],
-            fg=UI_COLORS["log_fg"],
-            font=("Consolas", 9),
-            state="disabled",
-            relief="flat",
-            padx=10,
-            pady=8,
-        )
-        self._build_run_bottom_nav(parent)
+        self._build_run_footer_and_log(parent)

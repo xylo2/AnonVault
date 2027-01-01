@@ -105,13 +105,12 @@ class GuiNavigationMixin(GuiSidebarMixin):
         if page_key not in builders:
             return False
         if page_key not in self.pages:
-            frame = tk.Frame(self.page_container, bg=UI_COLORS["bg"])
-            self.pages[page_key] = frame
+            self.pages[page_key] = tk.Frame(self.page_container, bg=UI_COLORS["bg"])
             builders[page_key]()
         return True
 
-    def _build_bottom_status_bar(self, content_area: tk.Frame) -> None:
-        """Construit la barre de statut inférieure persistante."""
+    def _init_bottom_status_bar(self, content_area: tk.Frame) -> None:
+        """Instancie la barre de statut inférieure persistante."""
         status_bar = tk.Frame(
             content_area,
             bg="#e2e8f0",
@@ -170,7 +169,7 @@ class GuiNavigationMixin(GuiSidebarMixin):
         self.pages = {}
         self._ensure_page_built("gate")
         self.pages["gate"].grid(row=0, column=0, sticky="nsew")
-        self._build_bottom_status_bar(content_area)
+        self._init_bottom_status_bar(content_area)
 
     def _set_workflow_mode(self, mode: str, navigate: bool = False) -> None:
         """Définit l'objectif actif ('ia' ou 'lawyer') et actualise l'UI."""
@@ -201,27 +200,6 @@ class GuiNavigationMixin(GuiSidebarMixin):
         elif btn_ws.winfo_manager():
             btn_ws.pack_forget()
 
-    def _load_contacts_for_export_async(self, ini_p: str) -> None:
-        """Charge les contacts en arrière-plan pour l'export carnet."""
-        me: Any = self
-        if hasattr(self, "contacts_export_summary_var"):
-            me.contacts_export_summary_var.set("Chargement des contacts en cours...")
-        GuiAsyncTaskOrchestrator.run_workspace_task(
-            self,
-            task_key="contacts_export",
-            ini_path=ini_p,
-            loading_msg="Chargement des contacts...",
-            worker_fn=lambda: me.controller.load_contact_filter_items(ini_p),
-            apply_fn=lambda items: (
-                setattr(
-                    self,
-                    "contact_filter_items",
-                    items if isinstance(items, list) else list(),
-                ),
-                me._refresh_contacts_export_summary(),
-            ),
-        )
-
     def _refresh_shown_page_data(self, page_key: str, has_ws: bool) -> None:
         """Actualise les données dynamiques de l'étape affichée."""
         me: Any = self
@@ -239,7 +217,24 @@ class GuiNavigationMixin(GuiSidebarMixin):
         }
         if page_key == "contacts_export":
             if not getattr(self, "contact_filter_items", None) and has_ws:
-                self._load_contacts_for_export_async(me.current_ini_var.get())
+                ini_p: str = me.current_ini_var.get()
+                if hasattr(self, "contacts_export_summary_var"):
+                    me.contacts_export_summary_var.set("Chargement des contacts...")
+                GuiAsyncTaskOrchestrator.run_workspace_task(
+                    self,
+                    task_key="contacts_export",
+                    ini_path=ini_p,
+                    loading_msg="Chargement des contacts...",
+                    worker_fn=lambda: me.controller.load_contact_filter_items(ini_p),
+                    apply_fn=lambda items: (
+                        setattr(
+                            self,
+                            "contact_filter_items",
+                            items if isinstance(items, list) else [],
+                        ),
+                        me._refresh_contacts_export_summary(),
+                    ),
+                )
             else:
                 me._refresh_contacts_export_summary()
         elif page_key in refresh_map and hasattr(self, refresh_map[page_key]):
@@ -261,8 +256,7 @@ class GuiNavigationMixin(GuiSidebarMixin):
         if getattr(self, "is_running", False) and page_key in blocked:
             if not messagebox.askyesno(
                 "Traitement en cours",
-                "Un traitement est en cours d'exécution.\n"
-                "Voulez-vous l'arrêter pour revenir en arrière ?",
+                "Un traitement est en cours.\nArrêter pour revenir en arrière ?",
             ):
                 return
             me._stop_current_job(force_kill=True)

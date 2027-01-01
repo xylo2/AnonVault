@@ -20,6 +20,14 @@ def build_service_url(sub: str, domain: str, path: str = "") -> str:
     return f"https://{host}{path}"
 
 
+_SMS_URL: str = build_service_url(
+    "play", "google.com", "/store/apps/details?id=com.riteshsahu.SMSBackupRestore"
+)
+_FB_URL: str = build_service_url(
+    "accountscenter", "facebook.com", "/info_and_permissions"
+)
+
+
 class ExportGuideDialog(tk.Toplevel):
     """Fenêtre modale dédiée aux guides pas-à-pas d'export par service."""
 
@@ -99,8 +107,7 @@ class ExportGuideDialog(tk.Toplevel):
             "SMS (.xml / .csv)",
             "EXPORTER VOS SMS & MMS (ANDROID & IPHONE)\n\n"
             "• Sur Android (gratuit, recommandé) :\n"
-            "  1. Installez « SMS Backup & Restore »"
-            f" ({build_service_url('play', 'google.com', '/store/apps/details?id=com.riteshsahu.SMSBackupRestore')}).\n"
+            f"  1. Installez « SMS Backup & Restore » ({_SMS_URL}).\n"
             "  2. « Configurer une sauvegarde » > activez « Messages » > «"
             " Sauvegarder maintenant » (.xml).\n\n"
             "• Sur iPhone / iPad :\n"
@@ -120,11 +127,10 @@ class ExportGuideDialog(tk.Toplevel):
             " > cochez « Google Chat » > dézippez > dossier « Groups/ ».\n"
             "• Microsoft Teams"
             f" ({build_service_url('account', 'microsoft.com', '/privacy')}) :"
-            f" Discussions (.json) ou réunions"
+            " Discussions (.json) ou réunions"
             f" ({build_service_url('teams', 'microsoft.com')}, .vtt).\n"
-            "• Facebook Messenger"
-            f" ({build_service_url('accountscenter', 'facebook.com', '/info_and_permissions')})"
-            " : Télécharger vos informations > Messages (JSON).\n"
+            f"• Facebook Messenger ({_FB_URL}) : Télécharger vos informations"
+            " > Messages (JSON).\n"
             f"• Signal ({build_service_url('signal', 'org')}) : Export JSON via «"
             " signal-back »"
             f" ({build_service_url('github', 'com', '/xeals/signal-back')},"
@@ -145,20 +151,8 @@ class ExportGuideDialog(tk.Toplevel):
         self._build_guide_widgets()
         self.select_tab(max(0, min(initial_tab, len(self.TABS) - 1)))
 
-    def _build_guide_widgets(self) -> None:
-        """Construit l'en-tête, les onglets de services et la zone texte."""
-        hdr = tk.Frame(self, bg=UI_COLORS["sidebar"], padx=18, pady=12)
-        hdr.pack(fill="x")
-        lbl_h = tk.Label(
-            hdr,
-            text="Comment exporter vos fichiers depuis chaque service (cliquez sur"
-            " les liens bleus) :",
-            bg=UI_COLORS["sidebar"],
-            fg="#ffffff",
-            font=("Segoe UI", scaled_size(11), "bold"),
-        )
-        lbl_h.pack(anchor="w")
-        register_scalable_font(lbl_h, "Segoe UI", 11, "bold")
+    def _build_guide_tab_bar(self) -> None:
+        """Construit la rangée d'onglets cliquables par service."""
         tab_bar = tk.Frame(self, bg="#e2e8f0", padx=12, pady=8)
         tab_bar.pack(fill="x")
         self._tab_btns: List[tk.Button] = []
@@ -177,6 +171,22 @@ class ExportGuideDialog(tk.Toplevel):
             register_scalable_font(btn, "Segoe UI", 9, "bold")
             btn.pack(side="left", padx=(0, 4))
             self._tab_btns.append(btn)
+
+    def _build_guide_widgets(self) -> None:
+        """Construit l'en-tête, les onglets de services et la zone texte."""
+        hdr = tk.Frame(self, bg=UI_COLORS["sidebar"], padx=18, pady=12)
+        hdr.pack(fill="x")
+        lbl_h = tk.Label(
+            hdr,
+            text="Comment exporter vos fichiers depuis chaque service (cliquez sur"
+            " les liens bleus) :",
+            bg=UI_COLORS["sidebar"],
+            fg="#ffffff",
+            font=("Segoe UI", scaled_size(11), "bold"),
+        )
+        lbl_h.pack(anchor="w")
+        register_scalable_font(lbl_h, "Segoe UI", 11, "bold")
+        self._build_guide_tab_bar()
         body = tk.Frame(self, bg=UI_COLORS["bg"], padx=18, pady=14)
         body.pack(fill="both", expand=True)
         self.txt_guide = tk.Text(

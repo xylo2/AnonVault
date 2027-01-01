@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-
 """Exécution des traitements en arrière-plan et navigation post-traitement."""
 
 import os
@@ -100,8 +99,7 @@ class GuiRunnerMixin(
             return
         self._prepare_job_ui(ini_path)
         self.status_var.set(
-            "Les compteurs évoluent en direct — cliquez sur « Arrêter » pour"
-            " interrompre."
+            "Compteurs en direct — cliquez sur « Arrêter » pour interrompre."
         )
         after_fn = getattr(self, "after", None)
         if callable(after_fn):
@@ -167,11 +165,11 @@ class GuiRunnerMixin(
             else 0
         )
         if disc_cnt > 0 and mode in {"full", "full_with_contacts"}:
-            self.status_var.set(
-                f"Traitement terminé • {disc_cnt} contact(s) découvert(s) à vérifier."
-            )
-        has_audit: bool = bool(self.controller.load_audit_candidates(ini_p))
-        self._show_page("audit" if has_audit else "export")  # type: ignore[attr-defined]
+            self.status_var.set(f"{disc_cnt} contact(s) découverts.")
+        next_page: str = (
+            "audit" if self.controller.load_audit_candidates(ini_p) else "export"
+        )
+        self._show_page(next_page)  # type: ignore[attr-defined]
 
     def _on_job_finished(
         self, return_code: int, mode: str, go_export_after: bool = False

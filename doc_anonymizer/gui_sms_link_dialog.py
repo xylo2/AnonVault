@@ -3,8 +3,8 @@
 """Boîte de dialogue d'attribution ou création de contact pour un numéro SMS."""
 
 import tkinter as tk
-from tkinter import messagebox, ttk
-from typing import Any, Callable, Dict, List, Optional
+from tkinter import messagebox
+from typing import Any, Callable, Dict, List
 from desktop_app_kit import (
     UI_COLORS,
     make_modern_entry,
@@ -41,23 +41,8 @@ class SmsContactAssignDialog(tk.Toplevel):
         self._refresh_list()
         self.bind("<Escape>", lambda _e: self.destroy())
 
-    def _build_ui(self, phone: str) -> None:
-        """Construit les zones de recherche, de sélection et de création."""
-        hdr = tk.Frame(self, bg=UI_COLORS["sidebar"], padx=16, pady=10)
-        hdr.pack(fill="x")
-        lbl_h = tk.Label(
-            hdr,
-            text=f"Numéro SMS : {phone}",
-            bg=UI_COLORS["sidebar"],
-            fg="#ffffff",
-            font=("Segoe UI", scaled_size(11), "bold"),
-        )
-        lbl_h.pack(anchor="w")
-        register_scalable_font(lbl_h, "Segoe UI", 11, "bold")
-
-        body = tk.Frame(self, bg=UI_COLORS["bg"], padx=14, pady=10)
-        body.pack(fill="both", expand=True)
-
+    def _build_existing_box(self, body: tk.Frame) -> None:
+        """Construit la carte de sélection d'un contact existant."""
         box_ex = tk.Frame(
             body,
             bg=UI_COLORS["card"],
@@ -80,7 +65,6 @@ class SmsContactAssignDialog(tk.Toplevel):
         )
         ent_s.pack(fill="x", pady=(0, 6))
         self.search_var.trace_add("write", lambda *_a: self._refresh_list())
-
         self.listbox = tk.Listbox(
             box_ex, height=6, font=("Segoe UI", scaled_size(9)), exportselection=False
         )
@@ -93,6 +77,8 @@ class SmsContactAssignDialog(tk.Toplevel):
             variant="primary",
         ).pack(anchor="e")
 
+    def _build_create_box(self, body: tk.Frame) -> None:
+        """Construit la carte de création d'un nouveau contact."""
         box_nw = tk.Frame(
             body,
             bg=UI_COLORS["card"],
@@ -124,6 +110,23 @@ class SmsContactAssignDialog(tk.Toplevel):
             variant="success",
         ).pack(side="right")
 
+    def _build_ui(self, phone: str) -> None:
+        """Construit les zones de recherche, de sélection et de création."""
+        hdr = tk.Frame(self, bg=UI_COLORS["sidebar"], padx=16, pady=10)
+        hdr.pack(fill="x")
+        lbl_h = tk.Label(
+            hdr,
+            text=f"Numéro SMS : {phone}",
+            bg=UI_COLORS["sidebar"],
+            fg="#ffffff",
+            font=("Segoe UI", scaled_size(11), "bold"),
+        )
+        lbl_h.pack(anchor="w")
+        register_scalable_font(lbl_h, "Segoe UI", 11, "bold")
+        body = tk.Frame(self, bg=UI_COLORS["bg"], padx=14, pady=10)
+        body.pack(fill="both", expand=True)
+        self._build_existing_box(body)
+        self._build_create_box(body)
         footer = tk.Frame(self, bg=UI_COLORS["bg"], padx=14, pady=8)
         footer.pack(fill="x")
         make_styled_button(

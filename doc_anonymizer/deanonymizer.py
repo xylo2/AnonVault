@@ -23,10 +23,7 @@ from text_anonymizer.deanonymizer import (
 
 
 class DocumentDeanonymizer:
-    """
-    Analyse les retours IA bruts, suggère les correspondances nominatives probables
-    et délègue la substitution par sentinelles à TextAnonymizer.
-    """
+    """Analyse les retours IA bruts et suggère les restitutions nominatives."""
 
     GENERIC_TOKEN_RE = GENERIC_TOKEN_RE
     TITLE_INITIAL_RE = TITLE_INITIAL_RE
@@ -63,6 +60,33 @@ class DocumentDeanonymizer:
         """Extrait un aperçu contextuel autour d'une occurrence détectée."""
         return extract_snippet(text, pos, length, radius)
 
+    def _append_people_choices(self, token: str, add_fn: Callable[[str], None]) -> None:
+        """Complète les choix probables à partir des initiales d'une personne."""
+        raw_tokens: List[str] = [t for t in token.strip().split() if t]
+        if not raw_tokens:
+            return
+        title_prefix: str = ""
+        first_tok: str = next(iter(raw_tokens))
+        if first_tok.lower() in self.TITLE_PREFIXES:
+            title_prefix = first_tok
+            raw_tokens = raw_tokens[1:]
+        if not raw_tokens:
+            return
+        last_tok: str = raw_tokens[-1]
+        is_init = bool(re.fullmatch(r"[A-ZÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ]\.", last_tok))
+        last_initial: str = last_tok.rstrip(".").upper() if is_init else ""
+        first_given: str = (
+            next(iter(raw_tokens)).lower() if len(raw_tokens) >= 2 else ""
+        )
+        match_people_by_initial(
+            self.all_known_people,
+            self.all_known_surnames,
+            title_prefix,
+            first_given,
+            last_initial,
+            add_fn,
+        )
+
     def _find_probable_choices(self, token: str, existing: List[str]) -> List[str]:
         """Recherche les correspondances probables dans le catalogue du dossier."""
         choices: List[str] = list(dict.fromkeys(existing))
@@ -81,45 +105,20 @@ class DocumentDeanonymizer:
                 seen_low.add(clean_v.lower())
                 choices.append(clean_v)
 
+        loc_tokens = {
+            "[LIEU_MASQUE]",
+            "[ADRESSE_MASQUEE]",
+            "[ETABLISSEMENT_LIEU_MASQUE]",
+        }
         if token == "[DATE_MASQUEE]" or token.startswith("[JOUR_MOIS_MASQUES]/"):
             for d_val in self.known_dates:
                 _add(d_val)
             return choices[:25]
-        if token in {
-            "[LIEU_MASQUE]",
-            "[ADRESSE_MASQUEE]",
-            "[ETABLISSEMENT_LIEU_MASQUE]",
-        }:
+        if token in loc_tokens:
             for loc_val in self.known_locations:
                 _add(loc_val)
             return choices[:25]
-        raw_tokens: List[str] = [t for t in token.strip().split() if t]
-        if not raw_tokens:
-            return choices
-        title_prefix: str = ""
-        first_tok: str = next(iter(raw_tokens))
-        if first_tok.lower() in self.TITLE_PREFIXES:
-            title_prefix = first_tok
-            raw_tokens = raw_tokens[1:]
-        if not raw_tokens:
-            return choices
-        last_tok: str = raw_tokens[-1]
-        last_initial: str = (
-            last_tok.rstrip(".").upper()
-            if re.fullmatch(r"[A-ZÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ]\.", last_tok)
-            else ""
-        )
-        first_given: str = (
-            next(iter(raw_tokens)).lower() if len(raw_tokens) >= 2 else ""
-        )
-        match_people_by_initial(
-            self.all_known_people,
-            self.all_known_surnames,
-            title_prefix,
-            first_given,
-            last_initial,
-            _add,
-        )
+        self._append_people_choices(token, _add)
         return choices[:25]
 
     @staticmethod
@@ -127,13 +126,10 @@ class DocumentDeanonymizer:
         """Indique si une référence documentaire contient des marqueurs anonymisés."""
         return looks_like_anonymized_doc_ref(ref_str)
 
-    def _scan_text_patterns(
-        self,
-        text: str,
-        found: Dict[str, Dict[str, Any]],
-        record_fn: Callable[..., None],
+    def _scan_docs_aliases_and_children(
+        self, text: str, record_fn: Callable[..., None]
     ) -> None:
-        """Parcourt les motifs connus (documents, alias, fratrie, jetons, initiales)."""
+        """Détecte les références de pièces, alias connus et prénoms fratrie."""
         for m in self.DOC_REF_RE.finditer(text):
             doc_tok: str = m.group(0).strip()
             norm_doc: str = doc_tok.lower()
@@ -154,7 +150,8 @@ class DocumentDeanonymizer:
             self.known_children_first_names.items(), key=lambda x: -len(x[0])
         ):
             pat_c = (
-                rf"\b{re.escape(first_n)}(?=\s*\((?:\d+\s*ans|classe|frère|cad|aîné))"
+                rf"\b{re.escape(first_n)}"
+                r"(?=\s*\((?:\d+\s*ans|classe|frère|cad|aîné))"
             )
             for m in re.compile(pat_c).finditer(text):
                 record_fn(
@@ -163,13 +160,21 @@ class DocumentDeanonymizer:
                     [(full_n, "Famille / Fratrie")],
                     "Famille / Fratrie",
                 )
+
+    def _scan_text_patterns(
+        self,
+        text: str,
+        found: Dict[str, Dict[str, Any]],
+        record_fn: Callable[..., None],
+    ) -> None:
+        """Parcourt les motifs connus (documents, alias, fratrie, jetons, initiales)."""
+        self._scan_docs_aliases_and_children(text, record_fn)
+        no_lookup = {"[ADRESSE_MASQUEE]", "[ETABLISSEMENT_LIEU_MASQUE]"}
         for m in self.GENERIC_TOKEN_RE.finditer(text):
             tok: str = m.group(0)
             if tok not in found:
                 cands_tok = (
-                    []
-                    if tok in {"[ADRESSE_MASQUEE]", "[ETABLISSEMENT_LIEU_MASQUE]"}
-                    else self.token_to_candidates.get(tok, [])
+                    [] if tok in no_lookup else self.token_to_candidates.get(tok, [])
                 )
                 record_fn(
                     tok,

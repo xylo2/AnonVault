@@ -56,19 +56,27 @@ jobs:
           req = pathlib.Path("requirements.txt")
           if req.exists():
               skip = ("faster-whisper",)
-              host_prefix = "https://" + "github" + ".com/"
+              host = "github" + ".com/"
+              prefix = "https://" + host
               tok = os.environ.get("SIBLING_TOKEN", "")
-              lines = []
+              pypi_pkgs, git_pkgs = [], []
               for raw in req.read_text("utf-8").splitlines():
                   s = raw.lstrip()
                   if not s or s.startswith("#") or s.startswith(skip):
                       continue
-                  if s.startswith("git+" + host_prefix) and tok:
-                      s = s.replace(host_prefix, f"https://x-access-token:{tok}@github" + ".com/", 1)
-                  lines.append(s)
-              req_ci = os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")
-              pathlib.Path(req_ci).write_text("\n".join(lines) + "\n", encoding="utf-8")
-              subprocess.check_call([vpy, "-m", "pip", "install", "-r", req_ci])
+                  if "git+" + prefix in s:
+                      if tok:
+                          s = s.replace(prefix, f"https://x-access-token:{tok}@{host}", 1)
+                      git_pkgs.append(s)
+                  else:
+                      pypi_pkgs.append(s)
+              if pypi_pkgs:
+                  req_ci = os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")
+                  pathlib.Path(req_ci).write_text("\n".join(pypi_pkgs) + "\n", encoding="utf-8")
+                  subprocess.check_call([vpy, "-m", "pip", "install", "-r", req_ci])
+              if git_pkgs:
+                  subprocess.check_call([vpy, "-m", "pip", "install", "--no-cache-dir", "--force-reinstall", "--no-deps", *git_pkgs])
+
       - name: Lancer les tests (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 10
@@ -86,7 +94,6 @@ jobs:
         if: runner.os == 'Windows'
         timeout-minutes: 10
         run: .venv\Scripts\python.exe -X dev tools/run_tests_clip.py --no-clipboard --skip-audit --report-file ci_report.txt --coverage-file ci_coverage.txt --coverage-pct-file coverage.txt --min-coverage 85
-
   quality:
     timeout-minutes: 10
     needs: [tests]
@@ -113,19 +120,26 @@ jobs:
           req = pathlib.Path("requirements.txt")
           if req.exists():
               skip = ("faster-whisper",)
-              host_prefix = "https://" + "github" + ".com/"
+              host = "github" + ".com/"
+              prefix = "https://" + host
               tok = os.environ.get("SIBLING_TOKEN", "")
-              lines = []
+              pypi_pkgs, git_pkgs = [], []
               for raw in req.read_text("utf-8").splitlines():
                   s = raw.lstrip()
                   if not s or s.startswith("#") or s.startswith(skip):
                       continue
-                  if s.startswith("git+" + host_prefix) and tok:
-                      s = s.replace(host_prefix, f"https://x-access-token:{tok}@github" + ".com/", 1)
-                  lines.append(s)
-              req_ci = os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")
-              pathlib.Path(req_ci).write_text("\n".join(lines) + "\n", encoding="utf-8")
-              subprocess.check_call([vpy, "-m", "pip", "install", "-r", req_ci])
+                  if "git+" + prefix in s:
+                      if tok:
+                          s = s.replace(prefix, f"https://x-access-token:{tok}@{host}", 1)
+                      git_pkgs.append(s)
+                  else:
+                      pypi_pkgs.append(s)
+              if pypi_pkgs:
+                  req_ci = os.path.join(os.environ.get("RUNNER_TEMP", "."), "req_ci.txt")
+                  pathlib.Path(req_ci).write_text("\n".join(pypi_pkgs) + "\n", encoding="utf-8")
+                  subprocess.check_call([vpy, "-m", "pip", "install", "-r", req_ci])
+              if git_pkgs:
+                  subprocess.check_call([vpy, "-m", "pip", "install", "--no-cache-dir", "--force-reinstall", "--no-deps", *git_pkgs])
 
       - name: Vérifier la qualité du code (bloquant PR)
         if: >-

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-
 """Gestion de l'état JSON, de la pseudonymisation et des rapports d'audit."""
 
 from collections import Counter, defaultdict
@@ -15,10 +14,7 @@ from doc_anonymizer.text_utils import DocumentTextUtils
 
 
 class AuditAndStateManager:
-    """
-    Gère la persistance JSON de reprise, la pseudonymisation SHA-256,
-    les statistiques du tableau de bord et les rapports d'audit.
-    """
+    """Persiste l'état JSON de reprise, la pseudonymisation et l'audit."""
 
     PAIR_PATTERN = ResidualNameScanner.PAIR_PATTERN
     TITLE_PATTERN = ResidualNameScanner.TITLE_PATTERN
@@ -28,7 +24,7 @@ class AuditAndStateManager:
     AMBIGUOUS_FIRST_NAMES = ResidualNameScanner.AMBIGUOUS_FIRST_NAMES
 
     def __init__(self, config: PipelineConfig, rules: ContactRulesLoader) -> None:
-        """Initialise le gestionnaire d'état, les compteurs et l'analyseur résiduel."""
+        """Initialise le gestionnaire d'état, les compteurs et le scanner."""
         self.config: PipelineConfig = config
         self.rules: ContactRulesLoader = rules
         self.scanner: ResidualNameScanner = ResidualNameScanner(config, rules)
@@ -71,7 +67,6 @@ class AuditAndStateManager:
             display_label: str = f"{display_first} {last_tok}"
         else:
             display_label = raw_key.strip()
-
         norm_id: str = DocumentTextUtils.normalize_word(display_label)
         existing: str = self.canonical_labels.get(norm_id, "")
         if not existing or (existing.isupper() and not display_label.isupper()):
@@ -79,7 +74,7 @@ class AuditAndStateManager:
         return norm_id, self.canonical_labels[norm_id]
 
     def load(self) -> None:
-        """Restaure, filtre et fusionne l'état JSON depuis le disque s'il existe."""
+        """Restaure, filtre et fusionne l'état JSON depuis le disque."""
         os.makedirs(self.config.results_dir, exist_ok=True)
         if not os.path.exists(self.config.resume_state_file):
             return
@@ -93,7 +88,6 @@ class AuditAndStateManager:
             self.written_batches = st.get("nb_lots_ecrits", 0)
             if isinstance(st.get("stats_anonymisation"), dict):
                 self.stats.update(st["stats_anonymisation"])
-
             raw_counts: Dict[str, int] = st.get("compteur_paires", {})
             raw_files: Dict[str, List[str]] = st.get("fichiers_par_nom", {})
             for raw_name, count in raw_counts.items():
@@ -106,26 +100,22 @@ class AuditAndStateManager:
             pass
 
     def save(self) -> None:
-        """
-        Sauvegarde l'état courant et les statistiques sur le disque de façon atomique.
-        """
+        """Sauvegarde l'état courant et les statistiques de façon atomique."""
         os.makedirs(self.config.results_dir, exist_ok=True)
-        exported_counts: Dict[str, int] = {
-            self.canonical_labels.get(nid, nid): cnt
-            for nid, cnt in self.pair_counter.items()
-        }
-        exported_files: Dict[str, List[str]] = {
-            self.canonical_labels.get(nid, nid): sorted(paths)
-            for nid, paths in self.files_by_name.items()
-        }
         payload: Dict[str, Any] = {
             "fichiers_traites": sorted(self.already_processed),
             "idx_fichier": self.file_idx,
             "nb_lots_ecrits": self.written_batches,
             "cache_auto": self.auto_cache,
             "compteurs": self.counters,
-            "compteur_paires": exported_counts,
-            "fichiers_par_nom": exported_files,
+            "compteur_paires": {
+                self.canonical_labels.get(nid, nid): cnt
+                for nid, cnt in self.pair_counter.items()
+            },
+            "fichiers_par_nom": {
+                self.canonical_labels.get(nid, nid): sorted(paths)
+                for nid, paths in self.files_by_name.items()
+            },
             "stats_anonymisation": self.stats,
         }
         DocumentTextUtils.atomic_write_text(
@@ -146,7 +136,7 @@ class AuditAndStateManager:
         return self.auto_cache[digest]
 
     def scan_residual_names(self, text: str, display_path: str) -> None:
-        """Détecte et regroupe les noms propres résiduels via ResidualNameScanner."""
+        """Détecte et regroupe les noms propres résiduels."""
         for raw_candidate in self.scanner.extract_candidates_from_text(text):
             norm_id, _ = self._canonicalize_key(raw_candidate)
             self.pair_counter[norm_id] += 1
@@ -154,9 +144,7 @@ class AuditAndStateManager:
 
     @staticmethod
     def _audit_sort_key(entry: Tuple[str, str, int]) -> Tuple[int, str]:
-        """
-        Trie les entrées d'audit par fréquence décroissante puis ordre alphabétique.
-        """
+        """Trie les entrées d'audit par fréquence décroissante puis alpha."""
         _, display_name, count = entry
         return (-count, display_name.lower())
 
@@ -173,36 +161,78 @@ class AuditAndStateManager:
         self, norm_id: str, display_name: str, count: int, pad_width: int
     ) -> Tuple[str, str]:
         """Formate une ligne du rapport détaillé et du fichier copier-coller."""
-        short_names: List[str] = sorted(
-            {os.path.basename(p) for p in self.files_by_name[norm_id]}
-        )
+        short_names = sorted({os.path.basename(p) for p in self.files_by_name[norm_id]})
         preview: str = ", ".join(short_names[:3])
-        extra: int = len(short_names) - 3
-        if extra > 0:
-            preview += f" (+{extra} autre(s))"
-
+        if len(short_names) > 3:
+            preview += f" (+{len(short_names) - 3} autre(s))"
         suggestion = self.scanner.suggest_alias_from_fuzzy_last_name(display_name)
         if suggestion:
             suggested_alias, close_last = suggestion
-            rule_col: str = f"{display_name:<{pad_width}} = {suggested_alias}"
-            detailed: str = (
-                f"{rule_col}   # [{count:>3}x] (Proche de '{close_last}') {preview}\n"
-            )
-            copy_line: str = f"{display_name} = {suggested_alias}\n"
-            return detailed, copy_line
-
+            rule_col = f"{display_name:<{pad_width}} = {suggested_alias}"
+            det = f"{rule_col}   # [{count:>3}x] (Proche de '{close_last}') {preview}\n"
+            return det, f"{display_name} = {suggested_alias}\n"
         default_alias: str = self.build_default_audit_alias(display_name)
         rule_col = f"{display_name:<{pad_width}} = {default_alias or 'A_MASQUER'}"
-        detailed = f"{rule_col}   # [{count:>3}x] {preview}\n"
-        copy_line = f"{display_name} = {default_alias}\n"
-        return detailed, copy_line
+        return (
+            f"{rule_col}   # [{count:>3}x] {preview}\n",
+            f"{display_name} = {default_alias}\n",
+        )
 
-    def write_report(self) -> int:
-        """
-        Génère residual_names_audit.txt et residual_names_copy.txt de façon atomique.
-        """
+    def _build_audit_header(self, total_results: int) -> List[str]:
+        """Construit l'en-tête explicatif du rapport d'audit résiduel."""
         manual_name: str = os.path.basename(self.config.manual_contacts_file)
         copy_name: str = os.path.basename(self.config.audit_copy_file)
+        sep_main, sep_sub = "=" * 78, "-" * 78
+        return [
+            f"# {sep_main}\n# RAPPORT D'AUDIT DES NOMS PROPRES RÉSIDUELS\n",
+            f"# Fichiers analysés : {len(self.already_processed)} | Noms détectés :"
+            f" {total_results} | Seuil min : {self.config.min_audit_occurrences}x\n",
+            f"# {sep_main}\n# MODE D'EMPLOI :\n",
+            f"#   1. Ouvrez '{copy_name}' pour récupérer directement les lignes 'Prénom"
+            " Nom = Alias' pré-remplies.\n",
+            "#   2. Ajustez l'alias si besoin (ex: Prénom I.) et collez-les dans"
+            f" '{manual_name}' (jamais écrasé).\n",
+            "#   3. Ajoutez les faux positifs récurrents dans 'excluded_words'"
+            f" (config.ini).\n# {sep_sub}\n\n",
+        ]
+
+    def _append_audit_tiers(
+        self,
+        results: List[Tuple[str, str, int]],
+        report_lines: List[str],
+        copy_lines: List[str],
+    ) -> None:
+        """Formate et ajoute les tranches de priorité au rapport d'audit."""
+        sep_sub: str = "-" * 78
+        pad_width: int = max(len(disp) for _, disp, _ in results) + 1
+        tiers = [
+            (
+                " PRIORITÉ HAUTE (5 occurrences et plus)",
+                [x for x in results if x[2] >= 5],
+            ),
+            (
+                " PRIORITÉ MOYENNE (2 à 4 occurrences)",
+                [x for x in results if 2 <= x[2] <= 4],
+            ),
+            (
+                " OCCURRENCES UNIQUES (1 seule apparition)",
+                [x for x in results if x[2] == 1],
+            ),
+        ]
+        for title, items in tiers:
+            if not items:
+                continue
+            report_lines.append(
+                f"# {sep_sub}\n# {title} — {len(items)} entrée(s)\n# {sep_sub}\n"
+            )
+            for nid, disp, count in items:
+                det_ln, cp_ln = self._format_audit_entry(nid, disp, count, pad_width)
+                report_lines.append(det_ln)
+                copy_lines.append(cp_ln)
+            report_lines.append("\n")
+
+    def write_report(self) -> int:
+        """Génère residual_names_audit.txt et residual_names_copy.txt."""
         results: List[Tuple[str, str, int]] = sorted(
             [
                 (nid, self.canonical_labels.get(nid, nid), cnt)
@@ -211,61 +241,12 @@ class AuditAndStateManager:
             ],
             key=self._audit_sort_key,
         )
-        sep_main: str = "=" * 78
-        sep_sub: str = "-" * 78
-        report_lines: List[str] = [
-            f"# {sep_main}\n# RAPPORT D'AUDIT DES NOMS PROPRES RÉSIDUELS\n",
-            (
-                f"# Fichiers analysés : {len(self.already_processed)} | Noms détectés :"
-                f" {len(results)} | Seuil min : {self.config.min_audit_occurrences}x\n"
-            ),  # fmt: skip
-            f"# {sep_main}\n# MODE D'EMPLOI :\n",
-            (
-                f"#   1. Ouvrez '{copy_name}' pour récupérer directement les lignes"
-                " 'Prénom Nom = Alias' pré-remplies.\n"
-            ),  # fmt: skip
-            (
-                "#   2. Ajustez l'alias si besoin (ex: Prénom I.) et collez-les dans"
-                f" '{manual_name}' (jamais écrasé).\n"
-            ),  # fmt: skip
-            (
-                "#   3. Ajoutez les faux positifs récurrents dans 'excluded_words'"
-                f" (config.ini).\n# {sep_sub}\n\n"
-            ),  # fmt: skip
-        ]
+        report_lines: List[str] = self._build_audit_header(len(results))
         copy_lines: List[str] = []
         if not results:
             report_lines.append("Aucun nouveau nom propre résiduel probable détecté.\n")
         else:
-            pad_width: int = max(len(disp) for _, disp, _ in results) + 1
-            tiers = [
-                (
-                    " PRIORITÉ HAUTE (5 occurrences et plus)",
-                    [x for x in results if x[2] >= 5],
-                ),
-                (
-                    " PRIORITÉ MOYENNE (2 à 4 occurrences)",
-                    [x for x in results if 2 <= x[2] <= 4],
-                ),
-                (
-                    " OCCURRENCES UNIQUES (1 seule apparition)",
-                    [x for x in results if x[2] == 1],
-                ),
-            ]
-            for title, items in tiers:
-                if not items:
-                    continue
-                report_lines.append(
-                    f"# {sep_sub}\n# {title} — {len(items)} entrée(s)\n# {sep_sub}\n"
-                )
-                for nid, disp, count in items:
-                    det_ln, cp_ln = self._format_audit_entry(
-                        nid, disp, count, pad_width
-                    )
-                    report_lines.append(det_ln)
-                    copy_lines.append(cp_ln)
-                report_lines.append("\n")
-
+            self._append_audit_tiers(results, report_lines, copy_lines)
         DocumentTextUtils.atomic_write_text(
             self.config.audit_report_file, "".join(report_lines)
         )

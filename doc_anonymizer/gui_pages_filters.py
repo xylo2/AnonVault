@@ -54,15 +54,19 @@ class GuiPagesFiltersMixin(GuiChatFilterPageMixin, GuiSmsFilterPageMixin):
         ini_path: str = getattr(self, "current_ini_var", tk.StringVar()).get()
         if not ini_path:
             return
-        ensure_fn = self.controller.ensure_manual_contacts_file  # type: ignore[attr-defined]
-        man_path: str = ensure_fn(ini_path)
+        ctrl: Any = getattr(self, "controller", None)
+        if ctrl is None:
+            return
+        man_path: str = ctrl.ensure_manual_contacts_file(ini_path)
         self._open_path_in_os(man_path)  # type: ignore[attr-defined]
 
     def _build_contact_context_menu(
         self, sel: Tuple[str, ...]
     ) -> List[Optional[Tuple[str, Callable[[], Any]]]]:
         """Construit les entrées du menu contextuel selon la sélection active."""
-        from contact_normalizer.contact_grouping_service import ContactGroupingService
+        from contact_normalizer.contact_grouping_service import (
+            ContactGroupingService,
+        )
 
         items_list: List[Dict[str, Any]] = getattr(self, "contact_filter_items", [])
         chosen = [

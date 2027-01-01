@@ -19,8 +19,12 @@ for _cand in (
             sys.path.remove(_cand)
         sys.path.insert(0, _cand)
 
-from text_anonymizer.config import AnonymizerConfig as _LibAnonymizerConfig  # noqa: E402
-from text_anonymizer.rules_loader import ContactRulesLoader as _LibRulesLoader  # noqa: E402
+from text_anonymizer.config import (  # noqa: E402
+    AnonymizerConfig as _LibAnonymizerConfig,
+)
+from text_anonymizer.rules_loader import (  # noqa: E402
+    ContactRulesLoader as _LibRulesLoader,
+)
 
 
 class ContactRulesLoader:
@@ -89,10 +93,8 @@ class ContactRulesLoader:
     @staticmethod
     def is_one_edit_away(word_a: str, word_b: str) -> bool:
         """Vérifie si deux mots normalisés sont à au plus une édition d'écart."""
-        a, b = (
-            DocumentTextUtils.normalize_word(word_a),
-            DocumentTextUtils.normalize_word(word_b),
-        )
+        a = DocumentTextUtils.normalize_word(word_a)
+        b = DocumentTextUtils.normalize_word(word_b)
         if not a or not b or abs(len(a) - len(b)) > 1:
             return False
         if len(a) == len(b):
@@ -110,10 +112,48 @@ class ContactRulesLoader:
                 j += 1
         return True
 
+    def _collect_alias_words_and_surnames(self) -> None:
+        """Indexe les mots d'alias et les noms de famille issus des carnets."""
+        self.last_name_to_aliases.clear()
+        self.last_name_display.clear()
+        self.alias_words = {"contact", "mail", "tel", "sms", "chat", "pseudo", "email"}
+        all_aliases = (
+            list(self.lib_rules.keyword_to_alias.values())
+            + list(self.lib_rules.email_to_alias.values())
+            + list(self.lib_rules.target_phones.values())
+        )
+        for alias in all_aliases:
+            for tok in re.split(r"[^A-Za-zÀ-ÿ0-9]+", alias or ""):
+                norm_tok = DocumentTextUtils.normalize_word(tok)
+                if len(norm_tok) >= 2:
+                    self.alias_words.add(norm_tok)
+        self._index_contacts_surnames()
+        for sur in self.lib_rules.auto_surnames:
+            self.last_name_display.setdefault(sur, sur.capitalize())
+            self.last_name_to_aliases.setdefault(sur, {f"{sur[:1].upper()}."})
+
+    def _index_contacts_surnames(self) -> None:
+        """Extrait les noms de famille et leurs alias depuis contacts.txt."""
+        c_file = self.config.contacts_file
+        if self.manual_only or not c_file or not os.path.isfile(c_file):
+            return
+        with open(c_file, "r", encoding="utf-8", errors="ignore") as f_in:
+            for raw in f_in:
+                if "=" not in raw or raw.lstrip().startswith("#"):
+                    continue
+                left, right = raw.strip().split("=", 1)
+                target, alias, _ = DocumentTextUtils.resolve_contact_pair(left, right)
+                words = [w for w in re.split(r"[\s\-]+", target) if w]
+                if len(words) < 2 or "@" in target:
+                    continue
+                last_w = words[-1]
+                w1 = DocumentTextUtils.normalize_word(last_w)
+                if len(w1) >= 4 and not self.is_first_name(w1):
+                    self.last_name_display.setdefault(w1, last_w.capitalize())
+                    self.last_name_to_aliases.setdefault(w1, set()).add(alias)
+
     def load_all(self) -> bool:
-        """
-        Charge les règles de contacts dans TextAnonymizer selon la priorité métier.
-        """
+        """Charge les règles de contacts dans TextAnonymizer."""
         self._sync_config()
         self.lib_config.contacts_file = (
             "" if self.manual_only else self.config.contacts_file
@@ -127,47 +167,7 @@ class ContactRulesLoader:
         )
         self.lib_rules.load_all()
         self.lib_config.known_first_names.update(self.config.known_first_names)
-        self.last_name_to_aliases.clear()
-        self.last_name_display.clear()
-        self.alias_words = {"contact", "mail", "tel", "sms", "chat", "pseudo", "email"}
-        for alias in (
-            list(self.lib_rules.keyword_to_alias.values())
-            + list(self.lib_rules.email_to_alias.values())
-            + list(self.lib_rules.target_phones.values())
-        ):
-            self.alias_words.update(
-                w
-                for t in re.split(r"[^A-Za-zÀ-ÿ0-9]+", alias or "")
-                if len(w := DocumentTextUtils.normalize_word(t)) >= 2
-            )
-        if (
-            not self.manual_only
-            and self.config.contacts_file
-            and os.path.isfile(self.config.contacts_file)
-        ):
-            with open(
-                self.config.contacts_file, "r", encoding="utf-8", errors="ignore"
-            ) as f_in:
-                for ln in (
-                    raw.strip()
-                    for raw in f_in
-                    if "=" in raw and not raw.lstrip().startswith("#")
-                ):
-                    target, alias, _ = DocumentTextUtils.resolve_contact_pair(
-                        *ln.split("=", 1)
-                    )
-                    words = [w for w in re.split(r"[\s\-]+", target) if w]
-                    if (
-                        len(words) >= 2
-                        and "@" not in target
-                        and len(w1 := DocumentTextUtils.normalize_word(words[-1])) >= 4
-                        and not self.is_first_name(w1)
-                    ):
-                        self.last_name_display.setdefault(w1, words[-1].capitalize())
-                        self.last_name_to_aliases.setdefault(w1, set()).add(alias)
-        for sur in self.lib_rules.auto_surnames:
-            self.last_name_display.setdefault(sur, sur.capitalize())
-            self.last_name_to_aliases.setdefault(sur, {f"{sur[:1].upper()}."})
+        self._collect_alias_words_and_surnames()
         return True
 
     def __getattr__(self, name: str):

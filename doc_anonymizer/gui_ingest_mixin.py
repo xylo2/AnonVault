@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-
-"""Module gui_ingest_mixin.py."""
+"""Gestion de l'ajout de pièces, du glisser-déposer et du pré-scan."""
 
 import os
 import subprocess
@@ -100,15 +99,17 @@ class GuiIngestMixin(GuiStep1PrewarmMixin, GuiWorkspaceCountersMixin):
 
     def _preview_selected_linked_source(self, _event: object = None) -> None:
         """Ouvre l'aperçu des 20 premières lignes du fichier sélectionné."""
-        if not hasattr(self, "links_tree"):
+        tree = getattr(self, "links_tree", None)
+        if tree is None:
             return
-        sel = self.links_tree.selection()  # type: ignore[attr-defined]
+        sel = tree.selection()
         if not sel:
             return
-        vals = self.links_tree.item(next(iter(sel)), "values")  # type: ignore[attr-defined]
+        vals = tree.item(next(iter(sel)), "values")
         if len(vals) < 4:
             return
-        target_p: str = str(vals[3])
+        _, _, _, raw_target = vals[:4]
+        target_p: str = str(raw_target)
         if not target_p or os.path.isdir(target_p):
             return
         lines: List[str] = extract_source_preview_lines(target_p, max_lines=20)
@@ -116,11 +117,12 @@ class GuiIngestMixin(GuiStep1PrewarmMixin, GuiWorkspaceCountersMixin):
 
     def _open_selected_linked_source(self) -> None:
         """Ouvre dans l'explorateur chaque source externe sélectionnée."""
-        if not hasattr(self, "links_tree"):
+        tree = getattr(self, "links_tree", None)
+        if tree is None:
             return
         opened_dirs: set[str] = set()
-        for iid in self.links_tree.selection():  # type: ignore[attr-defined]
-            vals = self.links_tree.item(iid, "values")  # type: ignore[attr-defined]
+        for iid in tree.selection():
+            vals = tree.item(iid, "values")
             if len(vals) >= 4:
                 _, _, _, raw_target = vals[:4]
                 target_p: str = str(raw_target)
@@ -137,11 +139,12 @@ class GuiIngestMixin(GuiStep1PrewarmMixin, GuiWorkspaceCountersMixin):
     def _remove_selected_linked_source(self) -> None:
         """Retire du dossier toutes les références externes sélectionnées."""
         ini_path: str = self.current_ini_var.get()
-        if not ini_path or not hasattr(self, "links_tree"):
+        tree = getattr(self, "links_tree", None)
+        if not ini_path or tree is None:
             return
         removed_count: int = 0
-        for iid in list(self.links_tree.selection()):  # type: ignore[attr-defined]
-            vals = self.links_tree.item(iid, "values")  # type: ignore[attr-defined]
+        for iid in list(tree.selection()):
+            vals = tree.item(iid, "values")
             if len(vals) >= 4:
                 _, _, _, raw_target = vals[:4]
                 if raw_target and self.controller.remove_linked_source(

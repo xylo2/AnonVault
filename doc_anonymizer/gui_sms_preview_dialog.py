@@ -108,9 +108,14 @@ class SmsConversationPreviewDialog(tk.Toplevel):
         self.txt_preview.tag_configure(
             "meta_out", foreground="#6d28d9", font=("Segoe UI", scaled_size(8), "bold")
         )
-
-        first_msgs: List[Dict[str, str]] = list(preview_data.get("first") or [])  # type: ignore[arg-type]
-        last_msgs: List[Dict[str, str]] = list(preview_data.get("last") or [])  # type: ignore[arg-type]
+        raw_first = preview_data.get("first")
+        raw_last = preview_data.get("last")
+        first_msgs: List[Dict[str, str]] = (
+            list(raw_first) if isinstance(raw_first, list) else []
+        )
+        last_msgs: List[Dict[str, str]] = (
+            list(raw_last) if isinstance(raw_last, list) else []
+        )
         if not first_msgs:
             self.txt_preview.insert("1.0", "Aucun message texte trouvé pour ce numéro.")
         else:

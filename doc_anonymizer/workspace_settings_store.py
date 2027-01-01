@@ -14,11 +14,8 @@ class WorkspaceSettingsManager:
     WHISPER_MODELS = ["tiny", "base", "small", "medium"]
 
     @staticmethod
-    def load_settings(ini_path: str) -> Dict[str, Any]:
-        """Charge les paramètres d'anonymisation et d'extraction depuis config.ini."""
-        cfg = configparser.ConfigParser()
-        if ini_path and os.path.isfile(ini_path):
-            cfg.read(ini_path, encoding="utf-8")
+    def _load_anon_settings(cfg: configparser.ConfigParser) -> Dict[str, Any]:
+        """Extrait les options de la section [anonymization] et [anonymizer]."""
         raw_tokens: int = cfg.getint("anonymization", "max_batch_tokens", fallback=0)
         if raw_tokens <= 0:
             raw_bytes: int = cfg.getint(
@@ -54,18 +51,31 @@ class WorkspaceSettingsManager:
             "extra_locations": cfg.get(
                 "anonymizer", "extra_locations", fallback=""
             ).strip(),
-            "enable_ocr": cfg.getboolean("extraction", "enable_ocr", fallback=True),
-            "enable_audio": cfg.getboolean("extraction", "enable_audio", fallback=True),
-            "enable_diarization": cfg.getboolean(
-                "extraction", "enable_diarization", fallback=True
-            ),
-            "whisper_model": cfg.get(
-                "extraction", "whisper_model", fallback="base"
-            ).strip()
-            or "base",
-            "date_from": cfg.get("extraction", "date_from", fallback="").strip(),
-            "date_to": cfg.get("extraction", "date_to", fallback="").strip(),
         }
+
+    @classmethod
+    def load_settings(cls, ini_path: str) -> Dict[str, Any]:
+        """Charge les paramètres d'anonymisation et d'extraction depuis config.ini."""
+        cfg = configparser.ConfigParser()
+        if ini_path and os.path.isfile(ini_path):
+            cfg.read(ini_path, encoding="utf-8")
+        result = cls._load_anon_settings(cfg)
+        whisper = cfg.get("extraction", "whisper_model", fallback="base").strip()
+        result.update(
+            {
+                "enable_ocr": cfg.getboolean("extraction", "enable_ocr", fallback=True),
+                "enable_audio": cfg.getboolean(
+                    "extraction", "enable_audio", fallback=True
+                ),
+                "enable_diarization": cfg.getboolean(
+                    "extraction", "enable_diarization", fallback=True
+                ),
+                "whisper_model": whisper or "base",
+                "date_from": cfg.get("extraction", "date_from", fallback="").strip(),
+                "date_to": cfg.get("extraction", "date_to", fallback="").strip(),
+            }
+        )
+        return result
 
     @staticmethod
     def _write_anon_section(

@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-
-"""Module gui_gate_mixin.py."""
+"""Gestion de la sélection, création et activation des dossiers isolés."""
 
 import os
 import tkinter as tk
@@ -33,6 +32,36 @@ class GuiGateMixin:
         )
         self._sync_gate_action_panels()
 
+    def _style_gate_segment_buttons(self, is_open: bool) -> None:
+        """Applique les styles actif/inactif sur les onglets de l'accueil."""
+        btn_open = getattr(self, "btn_tab_open", None)
+        btn_create = getattr(self, "btn_tab_create", None)
+        if btn_open is None or btn_create is None:
+            return
+        act_bg = UI_COLORS["tab_active_bg"]
+        act_fg = UI_COLORS["tab_active_fg"]
+        inact_fg = UI_COLORS["tab_inactive_fg"]
+        if HAS_CTK and ctk is not None and isinstance(btn_open, ctk.CTkButton):
+            btn_open.configure(
+                fg_color=act_bg if is_open else "transparent",
+                hover_color=act_bg if is_open else "#cbd5e1",
+                text_color=act_fg if is_open else inact_fg,
+            )
+            btn_create.configure(
+                fg_color=act_bg if not is_open else "transparent",
+                hover_color=act_bg if not is_open else "#cbd5e1",
+                text_color=act_fg if not is_open else inact_fg,
+            )
+            return
+        rail_bg = UI_COLORS["tab_rail"]
+        btn_open.configure(
+            bg=act_bg if is_open else rail_bg, fg=act_fg if is_open else inact_fg
+        )
+        btn_create.configure(
+            bg=act_bg if not is_open else rail_bg,
+            fg=act_fg if not is_open else inact_fg,
+        )
+
     def _sync_gate_action_panels(self) -> None:
         """Affiche le formulaire correspondant à l'action sélectionnée."""
         self.frame_gate_existing.pack_forget()
@@ -40,57 +69,19 @@ class GuiGateMixin:
         is_open: bool = self.gate_action_var.get() == "open" and bool(self.workspaces)
         if not is_open:
             self.gate_action_var.set("create")
-        btn_open = getattr(self, "btn_tab_open", None)
-        btn_create = getattr(self, "btn_tab_create", None)
-        if btn_open is not None and btn_create is not None:
-            if HAS_CTK and ctk is not None and isinstance(btn_open, ctk.CTkButton):
-                btn_open.configure(
-                    fg_color=UI_COLORS["tab_active_bg"] if is_open else "transparent",
-                    hover_color=UI_COLORS["tab_active_bg"] if is_open else "#cbd5e1",
-                    text_color=UI_COLORS["tab_active_fg"]
-                    if is_open
-                    else UI_COLORS["tab_inactive_fg"],
-                )
-                btn_create.configure(
-                    fg_color=UI_COLORS["tab_active_bg"]
-                    if not is_open
-                    else "transparent",
-                    hover_color=UI_COLORS["tab_active_bg"]
-                    if not is_open
-                    else "#cbd5e1",
-                    text_color=UI_COLORS["tab_active_fg"]
-                    if not is_open
-                    else UI_COLORS["tab_inactive_fg"],
-                )
-            else:
-                btn_open.configure(
-                    bg=UI_COLORS["tab_active_bg"] if is_open else UI_COLORS["tab_rail"],
-                    fg=UI_COLORS["tab_active_fg"]
-                    if is_open
-                    else UI_COLORS["tab_inactive_fg"],
-                )
-                btn_create.configure(
-                    bg=UI_COLORS["tab_active_bg"]
-                    if not is_open
-                    else UI_COLORS["tab_rail"],
-                    fg=UI_COLORS["tab_active_fg"]
-                    if not is_open
-                    else UI_COLORS["tab_inactive_fg"],
-                )
-        (self.frame_gate_existing if is_open else self.frame_gate_create).pack(
-            fill="x", pady=(8, 4)
-        )
+        self._style_gate_segment_buttons(is_open)
+        target_frame = self.frame_gate_existing if is_open else self.frame_gate_create
+        target_frame.pack(fill="x", pady=(8, 4))
 
     def _refresh_gate_workspace_panel(self) -> None:
         """Actualise la liste des dossiers isolés disponibles à l'accueil."""
         self.workspaces = self.controller.list_workspaces()
         seg_w = getattr(self, "seg_gate_action", None)
         if seg_w is not None:
-            (
+            if self.workspaces:
                 seg_w.pack(anchor="w", pady=(0, 6))
-                if self.workspaces
-                else seg_w.pack_forget()
-            )
+            else:
+                seg_w.pack_forget()
         if self.workspaces:
             labels = [lbl for lbl, _ in self.workspaces]
             pref_ini: str = (
@@ -158,7 +149,8 @@ class GuiGateMixin:
             self.active_ws_badge_var.set(f"Dossier actif : {workspace_label}")
             if sidebar_var is not None:
                 sidebar_var.set(f"Dossier : {workspace_label}")
-            self.title(f"{base_title} — Dossier : {workspace_label}{sr_suffix}")  # type: ignore[attr-defined]
+            full_title = f"{base_title} — Dossier : {workspace_label}{sr_suffix}"
+            self.title(full_title)  # type: ignore[attr-defined]
         else:
             self.active_ws_badge_var.set("Dossier : aucun")
             if sidebar_var is not None:

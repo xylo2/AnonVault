@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
-
 """Méthodes contacts, SMS et messageries pour AnonymizerGuiController."""
 
 import json
@@ -64,6 +63,44 @@ class GuiControllerContactsMixin:
         """Enregistre le tri des contacts."""
         return self._contact_importer(ini_path).save_filter_selection(items)
 
+    @staticmethod
+    def _rewrite_renamed_rule_file(
+        rpath: str,
+        old_name: str,
+        clean_new: str,
+        new_alias: str,
+        old_alias: str,
+        idents: List[str],
+    ) -> None:
+        """Met à jour les lignes d'un fichier de règles après renommage."""
+        from doc_anonymizer.text_utils import DocumentTextUtils
+
+        if not rpath or not os.path.isfile(rpath):
+            return
+        try:
+            with open(rpath, "r", encoding="utf-8", errors="ignore") as f_in:
+                raw_lines: List[str] = f_in.readlines()
+            out_lines: List[str] = []
+            changed: bool = False
+            for raw_ln in raw_lines:
+                ln: str = raw_ln.strip()
+                if not ln or ln.startswith("#") or "=" not in ln:
+                    out_lines.append(raw_ln)
+                    continue
+                lk, rv = [x.strip() for x in ln.split("=", 1)]
+                if lk.lower() == old_name.lower():
+                    out_lines.append(f"{clean_new} = {new_alias}\n")
+                    changed = True
+                elif lk in idents or rv == old_alias:
+                    out_lines.append(f"{lk} = {new_alias}\n")
+                    changed = True
+                else:
+                    out_lines.append(raw_ln)
+            if changed:
+                DocumentTextUtils.atomic_write_text(rpath, "".join(out_lines))
+        except OSError:
+            pass
+
     def rename_contact_item(
         self, ini_path: str, item: Dict[str, Any], new_name: str
     ) -> str:
@@ -78,6 +115,7 @@ class GuiControllerContactsMixin:
         paths = self.resolve_workspace_paths(ini_path)
         c_dir: str = paths["contacts_dir"]
         new_alias: str = build_person_initial_alias("", "", fallback=clean_new)
+        old_alias: str = str(item.get("alias") or "").strip()
         idents: List[str] = [
             str(x).strip() for x in item.get("identifiers", []) if str(x).strip()
         ]
@@ -90,31 +128,9 @@ class GuiControllerContactsMixin:
             paths["manual_contacts_file"],
         ]
         for rpath in rule_files:
-            if not rpath or not os.path.isfile(rpath):
-                continue
-            try:
-                with open(rpath, "r", encoding="utf-8", errors="ignore") as f_in:
-                    raw_lines: List[str] = f_in.readlines()
-                out_lines: List[str] = []
-                changed: bool = False
-                for raw_ln in raw_lines:
-                    ln: str = raw_ln.strip()
-                    if not ln or ln.startswith("#") or "=" not in ln:
-                        out_lines.append(raw_ln)
-                        continue
-                    lk, rv = [x.strip() for x in ln.split("=", 1)]
-                    if lk.lower() == old_name.lower():
-                        out_lines.append(f"{clean_new} = {new_alias}\n")
-                        changed = True
-                    elif lk in idents or rv == str(item.get("alias") or "").strip():
-                        out_lines.append(f"{lk} = {new_alias}\n")
-                        changed = True
-                    else:
-                        out_lines.append(raw_ln)
-                if changed:
-                    DocumentTextUtils.atomic_write_text(rpath, "".join(out_lines))
-            except OSError:
-                pass
+            self._rewrite_renamed_rule_file(
+                rpath, old_name, clean_new, new_alias, old_alias, idents
+            )
         dec_path: str = os.path.join(c_dir, "contacts_decisions.json")
         if os.path.isfile(dec_path):
             try:

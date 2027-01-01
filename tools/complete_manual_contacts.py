@@ -83,7 +83,7 @@ class ManualContactsAutoCompleter:
             return (
                 f"{self._format_first_name(first_tok)}"
                 f" {self._extract_initial(last_tok)}"
-            ).strip()  # fmt: skip
+            ).strip()
 
         if len(tokens) > 2:
             first_tok, last_tok = next(iter(tokens)), tokens[-1]
@@ -91,7 +91,7 @@ class ManualContactsAutoCompleter:
                 return (
                     f"{self._format_first_name(first_tok)}"
                     f" {self._extract_initial(last_tok)}"
-                )  # fmt: skip
+                )
             return " ".join(f"{tok[:1].upper()}." for tok in tokens if tok)
 
         single: str = next(iter(tokens), target)
@@ -99,17 +99,10 @@ class ManualContactsAutoCompleter:
             return f"{self._format_first_name(single)} X."
         return self._extract_initial(single) or "Unknown_Contact"
 
-    def process(self) -> Tuple[int, int]:
-        """Parcourt manual_contacts.txt, complète les lignes vides et sauvegarde."""
-        manual_path: str = self.config.manual_contacts_file
-        if not os.path.exists(manual_path):
-            print(f"[ERREUR] Fichier introuvable : '{manual_path}'.", flush=True)
-            return 0, 0
-
-        with open(manual_path, "r", encoding="utf-8") as f_in:
-            raw_lines: List[str] = f_in.readlines()
-
-        used_aliases: Set[str] = set()
+    @staticmethod
+    def _collect_existing_aliases(raw_lines: List[str]) -> Set[str]:
+        """Collecte l'ensemble des alias déjà attribués dans le fichier."""
+        used: Set[str] = set()
         for line in raw_lines:
             stripped: str = line.strip()
             if stripped and not stripped.startswith("#") and "=" in stripped:
@@ -119,44 +112,57 @@ class ManualContactsAutoCompleter:
                         left_ex, right_ex
                     )
                     if resolved_alias:
-                        used_aliases.add(resolved_alias)
+                        used.add(resolved_alias)
+        return used
 
-        updated_lines: List[str] = []
-        completed_count: int = 0
-        total_rules: int = 0
+    def _rewrite_lines(
+        self, raw_lines: List[str], used_aliases: Set[str]
+    ) -> Tuple[List[str], int, int]:
+        """Complète les règles incomplètes et retourne (lignes, complétées, total)."""
+        updated: List[str] = []
+        completed: int = 0
+        total: int = 0
         for line in raw_lines:
-            stripped = line.strip()
+            stripped: str = line.strip()
             if not stripped or stripped.startswith("#") or "=" not in stripped:
-                updated_lines.append(line)
+                updated.append(line)
                 continue
-            total_rules += 1
+            total += 1
             left_raw, right_raw = line.split("=", 1)
             left_c, right_c = left_raw.strip(), right_raw.strip()
-            target_to_fill: str = (
+            target: str = (
                 left_c
                 if (left_c and not right_c)
                 else (right_c if (right_c and not left_c) else "")
             )
-            if target_to_fill:
-                new_alias: str = self.generate_alias(target_to_fill, used_aliases)
+            if target:
+                new_alias: str = self.generate_alias(target, used_aliases)
                 used_aliases.add(new_alias)
-                updated_lines.append(f"{target_to_fill} = {new_alias}\n")
-                completed_count += 1
+                updated.append(f"{target} = {new_alias}\n")
+                completed += 1
                 tag: str = "[PRÉVISUALISATION]" if self.dry_run else "[COMPLÉTÉ]"
-                print(
-                    f"{tag} '{target_to_fill}' --> '{target_to_fill} = {new_alias}'",
-                    flush=True,
-                )
+                print(f"{tag} '{target}' --> '{target} = {new_alias}'", flush=True)
             else:
-                updated_lines.append(line)
+                updated.append(line)
+        return updated, completed, total
 
+    def process(self) -> Tuple[int, int]:
+        """Parcourt manual_contacts.txt, complète les lignes vides et sauvegarde."""
+        manual_path: str = self.config.manual_contacts_file
+        if not os.path.exists(manual_path):
+            print(f"[ERREUR] Fichier introuvable : '{manual_path}'.", flush=True)
+            return 0, 0
+        with open(manual_path, "r", encoding="utf-8") as f_in:
+            raw_lines: List[str] = f_in.readlines()
+        used_aliases = self._collect_existing_aliases(raw_lines)
+        updated_lines, completed_count, total_rules = self._rewrite_lines(
+            raw_lines, used_aliases
+        )
         if completed_count > 0 and not self.dry_run:
             SharedCoreUtils.atomic_write_text(manual_path, "".join(updated_lines))
             print(
-                (
-                    f"\n[OK] {completed_count} règle(s) enregistrée(s) dans"
-                    f" '{manual_path}'."
-                ),  # fmt: skip
+                f"\n[OK] {completed_count} règle(s) enregistrée(s) dans"
+                f" '{manual_path}'.",
                 flush=True,
             )
         elif completed_count > 0:

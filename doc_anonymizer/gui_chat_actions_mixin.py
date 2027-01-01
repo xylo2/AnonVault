@@ -19,13 +19,17 @@ class GuiChatActionsMixin:
         items_list: List[Dict[str, Any]] = getattr(self, "chat_filter_items", [])
         if 0 <= idx < len(items_list):
             items_list[idx]["selected"] = selected
-            self._render_chat_filter_tree(reset_scroll=False)  # type: ignore[attr-defined]
+            self._render_chat_filter_tree(  # type: ignore[attr-defined]
+                reset_scroll=False
+            )
             self._persist_chat_filter_now()  # type: ignore[attr-defined]
 
     def _open_chat_preview_dialog(self) -> None:
         """Ouvre la modale d'aperçu des premiers et derniers messages du fil."""
         from doc_anonymizer.chat_preview_service import ChatPreviewService
-        from doc_anonymizer.gui_chat_preview_dialog import ChatConversationPreviewDialog
+        from doc_anonymizer.gui_chat_preview_dialog import (
+            ChatConversationPreviewDialog,
+        )
 
         tree = getattr(self, "chat_filter_tree", None)
         sel = tree.selection() if tree is not None else ()
