@@ -1,0 +1,7 @@
+-r requirements.txt
+-e ../AudioTranscriber
+-e ../ContactsNormalizer
+-e ../DesktopAppKit
+-e ../DocumentExtractor
+-e ../TestsRunner
+-e ../TextAnonymizer
