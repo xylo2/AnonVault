@@ -5,7 +5,7 @@
 
 import json
 import os
-from typing import TYPE_CHECKING, Any, Dict, List
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 if TYPE_CHECKING:
     from doc_anonymizer.chat_filter_manager import ChatFilterManager
@@ -198,9 +198,17 @@ class GuiControllerContactsMixin:
         """Liste les fichiers XML SMS."""
         return self._sms_manager(ini_path).list_export_files()
 
-    def load_sms_number_filter_items(self, ini_path: str) -> List[Dict[str, Any]]:
+    def load_sms_number_filter_items(
+        self,
+        ini_path: str,
+        on_progress: Optional[Callable[..., None]] = None,
+        on_slots: Optional[Callable[[Dict[int, str]], None]] = None,
+    ) -> List[Dict[str, Any]]:
         """Charge les numéros SMS détectés."""
-        return self._sms_manager(ini_path).load_number_filter_items()
+        mgr = self._sms_manager(ini_path)
+        if on_progress is None and on_slots is None:
+            return mgr.load_number_filter_items()
+        return mgr.load_number_filter_items(on_progress=on_progress, on_slots=on_slots)
 
     def save_sms_number_filter_selection(
         self, ini_path: str, items: List[Dict[str, Any]]

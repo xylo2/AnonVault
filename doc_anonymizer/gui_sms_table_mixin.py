@@ -41,12 +41,15 @@ class GuiSmsTableMixin(GuiSmsActionsMixin):
             if hasattr(self, "sms_loading_box")
             else None
         )
+        on_prog, on_slots = GuiAsyncTaskOrchestrator.make_banner_hooks(self, banner)
 
         def _worker() -> tuple[List[str], List[Dict[str, Any]]]:
             """Inspecte les exports SMS hors du thread principal."""
             return (
                 self.controller.list_sms_export_files(ini_path),
-                self.controller.load_sms_number_filter_items(ini_path),
+                self.controller.load_sms_number_filter_items(
+                    ini_path, on_progress=on_prog, on_slots=on_slots
+                ),
             )
 
         def _done(res: Any) -> None:

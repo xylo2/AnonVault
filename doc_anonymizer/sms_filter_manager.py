@@ -5,19 +5,20 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
-import re
 import shutil
 import threading
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
-from doc_anonymizer.contact_csv_importer import (
-    ContactCatalogImporter,
-    normalize_phone_identifier,
-)
+from typing import Any, Callable, Dict, List, Optional, Set
+from doc_anonymizer.contact_csv_importer import ContactCatalogImporter
 from doc_anonymizer.disk_cache_base import JsonDiskCacheStore
 from doc_anonymizer.doc_extractor_bridge import DocumentExtractor
 from doc_anonymizer.duplicate_files_manager import DuplicateFilesManager
 from doc_anonymizer.linked_sources_manager import LinkedSourcesManager
-from doc_anonymizer.text_utils import DocumentTextUtils
+from doc_anonymizer.sms_filter_helpers import (
+    build_sms_filter_entry,
+    canonical_sms_phone,
+    is_short_sms_number,
+    is_sms_backup_xml_file,
+)
 
 
 class SmsFilterManager:
@@ -31,40 +32,17 @@ class SmsFilterManager:
     @staticmethod
     def _canonical_phone(raw_phone: str) -> str:
         """Normalise un numéro SMS au format canonique FR 0XXXXXXXXX ou +CCXXXX."""
-        norm: str = normalize_phone_identifier(raw_phone)
-        if not norm:
-            return ""
-        any_p: str = DocumentTextUtils.normalize_any_phone(norm)
-        return any_p if any_p else norm
+        return canonical_sms_phone(raw_phone)
 
     @staticmethod
     def is_short_number(phone: str) -> bool:
         """Indique si un identifiant SMS est un numéro court (4-7 chiffres)."""
-        clean: str = (phone or "").strip()
-        if not clean or "@" in clean:
-            return False
-        if any(ch.isalpha() for ch in clean):
-            return True
-        digits: str = re.sub(r"\D", "", clean)
-        if not digits:
-            return False
-        return len(digits) < 9 if clean.startswith("+") else len(digits) < 8
+        return is_short_sms_number(phone)
 
     @staticmethod
     def is_sms_backup_xml(xml_path: str) -> bool:
         """Vérifie si un fichier .xml est un export SMS/MMS."""
-        if (
-            not xml_path
-            or not os.path.isfile(xml_path)
-            or not xml_path.lower().endswith(".xml")
-        ):
-            return False
-        try:
-            with open(xml_path, "r", encoding="utf-8", errors="ignore") as f_in:
-                head: str = f_in.read(2048).lower()
-            return any(tag in head for tag in ("<smses", "<sms ", "<mms "))
-        except OSError:
-            return False
+        return is_sms_backup_xml_file(xml_path)
 
     def known_phone_names_map(self) -> Dict[str, str]:
         """Associe chaque numéro connu à son libellé dans le carnet."""
@@ -128,56 +106,71 @@ class SmsFilterManager:
             if not entry["name"] and info.get("name"):
                 entry["name"] = str(info["name"])
 
+    def _inspect_single_xml_slot(
+        self,
+        xml_p: str,
+        workers: int,
+        ctx: Dict[str, Any],
+        on_slots: Optional[Callable[[Dict[int, str]], None]],
+    ) -> Dict[str, Dict[str, Any]]:
+        """Analyse un fichier XML SMS sur un emplacement fixe de thread."""
+        lock = ctx["lock"]
+        with lock:
+            slot_idx: int = next(i for i in range(workers) if i not in ctx["busy"])
+            ctx["busy"].add(slot_idx)
+            ctx["slots"][slot_idx] = (
+                f"[Thread {slot_idx + 1}] Lecture {os.path.basename(xml_p)}..."
+            )
+            if callable(on_slots):
+                on_slots({k: ctx["slots"][k] for k in sorted(ctx["slots"])})
+        try:
+            return DocumentExtractor().inspect_sms_xml(xml_p)
+        except Exception:
+            return {}
+        finally:
+            with lock:
+                ctx["slots"][slot_idx] = (
+                    f"[Thread {slot_idx + 1}] Travaux terminés sur cette partie"
+                )
+                ctx["busy"].discard(slot_idx)
+                if callable(on_slots):
+                    on_slots({k: ctx["slots"][k] for k in sorted(ctx["slots"])})
+
     def _run_parallel_xml_scan(
         self,
         xml_files: List[str],
-        on_progress: Optional[Callable[[int, int], None]] = None,
+        on_progress: Optional[Callable[..., None]] = None,
         on_slots: Optional[Callable[[Dict[int, str]], None]] = None,
     ) -> Dict[str, Dict[str, Any]]:
         """Exécute l'inspection parallèle des sauvegardes XML SMS."""
-        workers: int = min(len(xml_files), max(1, min(4, os.cpu_count() or 2)))
-        lock = threading.Lock()
-        busy: Set[int] = set()
-        slots: Dict[int, str] = {}
+        total_f: int = len(xml_files)
+        workers: int = min(total_f, max(1, min(4, os.cpu_count() or 2)))
+        ctx: Dict[str, Any] = {"lock": threading.Lock(), "busy": set(), "slots": {}}
         stats: Dict[str, Dict[str, Any]] = {}
         done_cnt: int = 0
-
-        def _inspect_one(xml_p: str) -> Dict[str, Dict[str, Any]]:
-            """Analyse un fichier XML SMS dans un emplacement de thread fixe."""
-            with lock:
-                slot_idx: int = next(i for i in range(workers) if i not in busy)
-                busy.add(slot_idx)
-                slots[slot_idx] = (
-                    f"[Thread {slot_idx + 1}] Lecture {os.path.basename(xml_p)}..."
-                )
-                if callable(on_slots):
-                    on_slots(dict(slots))
-            try:
-                return DocumentExtractor().inspect_sms_xml(xml_p)
-            except Exception:
-                return {}
-            finally:
-                with lock:
-                    slots[slot_idx] = (
-                        f"[Thread {slot_idx + 1}] Travaux terminés sur cette partie"
-                    )
-                    busy.discard(slot_idx)
-                    if callable(on_slots):
-                        on_slots(dict(slots))
-
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futs = [pool.submit(_inspect_one, xp) for xp in xml_files]
+            futs = [
+                pool.submit(self._inspect_single_xml_slot, xp, workers, ctx, on_slots)
+                for xp in xml_files
+            ]
             for fut in as_completed(futs):
                 done_cnt += 1
                 self._merge_xml_file_stats(stats, fut.result())
                 if callable(on_progress):
-                    on_progress(done_cnt, len(xml_files))
+                    pct: int = min(100, int(round((done_cnt * 100) / max(1, total_f))))
+                    title: str = (
+                        f"Analyse des exports SMS ({done_cnt}/{total_f} — {pct} %)"
+                    )
+                    try:
+                        on_progress(title, done_cnt, total_f)
+                    except TypeError:
+                        on_progress(done_cnt, total_f)
         return stats
 
     def _scan_xml_files_cached(
         self,
         xml_files: List[str],
-        on_progress: Optional[Callable[[int, int], None]] = None,
+        on_progress: Optional[Callable[..., None]] = None,
         on_slots: Optional[Callable[[Dict[int, str]], None]] = None,
     ) -> Dict[str, Dict[str, Any]]:
         """Inspecte en parallèle les exports SMS via DocumentExtractor."""
@@ -219,7 +212,7 @@ class SmsFilterManager:
 
     def load_number_filter_items(
         self,
-        on_progress: Optional[Callable[[int, int], None]] = None,
+        on_progress: Optional[Callable[..., None]] = None,
         on_slots: Optional[Callable[[Dict[int, str]], None]] = None,
     ) -> List[Dict[str, Any]]:
         """Charge les numéros SMS détectés et leur état de sélection."""
@@ -227,41 +220,23 @@ class SmsFilterManager:
             self._canonical_phone(x) for x in self._read_whitelist_entries()
         }
         known_names: Dict[str, str] = self.known_phone_names_map()
+        xml_files = self.list_export_files()
         stats = self._scan_xml_files_cached(
-            self.list_export_files(), on_progress=on_progress, on_slots=on_slots
+            xml_files, on_progress=on_progress, on_slots=on_slots
         )
-        items: List[Dict[str, Any]] = []
+        if callable(on_progress):
+            tot_n: int = max(1, len(xml_files))
+            try:
+                on_progress(
+                    "Finalisation : association des numéros au carnet...", tot_n, tot_n
+                )
+            except TypeError:
+                pass
         sort_fn = lambda pair: (-int(pair[1].get("count", 0)), pair[0])
-        for norm_num, info in sorted(stats.items(), key=sort_fn):
-            short_flag: bool = self.is_short_number(norm_num)
-            is_kept: bool = (
-                (norm_num in existing_wl)
-                if existing_wl
-                else (norm_num in known_names and not short_flag)
-            )
-            resolved_name: str = known_names.get(norm_num) or str(
-                info.get("name") or ""
-            )
-            default_lbl: str = (
-                "[Numéro court / Automate]"
-                if short_flag
-                else "Correspondant SMS non enregistré"
-            )
-            disp_name: str = (
-                f"[Numéro court] {resolved_name}"
-                if (short_flag and resolved_name)
-                else (resolved_name or default_lbl)
-            )
-            items.append(
-                {
-                    "phone": norm_num,
-                    "display_name": disp_name,
-                    "count": int(info.get("count", 0)),
-                    "is_short": short_flag,
-                    "selected": is_kept,
-                }
-            )
-        return items
+        return [
+            build_sms_filter_entry(num, info, existing_wl, known_names)
+            for num, info in sorted(stats.items(), key=sort_fn)
+        ]
 
     def save_number_filter_selection(self, items: List[Dict[str, Any]]) -> int:
         """Enregistre la sélection des numéros SMS dans whitelist_contacts.json."""

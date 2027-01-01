@@ -192,7 +192,7 @@ class GuiRunnerProgressMixin:
             self._log_sanitizer = None
             self._set_run_progress_visual(
                 "2DE PASSE",
-                "Seconde passe d'anonymisation (contacts découverts)...",
+                "Finalisation : Seconde passe d'anonymisation (contacts découverts)...",
                 95,
             )
             self._sync_pipeline_bg_banner("Seconde passe d'anonymisation...")

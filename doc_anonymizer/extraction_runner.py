@@ -78,6 +78,11 @@ class DocumentExtractionRunner:
         self.duplicate_source_files: List[str] = []
         self.warnings: List[str] = []
         self._state_lock: threading.Lock = threading.Lock()
+        self._tls: threading.local = threading.local()
+
+    def set_thread_progress_hook(self, hook: Optional[Callable[[str], None]]) -> None:
+        """Définit le rappel de progression interne pour le thread courant."""
+        self._tls.detail_hook = hook
 
     @property
     def cfg(self) -> PipelineConfig:
@@ -108,10 +113,10 @@ class DocumentExtractionRunner:
         self.config.enable_audio = bool(value)
 
     def get_worker_count(self) -> int:
-        """Retourne le nombre de threads d'extraction configuré."""
+        """Retourne le nombre de threads d'extraction configuré (max 4)."""
         if self.config.extraction_workers > 0:
-            return self.config.extraction_workers
-        return min(6, max(1, os.cpu_count() or 2))
+            return min(4, int(self.config.extraction_workers))
+        return min(4, max(1, os.cpu_count() or 2))
 
     def load_all_filter_contacts(self) -> Tuple[Dict[str, str], Set[str]]:
         """Charge les numéros et e-mails retenus pour le filtrage."""
@@ -157,9 +162,45 @@ class DocumentExtractionRunner:
         """Délègue l'écriture de la pièce extraite à ExtractedDocumentWriter."""
         return self.doc_writer.write_extracted_doc(doc)
 
+    @staticmethod
+    def _format_detail_unit(ext: str, cur_val: int, tot_val: int) -> str:
+        """Formate l'unité de progression selon le format de fichier."""
+        if ext == ".pdf":
+            return f"page {cur_val}/{tot_val}" if tot_val > 0 else f"page {cur_val}"
+        if ext in DocumentExtractionRunner.MEDIA_EXTS:
+            c_m, c_s = divmod(max(0, cur_val), 60)
+            if tot_val > 0:
+                t_m, t_s = divmod(tot_val, 60)
+                return f"{c_m:02d}:{c_s:02d} / {t_m:02d}:{t_s:02d}"
+            return f"{c_m:02d}:{c_s:02d}"
+        suffix: str = f"/{tot_val}" if tot_val > 0 else ""
+        return f"{cur_val}{suffix} message(s)"
+
+    def _build_file_progress_cb(self, norm_src: str) -> ProgressCallback:
+        """Construit un callback régulé émettant l'avancement interne."""
+        base_name: str = os.path.basename(norm_src)
+        ext: str = os.path.splitext(norm_src)[-1].lower()
+        last_ts: List[float] = [0.0]
+
+        def _on_msg_progress(cur_val: int, tot_val: int) -> None:
+            """Émet l'avancement interne vers le thread et la sortie standard."""
+            now: float = time.monotonic()
+            if cur_val > 1 and (now - last_ts[0]) < 0.35:
+                return
+            last_ts[0] = now
+            unit_txt: str = self._format_detail_unit(ext, cur_val, tot_val)
+            detail: str = f"{base_name} — {unit_txt}"
+            hook = getattr(self._tls, "detail_hook", None)
+            if callable(hook):
+                hook(detail)
+            print(f"[Lecture détail] {detail}...", flush=True)
+
+        return _on_msg_progress
+
     def _process_media_file(self, norm_src: str, ext: str) -> List[str]:
         """Transcrit un média audio/vidéo et écrit le résultat extrait."""
-        body, err = self.comm_extractor.extract_audio(norm_src)
+        prog_cb = self._build_file_progress_cb(norm_src)
+        body, err = self.comm_extractor.extract_audio(norm_src, on_progress=prog_cb)
         if body:
             period: str = DocumentTextUtils.resolve_file_period(
                 body, os.path.basename(norm_src), norm_src
@@ -178,25 +219,6 @@ class DocumentExtractionRunner:
             with self._state_lock:
                 self.warnings.append(f"{os.path.basename(norm_src)} : {err}")
         return []
-
-    def _build_file_progress_cb(self, norm_src: str) -> ProgressCallback:
-        """Construit un callback régulé émettant l'avancement message par message."""
-        base_name: str = os.path.basename(norm_src)
-        last_ts: List[float] = [0.0]
-
-        def _on_msg_progress(cur_msg: int, tot_msg: int) -> None:
-            """Émet une ligne d'état en direct vers la sortie standard."""
-            now: float = time.monotonic()
-            if cur_msg > 1 and (now - last_ts[0]) < 0.25:
-                return
-            last_ts[0] = now
-            suffix: str = f"/{tot_msg}" if tot_msg > 0 else ""
-            print(
-                f"[Lecture détail] {base_name} — {cur_msg}{suffix} message(s)...",
-                flush=True,
-            )
-
-        return _on_msg_progress
 
     def _extract_non_media_file(
         self,

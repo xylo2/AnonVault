@@ -40,22 +40,18 @@ class DuplicateFilesManager:
             return f"{max(1, size_bytes // 1024)} Ko"
         return f"{size_bytes} o"
 
-    def _load_hash_cache(self) -> Dict[str, List[Any]]:
-        """Charge le cache disque des empreintes SHA-256 ([taille, mtime, sha256])."""
+    def _load_hash_cache(self) -> Dict[str, str]:
+        """Charge le cache disque des empreintes SHA-256 ({chemin: sha256})."""
         raw = JsonDiskCacheStore.read_json_dict(self.cache_file)
-        clean: Dict[str, List[Any]] = {}
+        clean: Dict[str, str] = {}
         for k, v in raw.items():
-            if (
-                isinstance(v, list)
-                and len(v) == 3
-                and isinstance(v[0], int)
-                and isinstance(v[1], int)
-                and isinstance(v[2], str)
-            ):
+            if isinstance(v, str) and len(v) == 64:
                 clean[str(k)] = v
+            elif isinstance(v, list) and len(v) == 3 and isinstance(v[2], str):
+                clean[str(k)] = v[2]
         return clean
 
-    def _save_hash_cache(self, cache: Dict[str, List[Any]]) -> None:
+    def _save_hash_cache(self, cache: Dict[str, str]) -> None:
         """Sauvegarde atomiquement le cache des empreintes SHA-256."""
         JsonDiskCacheStore.write_json_atomic(self.cache_file, cache)
 
@@ -132,43 +128,62 @@ class DuplicateFilesManager:
                 by_type_and_size.setdefault((raw_ext.lower(), file_size), []).append(
                     (full_p, origin)
                 )
-        groups: List[List[Tuple[str, str]]] = []
-        for _, grp in sorted(by_type_and_size.items()):
-            if len(grp) >= 2:
-                groups.append(grp)
-        return groups
+        return [grp for _, grp in sorted(by_type_and_size.items()) if len(grp) >= 2]
 
     def _filter_uncached_paths(
         self,
         candidate_groups: List[List[Tuple[str, str]]],
-        hash_cache: Dict[str, List[Any]],
+        hash_cache: Dict[str, str],
     ) -> List[str]:
-        """Retourne uniquement les chemins absents ou modifiés dans le cache SHA-256."""
+        """Retourne les chemins dont l'empreinte SHA-256 diffère du cache disque."""
         to_hash: List[str] = []
         for grp in candidate_groups:
             for fp, _ in grp:
-                try:
-                    st = os.stat(fp)
-                except OSError:
+                if not os.path.isfile(fp):
                     continue
-                k: str = os.path.normcase(os.path.abspath(fp))
-                entry = hash_cache.get(k)
+                k: str = os.path.normcase(os.path.realpath(fp))
+                cached_sha: str = hash_cache.get(k, "")
                 if (
-                    isinstance(entry, list)
-                    and len(entry) == 3
-                    and entry[0] == int(st.st_size)
-                    and entry[1] == int(st.st_mtime_ns)
-                    and isinstance(entry[2], str)
+                    cached_sha
+                    and JsonDiskCacheStore.compute_file_sha256(fp) == cached_sha
                 ):
                     continue
                 to_hash.append(fp)
         return to_hash
 
+    def _hash_one_candidate(
+        self,
+        fp: str,
+        workers: int,
+        ctx: Dict[str, Any],
+        on_slots: Optional[Callable[[Dict[int, str]], None]],
+    ) -> Tuple[str, str]:
+        """Calcule l'empreinte SHA-256 d'un fichier sur un emplacement fixe."""
+        lock = ctx["lock"]
+        with lock:
+            slot_idx: int = next(i for i in range(workers) if i not in ctx["busy"])
+            ctx["busy"].add(slot_idx)
+            ctx["slots"][slot_idx] = (
+                f"[Thread {slot_idx + 1}] Empreinte {os.path.basename(fp)}..."
+            )
+            if callable(on_slots):
+                on_slots({k: ctx["slots"][k] for k in sorted(ctx["slots"])})
+        try:
+            return fp, self.compute_sha256(fp)
+        finally:
+            with lock:
+                ctx["slots"][slot_idx] = (
+                    f"[Thread {slot_idx + 1}] Travaux terminés sur cette partie"
+                )
+                ctx["busy"].discard(slot_idx)
+                if callable(on_slots):
+                    on_slots({k: ctx["slots"][k] for k in sorted(ctx["slots"])})
+
     def _hash_candidates_parallel(
         self,
         paths_to_hash: List[str],
-        hash_cache: Dict[str, List[Any]],
-        on_progress: Optional[Callable[[int, int], None]] = None,
+        hash_cache: Dict[str, str],
+        on_progress: Optional[Callable[[str, int, int], None]] = None,
         on_slots: Optional[Callable[[Dict[int, str]], None]] = None,
     ) -> bool:
         """Calcule en parallèle (max 4 threads) les empreintes SHA-256."""
@@ -176,49 +191,34 @@ class DuplicateFilesManager:
             return False
         total: int = len(paths_to_hash)
         workers: int = min(total, max(1, min(4, os.cpu_count() or 2)))
-        lock = threading.Lock()
-        busy: Set[int] = set()
-        slots: Dict[int, str] = {}
+        ctx: Dict[str, Any] = {"lock": threading.Lock(), "busy": set(), "slots": {}}
         dirty: bool = False
         done_cnt: int = 0
-
-        def _worker(fp: str) -> Tuple[str, str]:
-            """Calcule le SHA-256 d'un fichier avec emplacement de thread fixe."""
-            with lock:
-                slot_idx: int = next(i for i in range(workers) if i not in busy)
-                busy.add(slot_idx)
-                slots[slot_idx] = f"[Thread {slot_idx + 1}] {os.path.basename(fp)}"
-                if callable(on_slots):
-                    on_slots(dict(slots))
-            try:
-                return fp, self.compute_sha256(fp)
-            finally:
-                with lock:
-                    slots[slot_idx] = (
-                        f"[Thread {slot_idx + 1}] Travaux terminés sur cette partie"
-                    )
-                    busy.discard(slot_idx)
-                    if callable(on_slots):
-                        on_slots(dict(slots))
-
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futs = [pool.submit(_worker, fp) for fp in paths_to_hash]
+            futs = [
+                pool.submit(self._hash_one_candidate, fp, workers, ctx, on_slots)
+                for fp in paths_to_hash
+            ]
             for fut in as_completed(futs):
                 fp, digest = fut.result()
                 done_cnt += 1
-                if digest:
-                    st = os.stat(fp)
-                    k: str = os.path.normcase(os.path.abspath(fp))
-                    hash_cache[k] = [int(st.st_size), int(st.st_mtime_ns), digest]
+                k: str = os.path.normcase(os.path.realpath(fp))
+                if digest and hash_cache.get(k) != digest:
+                    hash_cache[k] = digest
                     dirty = True
                 if callable(on_progress):
-                    on_progress(done_cnt, total)
+                    pct: int = min(100, int(round((done_cnt * 100) / max(1, total))))
+                    on_progress(
+                        f"Analyse des doublons ({done_cnt}/{total} — {pct} %)",
+                        done_cnt,
+                        total,
+                    )
         return dirty
 
     def _build_duplicate_entries(
         self,
         candidate_groups: List[List[Tuple[str, str]]],
-        hash_cache: Dict[str, List[Any]],
+        hash_cache: Dict[str, str],
     ) -> List[Dict[str, Any]]:
         """Assemble les fiches doublons triées à partir des empreintes validées."""
         ignored_saved: Set[str] = self.load_ignored_paths()
@@ -228,9 +228,9 @@ class DuplicateFilesManager:
         for group in candidate_groups:
             by_hash: Dict[str, List[Tuple[str, str]]] = {}
             for full_p, origin in group:
-                entry = hash_cache.get(os.path.normcase(os.path.abspath(full_p)))
-                if isinstance(entry, list) and len(entry) == 3 and entry[2]:
-                    by_hash.setdefault(str(entry[2]), []).append((full_p, origin))
+                digest = hash_cache.get(os.path.normcase(os.path.realpath(full_p)), "")
+                if digest:
+                    by_hash.setdefault(digest, []).append((full_p, origin))
             for digest, same_items in by_hash.items():
                 if len(same_items) < 2:
                     continue
@@ -262,15 +262,20 @@ class DuplicateFilesManager:
 
     def find_duplicate_items(
         self,
-        on_progress: Optional[Callable[[int, int], None]] = None,
+        on_progress: Optional[Callable[..., None]] = None,
         on_slots: Optional[Callable[[Dict[int, str]], None]] = None,
     ) -> List[Dict[str, Any]]:
         """Regroupe les doublons par (extension, taille) puis SHA-256."""
         candidate_groups = self._group_by_type_and_size()
         hash_cache = self._load_hash_cache()
-        to_hash = self._filter_uncached_paths(candidate_groups, hash_cache)
+        paths_to_hash = self._filter_uncached_paths(candidate_groups, hash_cache)
         if self._hash_candidates_parallel(
-            to_hash, hash_cache, on_progress=on_progress, on_slots=on_slots
+            paths_to_hash, hash_cache, on_progress=on_progress, on_slots=on_slots
         ):
             self._save_hash_cache(hash_cache)
+        if callable(on_progress):
+            tot_n: int = max(1, len(paths_to_hash))
+            on_progress(
+                "Finalisation : regroupement et tri des doublons...", tot_n, tot_n
+            )
         return self._build_duplicate_entries(candidate_groups, hash_cache)

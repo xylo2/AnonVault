@@ -65,6 +65,16 @@ def _extract_single_with_notice(
         )
         _emit_slots_snapshot(slot_ctx)
     print(f"[{idx_hint}/{total_f}] Lecture en cours : {label}", flush=True)
+
+    def _on_inner_detail(detail_txt: str) -> None:
+        """Met à jour l'avancement interne d'un gros fichier sur son slot."""
+        with slot_ctx["lock"]:
+            slot_ctx["slots"][slot_idx] = (
+                f"[Thread {slot_idx + 1}] ({idx_hint}/{total_f}) {detail_txt}"
+            )
+            _emit_slots_snapshot(slot_ctx)
+
+    extractor.set_thread_progress_hook(_on_inner_detail)
     try:
         return extractor.process_single_file(
             file_path,
@@ -76,6 +86,7 @@ def _extract_single_with_notice(
             disc_e,
         )
     finally:
+        extractor.set_thread_progress_hook(None)
         with slot_ctx["lock"]:
             slot_ctx["slots"][slot_idx] = (
                 f"[Thread {slot_idx + 1}] Travaux terminés sur cette partie"
@@ -141,7 +152,7 @@ def extract_sources_parallel(
     anonymizer: Optional[DocumentAnonymizationRunner] = None,
 ) -> int:
     """Exécute l'extraction parallèle et retourne le nombre de pièces écrites."""
-    workers: int = extractor.get_worker_count()
+    workers: int = min(4, max(1, extractor.get_worker_count()))
     executor = ThreadPoolExecutor(max_workers=workers)
     slot_ctx = {
         "lock": threading.Lock(),

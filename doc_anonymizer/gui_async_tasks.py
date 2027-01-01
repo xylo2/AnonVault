@@ -26,6 +26,13 @@ class GuiAsyncTaskOrchestrator:
         return not getattr(host, "_mainloop_active", False)
 
     @classmethod
+    def make_banner_hooks(
+        cls, host: Any, banner_widgets: Optional[Dict[str, Any]]
+    ) -> tuple[Callable[[str, int, int], None], Callable[[Dict[int, str]], None]]:
+        """Construit les rappels régulés de progression et de slots."""
+        return cls._build_progress_hooks(host, banner_widgets)
+
+    @classmethod
     def run_workspace_task(
         cls,
         host: Any,
@@ -99,6 +106,7 @@ class GuiAsyncTaskOrchestrator:
             pbar,
             active=active,
             message=msg,
+            before_widget=banner_widgets.get("before_widget"),
             progress=prog,
             worker_slots=slots,
         )

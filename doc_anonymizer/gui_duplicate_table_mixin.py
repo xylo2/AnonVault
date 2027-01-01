@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Utilisateur_A
 
-"""Module gui_duplicate_table_mixin.py."""
+"""Tableau interactif des doublons avec chemins abrégés et bandeau unifié."""
 
 import os
-import sys
-import threading
 import tkinter as tk
 from typing import Any, Dict, List
+from doc_anonymizer.gui_async_tasks import GuiAsyncTaskOrchestrator
 from doc_anonymizer.gui_duplicate_helpers import DuplicateTableActionsMixin
 
 
@@ -81,53 +80,46 @@ class GuiDuplicateTableMixin(DuplicateTableActionsMixin):
 
     def _refresh_duplicate_filter_list(self) -> None:
         """Charge en arrière-plan les doublons détectés (calcul SHA-256)."""
-        me: Any = self
         ini_path: str = self.current_ini_var.get()
         if not ini_path:
             return
         if getattr(self, "duplicate_filter_items", None):
             self._render_duplicate_filter_tree()
             return
-        is_sync: bool = (
-            getattr(self, "_sync_docs_tasks", False) or "unittest" in sys.modules
-        ) and not getattr(self, "_force_async_bg", False)
-        if is_sync:
-            self._apply_loaded_duplicates(
-                ini_path, self.controller.load_duplicate_file_items(ini_path)
+        msg_load: str = "Analyse des doublons (empreintes SHA-256) en cours..."
+        banner = (
+            {
+                "box": self.dups_loading_box,  # type: ignore[attr-defined]
+                "text_var": self.dups_loading_text_var,  # type: ignore[attr-defined]
+                "pbar": self.dups_loading_pbar,  # type: ignore[attr-defined]
+                "page_key": "duplicates",
+            }
+            if hasattr(self, "dups_loading_box")
+            else None
+        )
+        on_prog, on_slots = GuiAsyncTaskOrchestrator.make_banner_hooks(self, banner)
+
+        def _worker() -> List[Dict[str, Any]]:
+            """Calcule les empreintes SHA-256 en parallèle."""
+            return self.controller.load_duplicate_file_items(
+                ini_path, on_progress=on_prog, on_slots=on_slots
             )
-            return
-        if getattr(self, "_dups_loading_ini", "") == ini_path:
-            return
-        self._dups_loading_ini = ini_path
-        if hasattr(self, "_set_background_task"):
-            me._set_background_task("dups_load", "Analyse des doublons (SHA-256)...")
-        self._start_duplicate_bg_loader(ini_path)
 
-    def _start_duplicate_bg_loader(self, ini_path: str) -> None:
-        """Démarre le thread secondaire de calcul SHA-256 des doublons."""
-        me: Any = self
+        def _done(res: Any) -> None:
+            """Applique les résultats sur le thread principal."""
+            self._apply_loaded_duplicates(
+                ini_path, res if isinstance(res, list) else list()
+            )
 
-        def _bg() -> None:
-            """Calcule les empreintes SHA-256 hors du thread principal."""
-            try:
-                loaded = self.controller.load_duplicate_file_items(ini_path)
-            except Exception:
-                loaded = []
-
-            def _ui() -> None:
-                """Finalise le rendu sur le thread Tkinter."""
-                self._dups_loading_ini = ""
-                if hasattr(self, "_set_background_task"):
-                    me._set_background_task("dups_load", "")
-                self._apply_loaded_duplicates(ini_path, loaded)
-
-            if not getattr(self, "_closing", False) and hasattr(self, "after"):
-                try:
-                    me.after(0, _ui)
-                except (RuntimeError, tk.TclError):
-                    pass
-
-        threading.Thread(target=_bg, daemon=True).start()
+        GuiAsyncTaskOrchestrator.run_workspace_task(
+            self,
+            task_key="dups_load",
+            ini_path=ini_path,
+            loading_msg=msg_load,
+            worker_fn=_worker,
+            apply_fn=_done,
+            banner_widgets=banner,
+        )
 
     def _sync_duplicate_folder_dropdown(self, folders: List[str]) -> None:
         """Met à jour la liste déroulante des dossiers discriminants."""

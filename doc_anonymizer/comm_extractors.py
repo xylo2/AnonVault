@@ -5,12 +5,14 @@
 from __future__ import annotations
 import os
 import threading
-from typing import TYPE_CHECKING, Any, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Optional, Tuple
 from doc_anonymizer.config_manager import PipelineConfig
 from doc_anonymizer.text_utils import DocumentTextUtils
 
 if TYPE_CHECKING:
     from audio_transcriber import AudioTranscriber
+
+ProgressCallback = Callable[[int, int], None]
 
 
 def _import_audio_transcriber_classes() -> Tuple[Any, Any]:
@@ -77,7 +79,10 @@ class CommunicationExtractor:
         return engine.model if engine is not None else None
 
     def extract_audio(
-        self, file_path: str, media_label: str = "AUDIO"
+        self,
+        file_path: str,
+        media_label: str = "AUDIO",
+        on_progress: Optional[ProgressCallback] = None,
     ) -> Tuple[Optional[str], Optional[str]]:
         """Transcrit un fichier audio, vidéo ou projet .aup3."""
         if self.stop_event.is_set():
@@ -93,7 +98,12 @@ class CommunicationExtractor:
             else ""
         )
         try:
-            result = engine.transcribe(file_path, stop_event=self.stop_event)
+            try:
+                result = engine.transcribe(
+                    file_path, stop_event=self.stop_event, on_progress=on_progress
+                )
+            except TypeError:
+                result = engine.transcribe(file_path, stop_event=self.stop_event)
             if self.stop_event.is_set():
                 return None, "Interrompu par l'utilisateur"
             diarized_on: bool = bool(getattr(self.config, "enable_diarization", True))

@@ -5,7 +5,7 @@
 
 import os
 import sys
-from typing import TYPE_CHECKING, Any, Dict, List, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 from doc_anonymizer.gui_ai_prompt_templates import AI_PROMPT_TEMPLATES
 from doc_anonymizer.gui_controller_contacts_mixin import GuiControllerContactsMixin
 from doc_anonymizer.gui_controller_deanon_mixin import GuiControllerDeanonMixin
@@ -72,9 +72,17 @@ class AnonymizerGuiController(
 
         return DuplicateFilesManager(self.resolve_workspace_paths(ini_path))
 
-    def load_duplicate_file_items(self, ini_path: str) -> List[Dict[str, Any]]:
+    def load_duplicate_file_items(
+        self,
+        ini_path: str,
+        on_progress: Optional[Callable[..., None]] = None,
+        on_slots: Optional[Callable[[Dict[int, str]], None]] = None,
+    ) -> List[Dict[str, Any]]:
         """Charge les doublons détectés."""
-        return self._duplicates_manager(ini_path).find_duplicate_items()
+        mgr = self._duplicates_manager(ini_path)
+        if on_progress is None and on_slots is None:
+            return mgr.find_duplicate_items()
+        return mgr.find_duplicate_items(on_progress=on_progress, on_slots=on_slots)
 
     def save_duplicate_file_selection(
         self, ini_path: str, items: List[Dict[str, Any]]

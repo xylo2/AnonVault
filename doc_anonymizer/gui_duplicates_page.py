@@ -6,6 +6,7 @@ import os
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Dict, List
+from doc_anonymizer.gui_paginated_page_helper import attach_fixed_page_banner
 from doc_anonymizer.gui_source_preview_dialog import (
     SourceFilePreviewDialog,
     extract_source_preview_lines,
@@ -45,6 +46,15 @@ class GuiDuplicatesPageMixin:
             fg="#1d4ed8",
             font=("Segoe UI", 8, "bold"),
         ).pack(anchor="w", pady=(0, 6))
+        banner = attach_fixed_page_banner(
+            self,
+            top,
+            "duplicates",
+            "Analyse des doublons (empreintes SHA-256) en cours...",
+        )
+        self.dups_loading_box, self.dups_loading_text_var, self.dups_loading_pbar = (
+            banner
+        )
         self._build_duplicates_folder_bar(top)
         self._build_duplicates_selection_bar(top)
         self._build_duplicates_table(parent)

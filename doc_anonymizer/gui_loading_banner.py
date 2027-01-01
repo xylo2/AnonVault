@@ -140,7 +140,10 @@ def set_loading_banner_state(
     now: float = time.monotonic()
     last_ts: float = float(getattr(box, "_last_ui_refresh", 0.0))
     is_mapped: bool = bool(box.winfo_ismapped())
-    if is_mapped and (now - last_ts) < BANNER_MIN_REFRESH_INTERVAL:
+    is_final: bool = (
+        progress is not None and progress[1] > 0 and progress[0] >= progress[1]
+    ) or message.startswith("Finalisation")
+    if is_mapped and not is_final and (now - last_ts) < BANNER_MIN_REFRESH_INTERVAL:
         return
     setattr(box, "_last_ui_refresh", now)
     if message:
