@@ -13,6 +13,10 @@ from desktop_app_kit import set_ui_font_scale, theme as _dak_theme
 from doc_anonymizer.app_activity_logger import AppActivityLogger
 from doc_anonymizer.gui_async_tasks import GuiAsyncTaskOrchestrator
 from doc_anonymizer.gui_dialogs import ExportGuideDialog
+from doc_anonymizer.gui_shell_builder import (
+    compute_sidebar_width,
+    toggle_sidebar_panel,
+)
 from doc_anonymizer.gui_shortcuts_helper import (
     bind_global_window_shortcuts,
     clear_active_page_search,
@@ -126,6 +130,10 @@ class GuiWindowLifecycleMixin:
         """Place le curseur dans la barre de recherche de l'écran actif."""
         return focus_active_page_search(self)
 
+    def _toggle_sidebar(self) -> None:
+        """Replie ou déplie le menu latéral gauche."""
+        toggle_sidebar_panel(self)
+
     def _sync_sidebar_width_for_scale(self, scale: float) -> None:
         """Adapte la largeur du menu latéral et le libellé 100 % au zoom."""
         me: Any = self
@@ -137,9 +145,15 @@ class GuiWindowLifecycleMixin:
                 me.btn_zoom_reset.configure(text=pct_lbl)
             except tk.TclError:
                 pass
+        sb_width: int = compute_sidebar_width(scale)
         if hasattr(self, "sidebar"):
             try:
-                me.sidebar.configure(width=int(round(212 * max(1.0, scale))))
+                me.sidebar.configure(width=sb_width)
+            except tk.TclError:
+                pass
+        if hasattr(self, "sidebar_ws_label"):
+            try:
+                me.sidebar_ws_label.configure(wraplength=max(160, sb_width - 30))
             except tk.TclError:
                 pass
         if hasattr(self, "_sync_header_and_sidebar"):
