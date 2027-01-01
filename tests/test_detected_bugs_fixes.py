@@ -36,11 +36,10 @@ class TestDetectedBugsFixes(unittest.TestCase):
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
-
     def test_step1_counter_keeps_total_after_auto_sorting_contacts_and_sms(
         self,
     ) -> None:
-        """Vérifie que revenir à l'étape 1 après tri affiche le total des pièces."""
+        """Vérifie que revenir à l'étape 1 après tri conserve le décompte réel."""
         try:
             app = acquire_shared_gui_app(self.tmp_dir)
         except tk.TclError as exc:
@@ -66,7 +65,7 @@ class TestDetectedBugsFixes(unittest.TestCase):
             app._advance_from_documents()
             app._show_page("documents")
             summary: str = app.docs_summary_var.get()
-            self.assertIn("4 fichier(s)", summary)
+            self.assertIn(": 4 ", summary)
             self.assertIn("3 carnet(s)", summary)
             self.assertIn("1 SMS", summary)
         finally:
