@@ -8,7 +8,7 @@ from doc_anonymizer.date_range_filter import DateRangeFilter
 
 
 def _load_batch_thresholds(cfg: Any, parser: configparser.ConfigParser) -> None:
-    """Calcule les plafonds de tokens et d'octets par lot."""
+    """Calcule les plafonds de tokens et de fichiers par lot."""
     has_bytes: bool = parser.has_option("anonymization", "max_batch_bytes")
     raw_tokens: int = parser.getint("anonymization", "max_batch_tokens", fallback=0)
     if raw_tokens > 0:
@@ -27,7 +27,7 @@ def _load_batch_thresholds(cfg: Any, parser: configparser.ConfigParser) -> None:
         cfg.max_batch_tokens = max(4000, cfg.max_batch_bytes // 4)
     cfg.max_batch_files = parser.getint("anonymization", "max_batch_files", fallback=50)
     cfg.files_per_folder = max(
-        1, parser.getint("anonymization", "files_per_folder", fallback=10)
+        0, parser.getint("anonymization", "files_per_folder", fallback=10)
     )
     cfg.min_audit_occurrences = max(
         1, parser.getint("anonymization", "min_audit_occurrences", fallback=1)

@@ -17,6 +17,8 @@ from desktop_app_kit import (
     register_scalable_font,
 )
 from doc_anonymizer.gui_audit_page import GuiAuditPageMixin
+from doc_anonymizer.gui_batch_preset_mixin import GuiBatchPresetMixin
+from doc_anonymizer.gui_batch_summary_helper import build_batch_summary_panel
 from doc_anonymizer.gui_deanon_page_mixin import GuiDeanonPageMixin
 from doc_anonymizer.gui_dossier_builder_page import GuiDossierBuilderPageMixin
 from doc_anonymizer.gui_duplicates_page import GuiDuplicatesPageMixin
@@ -37,11 +39,10 @@ class GuiSecondaryPagesMixin(
 ):
     """Écrans doublons, mode, traitement, audit, export et désanonymisation."""
 
-    BATCH_PRESET_TOKENS: Dict[str, int] = {
-        "Lot léger (~25 000 tokens — idéal IA gratuites)": 25000,
-        "Lot standard (~60 000 tokens — recommandé)": 60000,
-        "Grand contexte (~150 000 tokens — Gemini Pro / Claude)": 150000,
-    }
+    BATCH_PRESET_TOKENS: Dict[str, int] = GuiBatchPresetMixin.BATCH_PRESET_TOKENS
+    FILES_PER_FOLDER_OPTIONS: Dict[str, int] = (
+        GuiBatchPresetMixin.FILES_PER_FOLDER_OPTIONS
+    )
 
     pages: Dict[str, Any]
     controller: Any
@@ -100,18 +101,18 @@ class GuiSecondaryPagesMixin(
         ).pack(side="left")
 
     def _build_batch_preset_row(self, card: tk.Frame) -> None:
-        """Construit le menu de choix rapide du volume de lot IA à l'Étape 6."""
+        """Construit les sélecteurs de volume et de fichiers max par lot IA."""
         me: Any = self
         self.row_batch_preset = tk.Frame(card, bg=UI_COLORS["card"])
         self.row_batch_preset.pack(fill="x", pady=(0, 8))
         lbl_preset = tk.Label(
             self.row_batch_preset,
-            text="Taille maximale d'un lot IA :",
+            text="Taille max d'un lot :",
             bg=UI_COLORS["card"],
             fg=UI_COLORS["text"],
             font=("Segoe UI", 9, "bold"),
         )
-        lbl_preset.pack(side="left", padx=(0, 8))
+        lbl_preset.pack(side="left", padx=(0, 6))
         register_scalable_font(lbl_preset, "Segoe UI", 9, "bold")
         preset_labels = list(self.BATCH_PRESET_TOKENS.keys())
         self.batch_preset_var = tk.StringVar(value=preset_labels[1])
@@ -119,8 +120,26 @@ class GuiSecondaryPagesMixin(
             self.row_batch_preset,
             self.batch_preset_var,
             preset_labels,
-            width=410,
+            width=335,
             command=me._on_batch_preset_selected,
+        ).pack(side="left", padx=(0, 12))
+        lbl_files = tk.Label(
+            self.row_batch_preset,
+            text="Fichiers max par dossier :",
+            bg=UI_COLORS["card"],
+            fg=UI_COLORS["text"],
+            font=("Segoe UI", 9, "bold"),
+        )
+        lbl_files.pack(side="left", padx=(0, 6))
+        register_scalable_font(lbl_files, "Segoe UI", 9, "bold")
+        files_opts = list(self.FILES_PER_FOLDER_OPTIONS.keys())
+        self.files_per_folder_var = tk.StringVar(value="10")
+        make_modern_dropdown(
+            self.row_batch_preset,
+            self.files_per_folder_var,
+            files_opts,
+            width=105,
+            command=me._on_files_per_folder_selected,
         ).pack(side="left")
 
     def _build_run_action_rows(self, card: tk.Frame) -> None:
@@ -170,22 +189,21 @@ class GuiSecondaryPagesMixin(
         tiles_grid.pack(fill="x", pady=(0, 10))
         for i in range(5):
             tiles_grid.columnconfigure(i, weight=1, uniform="stats")
-        keys = ("docs", "names", "coords", "ids", "locs")
-        self.stat_vars = {k: tk.StringVar(value="0") for k in keys}
-        tiles_meta = [
+        self.stat_vars = {
+            k: tk.StringVar(value="0")
+            for k in ("docs", "names", "coords", "ids", "locs")
+        }
+        tiles_meta = (
             ("docs", "Documents traités", "#1d4ed8", "#eff6ff"),
             ("names", "Identités protégées", "#047857", "#ecfdf5"),
             ("coords", "Tél. / E-mails", "#6d28d9", "#f5f3ff"),
             ("ids", "NIR / IBAN / Réf.", "#b45309", "#fffbeb"),
             ("locs", "Lieux / Dates", "#0f766e", "#f0fdfa"),
-        ]
+        )
         for idx, (k, lbl, acc, bg_c) in enumerate(tiles_meta):
-            tile = make_stat_tile(tiles_grid, self.stat_vars[k], lbl, acc, bg_c)
-            tile.grid(
-                row=0,
-                column=idx,
-                sticky="nsew",
-                padx=(0 if idx == 0 else 3, 0 if idx == 4 else 3),
+            pad = (0 if idx == 0 else 3, 0 if idx == 4 else 3)
+            make_stat_tile(tiles_grid, self.stat_vars[k], lbl, acc, bg_c).grid(
+                row=0, column=idx, sticky="nsew", padx=pad
             )
 
     def _build_run_bottom_nav(self, parent: tk.Frame) -> None:
@@ -219,6 +237,7 @@ class GuiSecondaryPagesMixin(
         )
         self._build_run_action_rows(card)
         build_run_progress_panel(self, card)
+        build_batch_summary_panel(self, card)
         self.dash_zip_var = tk.StringVar(value="")
         self.lbl_dash_zip = tk.Label(
             card,

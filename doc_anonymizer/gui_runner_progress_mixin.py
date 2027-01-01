@@ -6,6 +6,11 @@
 import re
 import tkinter as tk
 from typing import Any, Optional
+from doc_anonymizer.gui_batch_summary_helper import (
+    apply_batch_summary_payload,
+    handle_batch_summary_line,
+    sync_batch_summary_from_disk,
+)
 from doc_anonymizer.gui_run_page_builder import (
     update_run_progress_visual,
     update_run_worker_slots,
@@ -203,6 +208,8 @@ class GuiRunnerProgressMixin:
         """Ajoute une ligne anonymisée au journal et met à jour l'état."""
         self._ensure_run_page_ready()
         stripped: str = line.strip()
+        if handle_batch_summary_line(self, stripped):
+            return
         if apply_worker_slots_line(self, stripped, self.WORKER_SLOTS_PREFIX):
             return
         if apply_live_stats_line(self, stripped, self.STATS_LIVE_PREFIX):
@@ -249,10 +256,12 @@ class GuiRunnerProgressMixin:
                 100,
                 state="done",
             )
+            sync_batch_summary_from_disk(self, ini_path)
         elif not running:
             self._set_run_progress_visual(
                 "PRÊT", "Prêt à démarrer (0 %).", 0, state="idle"
             )
+            apply_batch_summary_payload(self, dict())
         if hasattr(self, "_refresh_dashboard_buttons"):
             self._refresh_dashboard_buttons(ini_path, running)
         if not running and hasattr(self, "_schedule_discovered_contacts_check"):

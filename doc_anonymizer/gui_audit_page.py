@@ -141,7 +141,8 @@ class GuiAuditPageMixin:
     def _build_audit_nav_bar(self, parent: Any) -> None:
         """Construit la barre de navigation inférieure de l'Étape 7."""
         show_fn = self._show_page  # type: ignore[attr-defined]
-        on_next = self._apply_audit_and_go_export  # type: ignore[attr-defined]
+        on_reanon = self._apply_audit_and_go_export  # type: ignore[attr-defined]
+        on_direct = self._go_next_from_audit_direct  # type: ignore[attr-defined]
         nav_row = tk.Frame(parent, bg=UI_COLORS["bg"])
         nav_row.pack(fill="x")
         make_styled_button(
@@ -150,18 +151,22 @@ class GuiAuditPageMixin:
             command=lambda: show_fn("run"),
             variant="secondary",
         ).pack(side="left")
-        make_styled_button(
+        self.btn_audit_next_direct = make_styled_button(
             nav_row,
-            text="Export carnet (facultatif) ->",
-            command=lambda: show_fn("contacts_export"),
-            variant="secondary",
-        ).pack(side="right", padx=(8, 0))
-        make_styled_button(
-            nav_row,
-            text="Appliquer et passer aux résultats ->",
-            command=on_next,
+            text="Étape suivante ->",
+            command=on_direct,
             variant="success",
-        ).pack(side="right")
+            tooltip="Passe directement aux lots sans relancer l'anonymisation.",
+        )
+        self.btn_audit_next_direct.pack(side="right", padx=(8, 0))
+        self.btn_audit_reanon = make_styled_button(
+            nav_row,
+            text="Ré-anonymiser les lots",
+            command=on_reanon,
+            variant="primary",
+            tooltip="Recalcule les lots depuis les textes extraits avec vos choix.",
+        )
+        self.btn_audit_reanon.pack(side="right")
 
     def _build_audit_filter_row(self, top: tk.Frame) -> None:
         """Construit la barre d'onglets segmentés de statut à l'Étape 7."""

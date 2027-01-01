@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import messagebox
 from typing import Any, Dict
 from desktop_app_kit import set_button_enabled_style
+from doc_anonymizer.gui_batch_summary_helper import apply_batch_summary_payload
 
 
 class GuiRunnerActionsMixin:
@@ -55,6 +56,7 @@ class GuiRunnerActionsMixin:
         """Remet immédiatement à zéro les tuiles et la barre de l'Étape 6."""
         self._prewarm_cache_result = None
         self._discovered_check_sig: str = ""
+        apply_batch_summary_payload(self, dict())
         stat_map = getattr(self, "stat_vars", None)
         if isinstance(stat_map, dict):
             for k in ("docs", "names", "coords", "ids", "locs"):
@@ -180,6 +182,7 @@ class GuiRunnerActionsMixin:
         if self.workflow_mode == "lawyer":
             if row_preset is not None:
                 row_preset.pack_forget()
+            apply_batch_summary_payload(self, dict())
             btn_main.configure(text="Lancer l'extraction et le classement nominatif")
             btn_reanon.pack_forget()
             btn_next.configure(text="Étape suivante : Pack Avocat Nominatif ->")

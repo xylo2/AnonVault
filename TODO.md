@@ -17,12 +17,6 @@
 
 ## Reste à faire (Prochaines étapes par ordre de criticité)
 
-### Lot 5B — Découpage des lots & Bilan Étape 6 + Navigation Étape 7
-* **Commandes d'export :**
-  - 'export AnonVault -m code -s TODO.md docs/SPECIFICATIONS_FONCTIONNELLES.md doc_anonymizer/gui_pages_secondary.py doc_anonymizer/gui_batch_preset_mixin.py doc_anonymizer/workspace_settings_store.py doc_anonymizer/workspace_settings_dialog.py doc_anonymizer/batch_writer.py doc_anonymizer/anonymization_runner.py doc_anonymizer/gui_audit_page.py doc_anonymizer/gui_audit_export_mixin.py'
-- [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §4.2]** Ajouter à l'Étape 6 le sélecteur **« Fichiers max par dossier »** ('1', '5', '10', '20', '50', 'Illimité') synchronisé avec 'config.ini' ('files_per_folder'), appliquer le double plafond strict (tokens *ou* nombre de fichiers) dans 'AnonymizedBatchWriter', afficher en fin de traitement le **bilan synthétique des lots** (nombre de dossiers, moyenne fichiers/tokens et bouton d'ouverture du dossier) et émettre un **avertissement clair** si la taille des pièces a fragmenté les dossiers en deçà du nombre de fichiers demandé.
-- [ ] **[Arbitrage validé — 'SPECIFICATIONS_FONCTIONNELLES.md' §5.1]** Séparer à l'Étape 7 les deux boutons permanents **« Ré-anonymiser les lots »** (retour Étape 6 + recalcul) et **« Étape suivante -> »** (passage direct), avec **alerte de confirmation** si des décisions ont été modifiées sans avoir été ré-anonymisées.
-
 ### Lot 5C — Ergonomie critique : Zoom 100 % exact, En-tête adaptatif & Menu latéral rétractable
 * **Commandes d'export :**
   - 'export AnonVault -m code -s TODO.md docs/SPECIFICATIONS_FONCTIONNELLES.md doc_anonymizer/gui_shell_builder.py doc_anonymizer/gui_sidebar_mixin.py doc_anonymizer/gui_navigation_mixin.py doc_anonymizer/gui_window_lifecycle.py'

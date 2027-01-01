@@ -4,6 +4,7 @@
 """Module anonymization_runner.py."""
 
 from concurrent.futures import ThreadPoolExecutor
+import json
 import os
 import time
 from typing import Dict, List, Optional, Tuple
@@ -175,6 +176,12 @@ class DocumentAnonymizationRunner:
             return False
         return self._process_single_file(norm_path)
 
+    def _emit_batch_summary(self) -> Dict[str, object]:
+        """Calcule, émet et journalise le bilan synthétique des lots IA."""
+        summary: Dict[str, object] = self.batch_writer.compute_batch_summary()
+        print(f"[BATCH_SUMMARY] {json.dumps(summary, ensure_ascii=False)}", flush=True)
+        return summary
+
     def finalize(self, start_time: float) -> None:
         """Fonction finalize."""
         self.flush_batch()
@@ -192,12 +199,14 @@ class DocumentAnonymizationRunner:
                     flush=True,
                 )
         elapsed: float = time.time() - start_time
+        summary: Dict[str, object] = self._emit_batch_summary()
         total_lots: int = max(0, self.audit.file_idx - 1)
         print(
             f"\n[100.0%] Terminé ({self.processed_in_session} fichier(s) anonymisé(s)"
             f" en {elapsed:.1f}s).\n"
             f" * Lots totaux  : {total_lots} dans"
-            f" '{self.config.results_dir}/batch_XX/'\n"
+            f" '{self.config.results_dir}/batch_XX/' ({summary.get('folders', 0)}"
+            " dossier(s))\n"
             f" * Audit détail : {count} nom(s) dans '{self.config.audit_report_file}'\n"
             f" * Audit copier : {count} nom(s) dans '{self.config.audit_copy_file}'",
             flush=True,

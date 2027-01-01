@@ -25,6 +25,9 @@ class WorkspaceSettingsManager:
                 "anonymization", "max_batch_bytes", fallback=240000
             )
             raw_tokens = max(4000, raw_bytes // 4)
+        files_per_folder: int = max(
+            0, cfg.getint("anonymization", "files_per_folder", fallback=10)
+        )
         return {
             "masked_birth_dates": cfg.get(
                 "anonymization", "masked_birth_dates", fallback=""
@@ -47,6 +50,7 @@ class WorkspaceSettingsManager:
                 "anonymization", "clean_metadata_before_export", fallback=True
             ),
             "max_batch_tokens": raw_tokens,
+            "files_per_folder": files_per_folder,
             "extra_locations": cfg.get(
                 "anonymizer", "extra_locations", fallback=""
             ).strip(),
@@ -64,14 +68,10 @@ class WorkspaceSettingsManager:
         }
 
     @staticmethod
-    def save_settings(ini_path: str, values: Dict[str, Any]) -> None:
-        """Sauvegarde les paramètres d'anonymisation et d'extraction dans config.ini."""
-        cfg = configparser.ConfigParser()
-        if ini_path and os.path.isfile(ini_path):
-            cfg.read(ini_path, encoding="utf-8")
-        for sec in ("anonymization", "anonymizer", "extraction"):
-            if not cfg.has_section(sec):
-                cfg.add_section(sec)
+    def _write_anon_section(
+        cfg: configparser.ConfigParser, values: Dict[str, Any]
+    ) -> None:
+        """Écrit les clés de la section [anonymization] dans le parseur INI."""
         bool_keys = (
             ("numbered_placeholders", False),
             ("mask_ssn", True),
@@ -94,6 +94,20 @@ class WorkspaceSettingsManager:
         safe_tokens: int = max(4000, parsed_tok)
         cfg.set("anonymization", "max_batch_tokens", str(safe_tokens))
         cfg.set("anonymization", "max_batch_bytes", str(safe_tokens * 4))
+        raw_files: str = str(values.get("files_per_folder", 10)).strip()
+        parsed_files: int = int(raw_files) if raw_files.isdigit() else 10
+        cfg.set("anonymization", "files_per_folder", str(max(0, parsed_files)))
+
+    @staticmethod
+    def save_settings(ini_path: str, values: Dict[str, Any]) -> None:
+        """Sauvegarde les paramètres d'anonymisation et d'extraction dans config.ini."""
+        cfg = configparser.ConfigParser()
+        if ini_path and os.path.isfile(ini_path):
+            cfg.read(ini_path, encoding="utf-8")
+        for sec in ("anonymization", "anonymizer", "extraction"):
+            if not cfg.has_section(sec):
+                cfg.add_section(sec)
+        WorkspaceSettingsManager._write_anon_section(cfg, values)
         cfg.set(
             "anonymizer",
             "extra_locations",

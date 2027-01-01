@@ -46,10 +46,7 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
             str(it.get("candidate", "")).strip().lower(): str(it.get("occ_lbl", ""))
             for it in exact_items
         }
-        items: List[Dict[str, str]] = getattr(
-            self,
-            "_audit_items",
-        )
+        items: List[Dict[str, str]] = getattr(self, "_audit_items", [])
         for it in items:
             new_occ = occ_by_cand.get(str(it.get("candidate", "")).strip().lower())
             if new_occ:
@@ -58,10 +55,7 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
 
     def _update_audit_filter_tabs_counts(self) -> None:
         """Met à jour les compteurs sur les 4 onglets segmentés de l'Étape 7."""
-        items: List[Dict[str, str]] = getattr(
-            self,
-            "_audit_items",
-        )
+        items: List[Dict[str, str]] = getattr(self, "_audit_items", [])
         n_pend: int = sum(1 for it in items if it.get("state") == "pending")
         n_mask: int = sum(1 for it in items if it.get("state") == "masked")
         n_ign: int = sum(1 for it in items if it.get("state") == "ignored")
@@ -87,10 +81,7 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
             return
         for iid in tree.get_children():
             tree.delete(iid)
-        items: List[Dict[str, str]] = getattr(
-            self,
-            "_audit_items",
-        )
+        items: List[Dict[str, str]] = getattr(self, "_audit_items", [])
         view_var = getattr(self, "audit_filter_view_var", None)
         active_view: str = view_var.get() if view_var is not None else "pending"
         for idx, it in enumerate(items):
@@ -121,6 +112,7 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
         """Actualise le tableau des noms propres résiduels sans bloquer l'UI."""
         if hasattr(self, "_ensure_page_built"):
             self._ensure_page_built("audit")  # type: ignore[attr-defined]
+        self._audit_dirty_pending_reanon: bool = False
         view_var = getattr(self, "audit_filter_view_var", None)
         if view_var is not None:
             view_var.set("pending")
@@ -170,12 +162,9 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
     def _get_selected_audit_pairs(self) -> List[Tuple[str, str, int]]:
         """Retourne toutes les paires (candidat, alias, index_item) sélectionnées."""
         tree = self.audit_tree  # type: ignore[attr-defined]
-        sel = tree.selection()
-        if not sel:
-            return []
         items: List[Dict[str, str]] = getattr(self, "_audit_items", [])
         pairs: List[Tuple[str, str, int]] = []
-        for iid in sel:
+        for iid in tree.selection():
             if str(iid).isdigit() and 0 <= int(iid) < len(items):
                 idx: int = int(iid)
                 it = items[idx]
@@ -190,8 +179,7 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
 
     def _get_selected_audit_pair(self) -> Optional[Tuple[str, str, int]]:
         """Retourne la première paire sélectionnée dans le tableau d'audit."""
-        pairs = self._get_selected_audit_pairs()
-        return next(iter(pairs), None)
+        return next(iter(self._get_selected_audit_pairs()), None)
 
     def _on_audit_row_selected(self, _event: object = None) -> None:
         """Pré-remplit le champ d'alias lorsqu'une seule ligne est sélectionnée."""
@@ -216,8 +204,7 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
         cand_txt, default_alias, _ = pair
         edit_var = self.audit_alias_edit_var  # type: ignore[attr-defined]
         alias_txt: str = edit_var.get().strip() or default_alias
-        ini_path: str = self.current_ini_var.get()
-        paths = self.controller.resolve_workspace_paths(ini_path)
+        paths = self.controller.resolve_workspace_paths(self.current_ini_var.get())
         occs = AuditReviewService.load_audit_occurrences(
             paths, cand_txt, alias=alias_txt
         )
@@ -235,6 +222,7 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
         ini_path: str = self.current_ini_var.get()
         edit_var = self.audit_alias_edit_var  # type: ignore[attr-defined]
         custom_alias: str = edit_var.get().strip()
+        self._audit_dirty_pending_reanon = True
 
         def _persist(pairs: List[Tuple[str, str, int]]) -> None:
             """Enregistre les règles de masquage sans purger le tableau."""
@@ -255,6 +243,7 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
     def _exclude_selected_audit(self) -> None:
         """Ignore en lot tous les faux positifs sélectionnés dans le tableau."""
         ini_path: str = self.current_ini_var.get()
+        self._audit_dirty_pending_reanon = True
 
         def _persist(pairs: List[Tuple[str, str, int]]) -> None:
             """Ajoute les faux positifs aux exclusions."""
@@ -272,6 +261,7 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
     def _reset_selected_audit(self) -> None:
         """Remet en lot les lignes sélectionnées en statut 'À vérifier'."""
         ini_path: str = self.current_ini_var.get()
+        self._audit_dirty_pending_reanon = True
 
         def _persist(pairs: List[Tuple[str, str, int]]) -> None:
             """Retire les règles associées pour remettre à vérifier."""
@@ -288,5 +278,21 @@ class GuiAuditExportMixin(GuiLawyerPackMixin, GuiDeanonActionsMixin):
 
     def _apply_audit_and_go_export(self) -> None:
         """Relance l'anonymisation depuis les textes extraits puis ouvre l'export."""
+        self._audit_dirty_pending_reanon = False
         start_fn = self._start_job  # type: ignore[attr-defined]
         start_fn("reset_anonymize_only", go_export_after=True)
+
+    def _go_next_from_audit_direct(self) -> None:
+        """Passe directement aux lots avec alerte si des choix restent à appliquer."""
+        if getattr(self, "_audit_dirty_pending_reanon", False):
+            proceed: bool = messagebox.askyesno(
+                "Décisions non appliquées aux lots",
+                "Vous avez modifié des règles de masquage sans cliquer sur "
+                "« Ré-anonymiser les lots ».\n\n"
+                "Si vous continuez maintenant, les lots IA existants ne tiendront "
+                "pas encore compte de vos derniers changements.\n\n"
+                "Continuer malgré tout vers l'étape suivante ?",
+            )
+            if not proceed:
+                return
+        self._show_page("export")  # type: ignore[attr-defined]
